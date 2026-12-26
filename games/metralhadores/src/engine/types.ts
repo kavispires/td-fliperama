@@ -197,6 +197,8 @@ export type Enemy = {
   entered: boolean;
   burn: number;
   hitFlash: number;
+  /** Seconds it can't be hurt or targeted (a fresh Queijinho). */
+  invuln: number;
   /** Boss phase (1-based) and the current move. */
   phase: number;
   move: BossMoveId | null;
@@ -236,6 +238,8 @@ export type Bullet = {
   targetId: number;
   /** Explodes (and maybe hatches) on landing. */
   hatch: EnemyKind | null;
+  /** Player shots pop it (Benja-Sapo's sparks). */
+  shootable: boolean;
   /** Enemies already hit by this piercing shot. */
   hits: number[];
 };
@@ -393,6 +397,8 @@ export type GameEvent =
   | { type: 'shot'; shot: ShotKind; x: number; y: number; angle: number; crit: boolean }
   | { type: 'enemy_hit'; x: number; y: number; boss: boolean }
   | { type: 'clink'; x: number; y: number }
+  /** A player shot popped an enemy projectile. */
+  | { type: 'shot_down'; x: number; y: number }
   | {
       type: 'kill';
       x: number;

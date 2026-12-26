@@ -19,6 +19,7 @@ import {
   OVERCHARGE_TIME,
   PLAYER_HEIGHT,
   PLAYER_WIDTH,
+  QUEIJINHO_SHIELD,
   TATU_BLAST_DAMAGE,
   TATU_BLAST_RADIUS,
   TONIC_MAX,
@@ -65,7 +66,7 @@ function shieldBlocks(e: Enemy, opts: DamageOptions): boolean {
 }
 
 export function damageEnemy(s: GameState, e: Enemy, amount: number, opts: DamageOptions): DamageResult {
-  if (!e.active || e.hp <= 0) return 'blocked';
+  if (!e.active || e.hp <= 0 || e.invuln > 0) return 'blocked';
   if (shieldBlocks(e, opts)) {
     emit(s, { type: 'clink', x: e.x, y: centerY(e) });
     return 'blocked';
@@ -162,6 +163,7 @@ export function killEnemy(s: GameState, e: Enemy, byTatu = false, silent = false
       puff.vy = -170;
       puff.y = FLOOR_Y - 2;
       puff.entered = e.entered;
+      puff.invuln = QUEIJINHO_SHIELD;
     }
   }
   if (e.boss) bossDefeated(s, e);
@@ -188,7 +190,8 @@ function bossDefeated(s: GameState, boss: Enemy): void {
 
 export function hurtPlayer(s: GameState): boolean {
   const p = s.player;
-  if (s.phase !== 'playing' || p.invuln > 0 || p.dashIframes > 0 || p.hp <= 0) return false;
+  if (s.phase !== 'playing' || p.invuln > 0 || p.dashIframes > 0 || p.overcharge > 0 || p.hp <= 0)
+    return false;
   p.hp -= 1;
   p.invuln = HURT_INVULN;
   s.hitsTaken += 1;
@@ -209,7 +212,20 @@ function explodeBullet(s: GameState, b: Bullet): void {
 }
 
 /** Player shot vs mutants, crates and the cage; returns true when the shot is spent. */
+/** Pops the first shootable enemy projectile `b` touches (both shots are spent unless `b` pierces). */
+function shootDown(s: GameState, b: Bullet): boolean {
+  for (const o of s.bullets) {
+    if (!o.active || o.owner !== 'enemy' || !o.shootable) continue;
+    if (Math.hypot(o.x - b.x, o.y - b.y) > o.radius + b.radius + 3) continue;
+    o.active = false;
+    emit(s, { type: 'shot_down', x: o.x, y: o.y });
+    return !b.pierce;
+  }
+  return false;
+}
+
 function playerBulletHits(s: GameState, b: Bullet): boolean {
+  if (shootDown(s, b)) return true;
   for (const e of s.enemies) {
     if (!isTargetable(e)) continue;
     if (Math.abs(b.x - e.x) > e.w / 2 + b.radius) continue;
@@ -440,7 +456,8 @@ export function updateBurn(s: GameState, dt: number): void {
   for (const e of s.enemies) {
     if (!e.active) continue;
     e.hitFlash = Math.max(0, e.hitFlash - dt);
-    if (e.burn <= 0) continue;
+    e.invuln = Math.max(0, e.invuln - dt);
+    if (e.burn <= 0 || e.invuln > 0) continue;
     e.burn -= dt;
     e.hp -= BURN_DPS * dt;
     if (e.hp <= 0) killEnemy(s, e);

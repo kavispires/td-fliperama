@@ -21,6 +21,8 @@
 > - **Pick a friend between stages:** the clear card's Next stage opens the friend select as a modal over the finished run (the friend just rescued is already in it), then the next stage's story.
 > - **Three legs per stage:** push → ambush lock, push → ambush lock, push → climax lock, then the boss (not the 5-beat two-lock blueprint below).
 > - **Hearts:** every friend starts with **4** (not 5); each Biotônico adds one, at most 3 more per friend for the whole campaign (4–7).
+> - **Queijinho shield:** a Queijinho popping out of a Capiqueijo flickers and can't be hurt or auto-aimed for its first 2 s.
+> - **Benja-Sapo's sparks are shootable:** a player shot that touches one pops both.
 > - **Bomb glyph:** while you hold a bomb, the HUD shows the bomb button (keyboard `E`, Xbox `X`) beside the bombs; touch has its own BOMB button.
 > - **Hero records:** each friend's lifetime kills and hearts lost (`heroStats` in the save, demo runs excluded) show on the friend select.
 > - **Guns have their own sheet** (`assets/guns/guns.png`, 4×3): the nine guns in roster order, held at a marked hand point and rotated to the aim, plus three muzzle flashes (regular, sonic for Kavis, flame for Drica).
@@ -172,7 +174,7 @@ games/metralhadores/
 ### Pickups (Dropped by Supply Crates)
 
 - **Guaraná / Pastel:** Restores `+2 HP` (or `+500` score if full).
-- **Overcharge:** `10s` of `+35%` fire rate and enlarged, glowing shots (keeps your signature gun!).
+- **Overcharge (brigadeiro rampage):** `5s` invincible, twice the shots per second, enlarged glowing shots (keeps your signature gun!), a golden glow on the friend and its own frantic music.
 - **Emergency Bomb:** `+1 Bomb` (max 3). Clears all enemy bullets, deals massive screen-wide damage, and triggers an instant mega goo explosion.
 
 ---

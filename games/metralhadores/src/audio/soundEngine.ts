@@ -181,6 +181,9 @@ export class SoundEngine {
         case 'enemy_hit':
           if (hits++ < 2) this.tone(e.boss ? 240 : 380, 160, 0.05, 'square', 0.05);
           break;
+        case 'shot_down':
+          this.tone(1800, 900, 0.06, 'square', 0.06);
+          break;
         case 'clink':
           this.tone(2600, 2200, 0.07, 'triangle', 0.08);
           break;

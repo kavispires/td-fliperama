@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createAutopilot } from './autopilot';
-import { damageEnemy, killEnemy } from './combat';
-import { FLOOR_Y, LOCK_MARGIN, MAX_HP, VIEW_WIDTH } from './constants';
+import { damageEnemy, hurtPlayer, killEnemy, updateBullets, updateBurn } from './combat';
+import { FLOOR_Y, LOCK_MARGIN, MAX_HP, OVERCHARGE_TIME, QUEIJINHO_SHIELD, VIEW_WIDTH } from './constants';
 import { claim, makePool } from './pools';
 import { cheatWin, drainEvents, stageProgress, stepGame } from './simulation';
 import { STAGE_COUNT, STAGES, stageDistance, stageMarkers } from './stages';
 import { input, makeGame, playing, run } from './testHelpers';
 import type { BossMoveId, Enemy, GameEvent, GameState, HordeBossId } from './types';
 import { playerWeapon, WEAPONS } from './weapons';
-import { dropPickup, queueBlast, spawnCrate, spawnEnemy } from './world';
+import { dropPickup, isTargetable, queueBlast, spawnBullet, spawnCrate, spawnEnemy } from './world';
 
 const events = (s: GameState, type: GameEvent['type']) => drainEvents(s).filter((e) => e.type === type);
 
@@ -59,6 +59,63 @@ describe('dodge dash', () => {
     };
     expect(touch(true)).toBe(MAX_HP);
     expect(touch(false)).toBeLessThan(MAX_HP);
+  });
+});
+
+describe('queijinho spawn shield', () => {
+  it('cannot be hurt or targeted for 2 s after popping out of a Capiqueijo', () => {
+    const s = playing(makeGame({ stageIndex: 1 }));
+    const cheese = spawnEnemy(s, 'capiqueijo', s.player.x + 120);
+    killEnemy(s, cheese);
+    const puffs = s.enemies.filter((e) => e.active && e.kind === 'queijinho');
+    expect(puffs).toHaveLength(2);
+    const [puff] = puffs;
+    expect(isTargetable(puff)).toBe(false);
+    expect(damageEnemy(s, puff, 999, { fromX: s.player.x })).toBe('blocked');
+    updateBurn(s, QUEIJINHO_SHIELD + 0.01);
+    expect(isTargetable(puff)).toBe(true);
+    damageEnemy(s, puff, 999, { fromX: s.player.x });
+    expect(puff.hp).toBeLessThanOrEqual(0);
+  });
+});
+
+describe('Benja-Sapo sparks', () => {
+  it('pop when a player shot touches them', () => {
+    const s = playing(makeGame());
+    const y = FLOOR_Y - 20;
+    const spark = spawnBullet(s, 'enemy', {
+      shot: 'spark',
+      x: s.player.x + 60,
+      y,
+      vx: -60,
+      radius: 4,
+      shootable: true,
+    });
+    const shot = spawnBullet(s, 'player', {
+      shot: 'tracer',
+      x: s.player.x + 40,
+      y,
+      vx: 300,
+      radius: 2,
+      damage: 5,
+    });
+    drainEvents(s);
+    for (let i = 0; i < 10 && spark.active; i++) updateBullets(s, 1 / 60);
+    expect(spark.active).toBe(false);
+    expect(shot.active).toBe(false);
+    expect(drainEvents(s)).toContainEqual(expect.objectContaining({ type: 'shot_down' }));
+  });
+});
+
+describe('brigadeiro rampage', () => {
+  it('makes the friend invincible until it wears off', () => {
+    const s = playing(makeGame());
+    s.player.overcharge = OVERCHARGE_TIME;
+    expect(hurtPlayer(s)).toBe(false);
+    run(s, OVERCHARGE_TIME + 0.1);
+    expect(s.player.overcharge).toBe(0);
+    expect(hurtPlayer(s)).toBe(true);
+    expect(s.player.hp).toBe(MAX_HP - 1);
   });
 });
 

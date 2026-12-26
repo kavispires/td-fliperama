@@ -34,8 +34,9 @@ export const DASH_TIME = 0.22;
 /** Longer than the dash itself so a dash through a wide body never clips on the last frame (spec §11.2). */
 export const DASH_IFRAMES = 0.26;
 export const DASH_COOLDOWN = 0.85;
-export const OVERCHARGE_TIME = 10;
-export const OVERCHARGE_RATE = 1.35;
+/** Brigadeiro rampage: invincible, twice the shots per second, rampage music, for this long. */
+export const OVERCHARGE_TIME = 5;
+export const OVERCHARGE_RATE = 2;
 export const HEAL_AMOUNT = 2;
 export const FULL_HEAL_SCORE = 500;
 
@@ -53,6 +54,8 @@ export const BOMB_BOSS_SHARE = 0.08;
 export const BURN_DPS = 9;
 export const CRATE_HP = 30;
 export const PICKUP_LIFE = 9;
+/** A Queijinho can't be hurt (or auto-aimed) for this long after popping out of its Capiqueijo. */
+export const QUEIJINHO_SHIELD = 2;
 
 /**
  * Biotônico Fontoura: one bottle per stage per friend, up to `TONIC_MAX` for the whole campaign. Each level

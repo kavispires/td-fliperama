@@ -155,6 +155,8 @@ export class MetralhadoresRenderer {
   private marks: Mark[] = pool(16, () => ({ active: false, x: 0, y: 0, life: 0 }));
   private muzzle = { life: 0, x: 0, y: 0, angle: 0 };
   private clock = 0;
+  /** Scratch cell for the rampage's gold-washed friend. */
+  private tint: HTMLCanvasElement | null = null;
   private slowFrames = 0;
   private stageKey = -1;
   /** Seconds left on the throw and flinch poses. */
@@ -209,6 +211,9 @@ export class MetralhadoresRenderer {
           this.goo.spurt(ev.x, ev.y, goo);
           break;
         }
+        case 'shot_down':
+          this.goo.spurt(ev.x, ev.y, '#67e8f9');
+          break;
         case 'clink':
           this.goo.spurt(ev.x, ev.y, '#e5e7eb');
           this.popup(ev.x, ev.y - 10, this.labels.clink, '#e5e7eb');
@@ -410,6 +415,8 @@ export class MetralhadoresRenderer {
       ctx.ellipse(e.x, FLOOR_Y, e.w * 0.5, 2.5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    // A fresh Queijinho flickers while it can't be hurt.
+    if (e.invuln > 0) ctx.globalAlpha = Math.floor(this.clock * 16) % 2 ? 0.35 : 0.85;
     this.drawSprite(
       ctx,
       sheet.canvas,
@@ -421,6 +428,7 @@ export class MetralhadoresRenderer {
       e.facing,
       e.hitFlash > 0,
     );
+    ctx.globalAlpha = 1;
     if (e.burn > 0) {
       ctx.fillStyle = Math.floor(this.clock * 12) % 2 ? '#f97316' : '#fde047';
       for (let i = 0; i < 3; i++) {
@@ -513,6 +521,52 @@ export class MetralhadoresRenderer {
     ctx.fillRect(cx - size, cy - size, size * 2, size * 2);
   }
 
+  /** Brigadeiro rampage: a pulsing golden aura behind the friend. */
+  private drawRampageAura(ctx: Ctx2D, x: number, pulse: number) {
+    const cy = FLOOR_Y - 18;
+    const r = 26 + pulse * 6;
+    const glow = ctx.createRadialGradient(x, cy, 4, x, cy, r);
+    glow.addColorStop(0, '#fef08acc');
+    glow.addColorStop(0.55, '#facc1555');
+    glow.addColorStop(1, '#facc1500');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - r, cy - r, r * 2, r * 2);
+  }
+
+  /** Brigadeiro rampage: the friend's own silhouette washed in gold with a glowing rim. */
+  private drawRampageTint(
+    ctx: Ctx2D,
+    sheet: HTMLCanvasElement,
+    frame: number,
+    x: number,
+    facing: 1 | -1,
+    pulse: number,
+  ) {
+    if (!this.tint) {
+      this.tint = document.createElement('canvas');
+      this.tint.width = CELL;
+      this.tint.height = CELL;
+    }
+    const t = this.tint.getContext('2d');
+    if (!t) return;
+    const { x: sx, y: sy } = cellOrigin('player', frame);
+    t.globalCompositeOperation = 'source-over';
+    t.clearRect(0, 0, CELL, CELL);
+    t.drawImage(sheet, sx, sy, CELL, CELL, 0, 0, CELL, CELL);
+    t.globalCompositeOperation = 'source-atop';
+    t.fillStyle = '#fde047';
+    t.fillRect(0, 0, CELL, CELL);
+    const pad = (FOOT_PAD / CELL) * PLAYER_CELL;
+    ctx.save();
+    ctx.translate(x, FLOOR_Y + pad);
+    if (facing === -1) ctx.scale(-1, 1);
+    ctx.globalAlpha = 0.3 + 0.25 * pulse;
+    ctx.shadowColor = '#facc15';
+    ctx.shadowBlur = 6 + 6 * pulse;
+    ctx.drawImage(this.tint, -PLAYER_CELL / 2, -PLAYER_CELL, PLAYER_CELL, PLAYER_CELL);
+    ctx.restore();
+  }
+
   private drawPlayer(ctx: Ctx2D, s: GameState) {
     const p = s.player;
     if (s.phase === 'won' && s.stage.rescues === null && !s.stage.horde) return;
@@ -540,16 +594,13 @@ export class MetralhadoresRenderer {
         );
       ctx.globalAlpha = 1;
     }
-    if (p.overcharge > 0) {
-      ctx.strokeStyle = Math.floor(this.clock * 14) % 2 ? '#facc15' : '#fef08a';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(p.x, FLOOR_Y - 17, 14, 21, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    const rampage = p.overcharge > 0;
+    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 18);
+    if (rampage) this.drawRampageAura(ctx, p.x, pulse);
     if (blink) return;
     const facing = p.dashTime > 0 ? p.dashDir : p.aimDir;
     this.drawSprite(ctx, sheet, 'player', frame, PLAYER_CELL, p.x, FLOOR_Y, facing, false);
+    if (rampage) this.drawRampageTint(ctx, sheet, frame, p.x, facing, pulse);
     if (pose === 'idle' || pose === 'run1' || pose === 'run2') this.drawGun(ctx, s);
   }
 

@@ -19,7 +19,11 @@ describe('pickup splash', () => {
         s,
         text,
       ),
-    ).toEqual({ kind: 'overcharge', text: 'Brigadeiro · Turbo shots for 10 s', side: 'right' });
+    ).toEqual({
+      kind: 'overcharge',
+      text: 'Brigadeiro · Rampage! Invincible, double shots for 5 s',
+      side: 'right',
+    });
     s.player.x = 500;
     expect(splashFor([{ type: 'pickup', kind: 'bomb', full: true }], s, text)).toEqual({
       kind: 'bomb',

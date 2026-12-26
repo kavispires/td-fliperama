@@ -115,7 +115,7 @@ const en = {
   /** The splash when you grab an item: its name, then what it just did. */
   pickups: {
     health: { name: 'Heart', help: '+2 HP' },
-    overcharge: { name: 'Brigadeiro', help: 'Turbo shots for 10 s' },
+    overcharge: { name: 'Brigadeiro', help: 'Rampage! Invincible, double shots for 5 s' },
     bomb: { name: 'Bomb', help: '+1 bomb' },
     tonic: { name: 'Biotônico', help: '+1 ♥ · clear the stage to keep it' },
     full: '+500 points',
@@ -384,7 +384,7 @@ const pt: MetralhadoresText = {
   },
   pickups: {
     health: { name: 'Coração', help: '+2 de vida' },
-    overcharge: { name: 'Brigadeiro', help: 'Tiros turbo por 10 s' },
+    overcharge: { name: 'Brigadeiro', help: 'Fúria! Invencível, tiros em dobro por 5 s' },
     bomb: { name: 'Bomba', help: '+1 bomba' },
     tonic: { name: 'Biotônico', help: '+1 ♥ · conclua a fase pra manter' },
     full: '+500 pontos',

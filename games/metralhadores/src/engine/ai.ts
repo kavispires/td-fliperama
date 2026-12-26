@@ -99,6 +99,7 @@ export function updateEnemy(s: GameState, e: Enemy, dt: number): void {
             vy: Math.sin(base + off) * 115,
             radius: 4,
             life: 3.2,
+            shootable: true,
           });
         }
         recover(e, 0.7, 2.6);

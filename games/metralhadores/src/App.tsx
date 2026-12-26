@@ -194,11 +194,13 @@ export function App() {
   const song: SongId = session
     ? hud?.phase === 'won' || hud?.phase === 'rescue' || hud?.phase === 'finale'
       ? 'victory'
-      : hud?.bossId === 'yvolanda'
-        ? 'yvolanda'
-        : hud?.bossId
-          ? 'boss'
-          : 'stage'
+      : hud?.phase === 'playing' && hud.overchargeSec > 0
+        ? 'rampage'
+        : hud?.bossId === 'yvolanda'
+          ? 'yvolanda'
+          : hud?.bossId
+            ? 'boss'
+            : 'stage'
     : showVictory
       ? 'victory'
       : 'menu';

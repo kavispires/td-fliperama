@@ -1,8 +1,8 @@
 import { loopScore, type Note, type Theme } from '@shared/music/score';
 import { METAL, metalScore } from './metal';
 
-/** Title/menus, the stage run, mini-boss fights, Yvolanda's finale and the rescue fanfare. */
-export type SongId = 'menu' | 'stage' | 'boss' | 'yvolanda' | 'victory';
+/** Title/menus, the brigadeiro rampage, the stage run, mini-boss fights, Yvolanda's finale and the rescue fanfare. */
+export type SongId = 'menu' | 'stage' | 'boss' | 'yvolanda' | 'victory' | 'rampage';
 
 type ThemeSong = Exclude<SongId, 'stage'>;
 
@@ -41,6 +41,16 @@ export const THEMES: Record<ThemeSong, Theme & { major: boolean }> = {
     question: [12, 11, 8, 7, 3, null, 2, 0],
     answer: [3, 7, 8, 11, 12, null, 15, null],
   },
+  rampage: {
+    bpm: 200,
+    root: 64,
+    wave: 'sawtooth',
+    program: 30,
+    major: true,
+    chords: [0, 5, 7, 5],
+    question: [0, 4, 7, 12, 7, 12, 16, 12],
+    answer: [14, 12, 11, 7, 9, 11, 12, null],
+  },
   victory: {
     bpm: 138,
     root: 65,
@@ -53,7 +63,7 @@ export const THEMES: Record<ThemeSong, Theme & { major: boolean }> = {
   },
 };
 
-export const SONG_IDS: readonly SongId[] = ['menu', 'stage', 'boss', 'yvolanda', 'victory'];
+export const SONG_IDS: readonly SongId[] = ['menu', 'stage', 'boss', 'yvolanda', 'victory', 'rampage'];
 
 /** Tempo, browser lead synth, overdriven guitars or not, and the MIDI programs for lead and harmony. */
 export function songSpec(id: SongId): {
@@ -72,7 +82,13 @@ export function songSpec(id: SongId): {
       harmonyProgram: METAL.rhythmProgram,
     };
   const { bpm, wave, program } = THEMES[id];
-  return { bpm, wave, rock: id === 'boss' || id === 'yvolanda', program, harmonyProgram: 89 };
+  return {
+    bpm,
+    wave,
+    rock: id === 'boss' || id === 'yvolanda' || id === 'rampage',
+    program,
+    harmonyProgram: 89,
+  };
 }
 
 export function scoreFor(id: SongId): Note[] {

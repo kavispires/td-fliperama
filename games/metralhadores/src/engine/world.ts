@@ -69,6 +69,7 @@ export function blankEnemy(): Enemy {
     entered: false,
     burn: 0,
     hitFlash: 0,
+    invuln: 0,
     phase: 1,
     move: null,
   };
@@ -102,6 +103,7 @@ export function blankBullet(): Bullet {
     homing: 0,
     targetId: 0,
     hatch: null,
+    shootable: false,
     hits: [],
   };
 }
@@ -200,7 +202,11 @@ export function onScreen(s: GameState, x: number, margin = 0): boolean {
 /** Hidden mutants (a submerged Desentupiranha) can't be shot or touched. */
 export function isTargetable(e: Enemy): boolean {
   return (
-    e.active && e.hp > 0 && e.state !== 'hidden' && !(e.kind === 'desentupiranha' && e.state === 'telegraph')
+    e.active &&
+    e.hp > 0 &&
+    e.invuln <= 0 &&
+    e.state !== 'hidden' &&
+    !(e.kind === 'desentupiranha' && e.state === 'telegraph')
   );
 }
 
