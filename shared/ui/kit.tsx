@@ -249,8 +249,8 @@ export type PauseAction = { label: string; icon: ReactNode; onClick: () => void 
 
 /**
  * The pause menu every game shares: just "Paused" on top, the game's own help (controls, moves…) in the
- * body, and every button in the footer, always in this order: Resume · Restart · game extras · Settings ·
- * Quit. Labels are standard; each game only decides where Quit leads.
+ * body, and the buttons in two footer rows: game extras · Settings on top, then Resume · Restart · Quit.
+ * Labels are standard; each game only decides where Quit leads.
  */
 export function PauseMenu({
   onResume,
@@ -264,7 +264,7 @@ export function PauseMenu({
   onRestart?: () => void;
   onSettings?: () => void;
   onQuit: () => void;
-  /** Game-specific buttons, shown between Restart and Settings. */
+  /** Game-specific buttons, shown before Settings on the top row. */
   actions?: readonly PauseAction[];
   children?: ReactNode;
 }) {
@@ -273,7 +273,20 @@ export function PauseMenu({
     <Overlay wide>
       <h2 className="font-display text-3xl font-black text-accent-bright">{t.title}</h2>
       {children}
-      <div className="flex w-full flex-wrap justify-center gap-2 pt-1">
+      {(actions.length > 0 || onSettings) && (
+        <div className="flex w-full flex-wrap justify-center gap-2 pt-1">
+          {actions.map((action, index) => (
+            // Keyed by slot: a toggle's label changes on click and must keep its focus.
+            <MenuButton key={index} onClick={action.onClick} className={PAUSE_BUTTON}>
+              <span className="inline-flex items-center gap-1.5">
+                {action.icon} {action.label}
+              </span>
+            </MenuButton>
+          ))}
+          {onSettings && <SettingsButton onClick={onSettings} className={PAUSE_BUTTON} />}
+        </div>
+      )}
+      <div className="flex w-full flex-wrap justify-center gap-2">
         <MenuButton primary autoFocus back onClick={onResume} className={PAUSE_BUTTON}>
           <span className="inline-flex items-center gap-1.5">
             <Play className="size-4" aria-hidden="true" /> {t.resume}
@@ -286,14 +299,6 @@ export function PauseMenu({
             </span>
           </MenuButton>
         )}
-        {actions.map((action) => (
-          <MenuButton key={action.label} onClick={action.onClick} className={PAUSE_BUTTON}>
-            <span className="inline-flex items-center gap-1.5">
-              {action.icon} {action.label}
-            </span>
-          </MenuButton>
-        ))}
-        {onSettings && <SettingsButton onClick={onSettings} className={PAUSE_BUTTON} />}
         <MenuButton onClick={onQuit} className={PAUSE_BUTTON}>
           <span className="inline-flex items-center gap-1.5">
             <LogOut className="size-4" aria-hidden="true" /> {t.quit}

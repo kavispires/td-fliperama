@@ -30,6 +30,30 @@ function PauseMenuWithGamepad() {
 }
 
 describe('PauseMenu', () => {
+  it('toggles blood and easy specials from the footer, keeping focus on the toggle', () => {
+    useSaveStore.setState({ exaggeratedBlood: false, easySpecials: false });
+    render(
+      <PauseMenu
+        fighterId="marcelo"
+        onResume={vi.fn()}
+        onRetry={vi.fn()}
+        onQuit={vi.fn()}
+        onSettings={vi.fn()}
+      />,
+    );
+
+    const blood = screen.getByRole('button', { name: 'Blood: standard' });
+    blood.focus();
+    fireEvent.click(blood);
+    expect(useSaveStore.getState().exaggeratedBlood).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Blood: exaggerated' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Easy specials: off' }));
+    expect(useSaveStore.getState().easySpecials).toBe(true);
+    expect(screen.getByRole('button', { name: 'Easy specials: on' })).toBeTruthy();
+    useSaveStore.setState(initialSave);
+  });
+
   it('switches from controls to fighter moves with the keyboard', () => {
     render(
       <PauseMenu

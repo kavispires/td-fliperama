@@ -81,6 +81,10 @@ const en = {
     menu: 'Pause menu',
     controlsTab: 'Controls',
     movesTab: 'Moves',
+    bloodOn: 'Blood: exaggerated',
+    bloodOff: 'Blood: standard',
+    easyOn: 'Easy specials: on',
+    easyOff: 'Easy specials: off',
   },
   unlock: {
     joined: 'New fighter joined!',
@@ -277,6 +281,10 @@ export const tdFightText: Localized<TdFightText> = {
       menu: 'Menu de pausa',
       controlsTab: 'Controles',
       movesTab: 'Golpes',
+      bloodOn: 'Sangue: exagerado',
+      bloodOff: 'Sangue: normal',
+      easyOn: 'Especiais fáceis: sim',
+      easyOff: 'Especiais fáceis: não',
     },
     unlock: {
       joined: 'Novo lutador na equipe!',

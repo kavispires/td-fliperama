@@ -15,7 +15,7 @@ import {
   type VolumeChannel,
 } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { Gamepad2, HelpCircle, MonitorPlay, ScanEye, Swords, Trophy } from 'lucide-react';
+import { Droplet, Gamepad2, HelpCircle, MonitorPlay, ScanEye, Swords, Trophy, Zap } from 'lucide-react';
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
 import { BOSS_NAME } from '../engine/boss';
 import { EASY_TAPS } from '../engine/constants';
@@ -514,6 +514,10 @@ export function PauseMenu({
   onSettings: () => void;
 }) {
   const t = useTranslation(tdFightText).pause;
+  const blood = useSaveStore((state) => state.exaggeratedBlood);
+  const easy = useSaveStore((state) => state.easySpecials);
+  const setBlood = useSaveStore((state) => state.setExaggeratedBlood);
+  const setEasy = useSaveStore((state) => state.setEasySpecials);
   const [activeTab, setActiveTab] = useState<'controls' | 'moves'>('controls');
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const onTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -531,7 +535,24 @@ export function PauseMenu({
   };
 
   return (
-    <SharedPauseMenu onResume={onResume} onRestart={onRetry} onSettings={onSettings} onQuit={onQuit}>
+    <SharedPauseMenu
+      onResume={onResume}
+      onRestart={onRetry}
+      onSettings={onSettings}
+      onQuit={onQuit}
+      actions={[
+        {
+          label: blood ? t.bloodOn : t.bloodOff,
+          icon: <Droplet className="size-4" aria-hidden="true" />,
+          onClick: () => setBlood(!blood),
+        },
+        {
+          label: easy ? t.easyOn : t.easyOff,
+          icon: <Zap className="size-4" aria-hidden="true" />,
+          onClick: () => setEasy(!easy),
+        },
+      ]}
+    >
       <div
         role="tablist"
         aria-label={t.menu}
