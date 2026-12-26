@@ -596,6 +596,9 @@ export function PauseMenu({
   );
 }
 
+/** Fight-ending modals ignore input this long so buttons still mashed from the fight can't pick an action. */
+export const MODAL_INPUT_DELAY = 1000;
+
 export function MatchEnd({
   won,
   title,
@@ -614,7 +617,7 @@ export function MatchEnd({
   onSecondary: () => void;
 }) {
   return (
-    <Overlay>
+    <Overlay inputDelay={MODAL_INPUT_DELAY}>
       <h2 className={clsx('font-display text-3xl font-black', won ? 'text-yellow-300' : 'text-rose-300')}>
         {title}
       </h2>
@@ -637,7 +640,7 @@ export function UnlockModal({ id, onContinue }: { id: FighterId; onContinue: () 
   const def = FIGHTERS[id];
   const text = fighterText(id, language);
   return (
-    <Overlay>
+    <Overlay inputDelay={MODAL_INPUT_DELAY}>
       <div className="text-sm font-black tracking-[0.3em] text-pink-300 uppercase">{t.joined}</div>
       <div className="animate-[pop_0.4s_ease-out]">
         <Portrait id={id} size={140} frame={13} />

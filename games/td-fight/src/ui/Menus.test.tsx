@@ -5,7 +5,7 @@ import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initialSave, STORAGE_KEY, useSaveStore } from '../state/useSaveStore';
-import { HowToPlay, PauseMenu, SettingsModal, TitleScreen } from './Menus';
+import { HowToPlay, MatchEnd, MODAL_INPUT_DELAY, PauseMenu, SettingsModal, TitleScreen } from './Menus';
 
 let restoreGetGamepads: (() => void) | undefined;
 afterEach(cleanup);
@@ -25,6 +25,20 @@ function PauseMenuWithGamepad() {
       onRetry={vi.fn()}
       onQuit={vi.fn()}
       onSettings={vi.fn()}
+    />
+  );
+}
+
+function LostWithGamepad({ onPrimary }: { onPrimary: () => void }) {
+  useGamepadMenu(true);
+  return (
+    <MatchEnd
+      won={false}
+      title="Marcelo wins"
+      primaryLabel="Retry"
+      onPrimary={onPrimary}
+      secondaryLabel="Menu"
+      onSecondary={vi.fn()}
     />
   );
 }
@@ -173,6 +187,51 @@ describe('PauseMenu', () => {
     step();
     expect(click).toHaveBeenCalled();
     expect(screen.getByText('Dice Cannon')).toBeTruthy();
+  });
+});
+
+describe('MatchEnd', () => {
+  it('ignores pad presses for its first second, then takes them on the default button', () => {
+    vi.useFakeTimers();
+    const callbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      callbacks.push(callback);
+      return callbacks.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    const buttons = Array.from({ length: 16 }, () => ({ pressed: false }));
+    const gamepad = { connected: true, buttons, axes: [] };
+    const originalDescriptor = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [gamepad] });
+    restoreGetGamepads = () => {
+      if (originalDescriptor) Object.defineProperty(navigator, 'getGamepads', originalDescriptor);
+      else Reflect.deleteProperty(navigator, 'getGamepads');
+    };
+    const visibleRects = Object.create(DOMRectList.prototype) as DOMRectList;
+    Object.defineProperty(visibleRects, 'length', { value: 1 });
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue(visibleRects);
+
+    const onPrimary = vi.fn();
+    render(<LostWithGamepad onPrimary={onPrimary} />);
+    const step = () => act(() => callbacks.shift()?.(0));
+    const tap = () => {
+      buttons[0].pressed = true;
+      step();
+      buttons[0].pressed = false;
+      step();
+    };
+
+    step();
+    tap();
+    act(() => vi.advanceTimersByTime(MODAL_INPUT_DELAY - 100));
+    tap();
+    expect(onPrimary).not.toHaveBeenCalled();
+
+    act(() => vi.advanceTimersByTime(100));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Retry' }));
+    tap();
+    expect(onPrimary).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });
 

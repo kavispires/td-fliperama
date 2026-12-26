@@ -4,7 +4,7 @@
  */
 import clsx from 'clsx';
 import { LogOut, Play, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
-import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from '../i18n';
 import { kitText } from './text';
 
@@ -77,10 +77,36 @@ export function Logo({ children, small }: { children: ReactNode; small?: boolean
 }
 
 /** A modal card over the play area; `wide` covers the whole screen so it fits on phones too. */
-export function Overlay({ children, wide }: { children: ReactNode; wide?: boolean }) {
+/**
+ * A modal card over the playfield. `inputDelay` (ms) ignores every click, key and pad press for that long
+ * after it appears (it is `inert`), so buttons still being mashed when a fight ends never pick an action;
+ * then the default button takes focus.
+ */
+export function Overlay({
+  children,
+  wide,
+  inputDelay = 0,
+}: {
+  children: ReactNode;
+  wide?: boolean;
+  inputDelay?: number;
+}) {
+  const [ready, setReady] = useState(inputDelay <= 0);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ready) return;
+    const timer = setTimeout(() => setReady(true), inputDelay);
+    return () => clearTimeout(timer);
+  }, [ready, inputDelay]);
+  useEffect(() => {
+    if (!ready || inputDelay <= 0) return;
+    ref.current?.querySelector<HTMLElement>('[data-pad-default], button:enabled')?.focus();
+  }, [ready, inputDelay]);
   return (
     <div
+      ref={ref}
       data-pad-modal
+      inert={!ready}
       className={clsx(
         'z-30 flex items-center justify-center bg-black/60 p-3 backdrop-blur-[2px]',
         wide ? 'fixed inset-0' : 'absolute inset-0 rounded-lg',
@@ -88,8 +114,9 @@ export function Overlay({ children, wide }: { children: ReactNode; wide?: boolea
     >
       <div
         className={clsx(
-          'flex max-h-full flex-col items-center gap-3 overflow-auto rounded-2xl border border-white/10 bg-ink-soft/95 p-4 text-center shadow-2xl sm:p-5',
+          'flex max-h-full flex-col items-center gap-3 overflow-auto rounded-2xl border border-white/10 bg-ink-soft/95 p-4 text-center shadow-2xl transition-opacity sm:p-5',
           wide ? 'w-full max-w-2xl' : 'max-w-md',
+          !ready && '[&_button]:opacity-60',
         )}
       >
         {children}

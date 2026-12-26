@@ -78,7 +78,8 @@ export function useGamepadMenu(enabled: boolean, onNavigate?: () => void) {
         document.querySelector<HTMLElement>('dialog[open][data-pad-modal]') ??
         document.querySelector<HTMLElement>('[data-pad-modal]') ??
         document.querySelector('main');
-      if (!scope) return;
+      // An overlay still in its input grace period (`inert`) takes no presses.
+      if (!scope || scope.closest('[inert]')) return;
       const controls = Array.from(
         scope.querySelectorAll<HTMLElement>('button:enabled, select:enabled, input:enabled, a[href]'),
       ).filter(
