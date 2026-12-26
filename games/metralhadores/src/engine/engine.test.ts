@@ -79,19 +79,25 @@ describe('queijinho spawn shield', () => {
   });
 });
 
-describe('Benja-Sapo sparks', () => {
-  it('pop when a player shot touches them', () => {
+describe('enemy projectiles', () => {
+  it.each([
+    ['spark', {}],
+    ['hubcap', { radius: 6 }],
+    ['pressure_cooker', { splash: 30, damage: 2 }],
+    ['capsule', { hatch: 'piacava' }],
+    ['energy_wave', { radius: 10 }],
+  ] as const)('a player shot pops a %s without it bursting or hatching', (shot, extra) => {
     const s = playing(makeGame());
     const y = FLOOR_Y - 20;
-    const spark = spawnBullet(s, 'enemy', {
-      shot: 'spark',
+    const projectile = spawnBullet(s, 'enemy', {
+      shot,
       x: s.player.x + 60,
       y,
       vx: -60,
       radius: 4,
-      shootable: true,
+      ...extra,
     });
-    const shot = spawnBullet(s, 'player', {
+    const bullet = spawnBullet(s, 'player', {
       shot: 'tracer',
       x: s.player.x + 40,
       y,
@@ -100,10 +106,14 @@ describe('Benja-Sapo sparks', () => {
       damage: 5,
     });
     drainEvents(s);
-    for (let i = 0; i < 10 && spark.active; i++) updateBullets(s, 1 / 60);
-    expect(spark.active).toBe(false);
-    expect(shot.active).toBe(false);
-    expect(drainEvents(s)).toContainEqual(expect.objectContaining({ type: 'shot_down' }));
+    const enemies = s.enemies.filter((e) => e.active).length;
+    for (let i = 0; i < 10 && projectile.active; i++) updateBullets(s, 1 / 60);
+    expect(projectile.active).toBe(false);
+    expect(bullet.active).toBe(false);
+    const events = drainEvents(s);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'shot_down' }));
+    expect(events).not.toContainEqual(expect.objectContaining({ type: 'explosion' }));
+    expect(s.enemies.filter((e) => e.active)).toHaveLength(enemies);
   });
 });
 

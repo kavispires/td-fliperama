@@ -238,8 +238,6 @@ export type Bullet = {
   targetId: number;
   /** Explodes (and maybe hatches) on landing. */
   hatch: EnemyKind | null;
-  /** Player shots pop it (Benja-Sapo's sparks). */
-  shootable: boolean;
   /** Enemies already hit by this piercing shot. */
   hits: number[];
 };

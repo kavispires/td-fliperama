@@ -211,11 +211,13 @@ function explodeBullet(s: GameState, b: Bullet): void {
   if (b.splash > 0) queueBlast(s, b.x, Math.min(b.y, FLOOR_Y - 4), b.splash, b.damage, 0, false, b.owner);
 }
 
-/** Player shot vs mutants, crates and the cage; returns true when the shot is spent. */
-/** Pops the first shootable enemy projectile `b` touches (both shots are spent unless `b` pierces). */
+/**
+ * Pops the first enemy projectile `b` touches: every one can be shot down, and it is dismissed without
+ * bursting or hatching. Both shots are spent unless `b` pierces.
+ */
 function shootDown(s: GameState, b: Bullet): boolean {
   for (const o of s.bullets) {
-    if (!o.active || o.owner !== 'enemy' || !o.shootable) continue;
+    if (!o.active || o.owner !== 'enemy') continue;
     if (Math.hypot(o.x - b.x, o.y - b.y) > o.radius + b.radius + 3) continue;
     o.active = false;
     emit(s, { type: 'shot_down', x: o.x, y: o.y });
@@ -224,6 +226,7 @@ function shootDown(s: GameState, b: Bullet): boolean {
   return false;
 }
 
+/** Player shot vs projectiles, mutants, crates and the cage; returns true when the shot is spent. */
 function playerBulletHits(s: GameState, b: Bullet): boolean {
   if (shootDown(s, b)) return true;
   for (const e of s.enemies) {

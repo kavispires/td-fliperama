@@ -103,7 +103,6 @@ export function blankBullet(): Bullet {
     homing: 0,
     targetId: 0,
     hatch: null,
-    shootable: false,
     hits: [],
   };
 }
