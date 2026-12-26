@@ -1,0 +1,87 @@
+/** Tunables for the Metralhadores engine (spec §3–§4). Units: logical pixels and seconds. */
+
+export const FIXED_DT = 1 / 60;
+/** Raw frame deltas are clamped to this before feeding the accumulator. */
+export const MAX_FRAME_DT = 0.05;
+
+export const VIEW_WIDTH = 480;
+/** The 480x270 playfield every world y lives in. */
+export const WORLD_HEIGHT = 270;
+/** Open sky above the playfield so the view is 4:3; world y = 0 sits this far down the screen. */
+export const HEADROOM = 90;
+/** The 4:3 view (480x360). */
+export const VIEW_HEIGHT = WORLD_HEIGHT + HEADROOM;
+/** Feet of everyone on the ground stand on this line. */
+export const FLOOR_Y = 240;
+/** Ambush locks and boss fights keep everyone inside [cameraX + 12, cameraX + 468] (spec §11.3). */
+export const LOCK_MARGIN = 12;
+/** The camera scrolls forward once the player passes this far into the view; it never scrolls back. */
+export const CAMERA_PUSH_X = 190;
+
+// --- Player --------------------------------------------------------------------------------------
+export const PLAYER_SPEED = 112;
+export const PLAYER_WIDTH = 16;
+export const PLAYER_HEIGHT = 34;
+/** Gun height above the feet. */
+export const MUZZLE_HEIGHT = 20;
+/** Hearts every friend starts with; each Biotônico adds one (up to `TONIC_MAX` more for the campaign). */
+export const MAX_HP = 4;
+export const HURT_INVULN = 1.0;
+export const START_BOMBS = 2;
+export const MAX_BOMBS = 3;
+export const DASH_SPEED = 430;
+export const DASH_TIME = 0.22;
+/** Longer than the dash itself so a dash through a wide body never clips on the last frame (spec §11.2). */
+export const DASH_IFRAMES = 0.26;
+export const DASH_COOLDOWN = 0.85;
+export const OVERCHARGE_TIME = 10;
+export const OVERCHARGE_RATE = 1.35;
+export const HEAL_AMOUNT = 2;
+export const FULL_HEAL_SCORE = 500;
+
+// --- Combat ------------------------------------------------------------------------------------------
+/** Every lunge, roll and sweeping shot flashes this long first so it can be dashed (spec §6). */
+export const TELEGRAPH = 0.5;
+export const COMBO_WINDOW = 2.2;
+/** A chained Tatu-Botijão blast waits this long after the one that killed it (spec §11.4). */
+export const CHAIN_DELAY = 0.06;
+export const TATU_BLAST_RADIUS = 46;
+export const TATU_BLAST_DAMAGE = 70;
+export const BOMB_DAMAGE = 260;
+/** Bosses take this share of their max HP from an Emergency Bomb. */
+export const BOMB_BOSS_SHARE = 0.08;
+export const BURN_DPS = 9;
+export const CRATE_HP = 30;
+export const PICKUP_LIFE = 9;
+
+/**
+ * Biotônico Fontoura: one bottle per stage per friend, up to `TONIC_MAX` for the whole campaign. Each level
+ * adds a heart, `TONIC_DAMAGE` damage and `TONIC_SPEED` run speed. The bottle shows up at `TONIC_AT` of the
+ * first push and never fades.
+ */
+export const TONIC_MAX = 3;
+export const TONIC_DAMAGE = 0.1;
+export const TONIC_SPEED = 0.05;
+export const TONIC_AT = 0.6;
+export const CAGE_HP = 40;
+/** The birdcage hangs on a chain: its box (world px) above the floor, centred on `cage.x`. */
+export const CAGE_WIDTH = 30;
+export const CAGE_HEIGHT = 46;
+export const CAGE_BOTTOM = FLOOR_Y - 16;
+export const CAGE_TOP = CAGE_BOTTOM - CAGE_HEIGHT;
+/** Enemies left this far behind the camera are culled. */
+export const CULL_BEHIND = 140;
+
+// --- Pools (spec §3) -----------------------------------------------------------------------------
+export const MAX_ENEMIES = 80;
+export const MAX_BULLETS = 150;
+export const MAX_ZONES = 24;
+export const MAX_BLASTS = 16;
+export const MAX_CRATES = 6;
+export const MAX_PICKUPS = 10;
+
+// --- Phases -----------------------------------------------------------------------------------------
+export const INTRO_TIME = 1.6;
+export const RESCUE_TIME = 2.6;
+export const FINALE_TIME = 3.4;
+export const DOWN_TIME = 1.6;

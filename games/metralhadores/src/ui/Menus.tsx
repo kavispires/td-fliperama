@@ -1,0 +1,542 @@
+import { DEMO_TEXT } from '@shared/demo';
+import { DOGS, DogPicture } from '@shared/dogs';
+import { useLanguage, useTranslation } from '@shared/i18n';
+import type { Binding, ControlRow } from '@shared/ui/controls';
+import { ControlsLine, ControlsTable } from '@shared/ui/controls';
+import { Logo, MenuButton, Overlay, PauseMenu, Screen, SettingsButton } from '@shared/ui/kit';
+import clsx from 'clsx';
+import { Droplets, HelpCircle, Lock, Map as MapIcon, MonitorPlay, ScanEye, Trophy } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { CHARACTER_IDS, CHARACTERS } from '../engine/characters';
+import { TONIC_DAMAGE, TONIC_MAX, TONIC_SPEED } from '../engine/constants';
+import type { ClearOutcome, Foe } from '../engine/progress';
+import { playableCharacters, rescueStageOf, rosterOrder, tonicLevel } from '../engine/progress';
+import type { CharacterId, SaveData } from '../engine/types';
+import { playerWeapon, WEAPONS } from '../engine/weapons';
+import { gunInfo } from '../i18n/content';
+import { type MetralhadoresText, metralhadoresText } from '../i18n/text';
+import { foeArt, foeName } from './foes';
+import { SheetCell } from './SheetCell';
+
+const format = (n: number) => n.toLocaleString('en-US');
+
+/** Emergency Bomb: also shown beside the bombs in the run HUD. */
+export const BOMB_BINDING: Binding = { keyboard: ['E', 'K'], xbox: ['X', 'RB'], touch: ['BOMB'] };
+
+export function controlRows(t: MetralhadoresText['controls']): ControlRow[] {
+  return [
+    { label: t.dash, binding: { keyboard: ['Space', 'Shift'], xbox: ['A', 'B'], touch: ['DASH'] } },
+    { label: t.bomb, binding: BOMB_BINDING },
+    { label: t.pause, binding: { keyboard: ['Esc', 'P'], xbox: ['Menu'], touch: ['II'] } },
+    { label: t.mute, binding: { keyboard: ['M'], xbox: [], touch: [] } },
+  ];
+}
+
+export function ControlsHelp() {
+  const t = useTranslation(metralhadoresText).controls;
+  return (
+    <ControlsTable
+      headings={{ action: t.action, scheme: { keyboard: t.keyboard, xbox: t.xbox, touch: t.touch } }}
+      move={{ label: t.move, touch: t.moveTouch }}
+      rows={controlRows(t)}
+    />
+  );
+}
+
+export function HowToPlay({ onClose }: { onClose: () => void }) {
+  const t = useTranslation(metralhadoresText).howTo;
+  return (
+    <Overlay wide>
+      <h2 className="font-display text-3xl font-black text-accent-bright">{t.title}</h2>
+      <ul className="grid list-disc gap-1 pl-5 text-left text-sm text-white/85">
+        {t.rules.map((rule) => (
+          <li key={rule}>{rule}</li>
+        ))}
+      </ul>
+      <ControlsHelp />
+      <MenuButton primary autoFocus back onClick={onClose}>
+        {t.gotIt}
+      </MenuButton>
+    </Overlay>
+  );
+}
+
+// --- Portraits ----------------------------------------------------------------------------------------
+
+/** A friend's portrait cell (the head-and-shoulders bust); `dim` shows a locked silhouette. */
+export function FriendPortrait({
+  id,
+  className,
+  dim,
+}: {
+  id: CharacterId;
+  className?: string;
+  dim?: boolean;
+}) {
+  return <SheetCell art={{ kind: 'friend', id, frame: 'portrait' }} className={className} dim={dim} />;
+}
+
+// --- Title --------------------------------------------------------------------------------------------
+
+export function Title({
+  save,
+  debugTools,
+  onCampaign,
+  onTrophies,
+  onDemo,
+  onSettings,
+  onHowTo,
+  onInspector,
+  onUnlockAll,
+  onReset,
+}: {
+  save: SaveData;
+  debugTools: boolean;
+  onCampaign: () => void;
+  onTrophies: () => void;
+  onDemo: () => void;
+  onSettings: () => void;
+  onHowTo: () => void;
+  onInspector: () => void;
+  onUnlockAll: (on: boolean) => void;
+  onReset: () => void;
+}) {
+  const t = useTranslation(metralhadoresText).title;
+  const controls = useTranslation(metralhadoresText).controls;
+  const demo = useTranslation(DEMO_TEXT);
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <Screen className="relative isolate justify-center [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:py-3">
+      <div className="mt-title-backdrop" aria-hidden="true" />
+      <Logo>METRALHADORES</Logo>
+      <p className="font-display text-lg font-black tracking-[0.3em] text-white/80 uppercase">{t.tagline}</p>
+      {save.who && <p className="text-sm text-white/85">{t.hello(CHARACTERS[save.who].name)}</p>}
+      <p className="text-sm text-white/75">
+        {t.progress(save.clearedStages.length, Math.max(0, save.unlockedCharacters.length - 1))}
+      </p>
+      {save.unlockAllPartyMode && <p className="text-xs text-amber-300">{t.party}</p>}
+      <nav className="grid w-full max-w-sm gap-2">
+        <MenuButton primary autoFocus onClick={onCampaign}>
+          <span className="inline-flex items-center gap-2">
+            <MapIcon className="size-5" aria-hidden="true" /> {t.campaign}
+          </span>
+        </MenuButton>
+        <MenuButton onClick={onTrophies}>
+          <span className="inline-flex items-center gap-2">
+            <Trophy className="size-5" aria-hidden="true" /> {t.trophies}
+          </span>
+        </MenuButton>
+        <div className="flex flex-wrap justify-center gap-2">
+          <MenuButton onClick={onHowTo}>
+            <span className="inline-flex items-center gap-1.5">
+              <HelpCircle className="size-4" aria-hidden="true" /> {t.howToPlay}
+            </span>
+          </MenuButton>
+          <MenuButton onClick={onDemo}>
+            <span className="inline-flex items-center gap-1.5">
+              <MonitorPlay className="size-4" aria-hidden="true" /> {demo.button}
+            </span>
+          </MenuButton>
+          <SettingsButton onClick={onSettings} />
+          {debugTools && (
+            <MenuButton onClick={onInspector}>
+              <span className="inline-flex items-center gap-1.5">
+                <ScanEye className="size-4" aria-hidden="true" /> {t.sprites}
+              </span>
+            </MenuButton>
+          )}
+        </div>
+      </nav>
+      <ControlsLine
+        move={{ label: controls.move, touch: controls.moveTouch }}
+        rows={controlRows(controls).slice(0, 2)}
+        className="max-w-xl text-white/80 [@media(max-height:520px)]:hidden"
+      />
+      {confirm ? (
+        <div className="flex flex-wrap items-center justify-center gap-2 text-sm" data-pad-modal>
+          <span>{t.eraseProgress}</span>
+          <MenuButton
+            className="text-sm"
+            onClick={() => {
+              setConfirm(false);
+              onReset();
+            }}
+          >
+            {t.confirmReset}
+          </MenuButton>
+          <MenuButton className="text-sm" back autoFocus onClick={() => setConfirm(false)}>
+            {t.cancel}
+          </MenuButton>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-white/75">
+          {debugTools && (
+            <label className="inline-flex cursor-pointer items-center gap-1.5 hover:text-white">
+              <input
+                type="checkbox"
+                checked={save.unlockAllPartyMode}
+                onChange={(event) => onUnlockAll(event.currentTarget.checked)}
+                className="accent-accent"
+              />
+              {t.unlockAll}
+            </label>
+          )}
+          <button type="button" onClick={() => setConfirm(true)} className="underline hover:text-white">
+            {t.reset}
+          </button>
+        </div>
+      )}
+    </Screen>
+  );
+}
+
+// --- Who are you? -------------------------------------------------------------------------------------
+
+export function WhoAreYou({ onPick }: { onPick: (id: CharacterId) => void }) {
+  const t = useTranslation(metralhadoresText).who;
+  return (
+    <Screen className="justify-center">
+      <Logo small>METRALHADORES</Logo>
+      <h2 className="font-display text-3xl font-black text-white">{t.heading}</h2>
+      <p className="max-w-md text-center text-sm text-white/75">{t.intro}</p>
+      <div className="grid w-full max-w-md grid-cols-3 gap-2">
+        {[...CHARACTER_IDS]
+          .sort((a, b) => CHARACTERS[a].name.localeCompare(CHARACTERS[b].name))
+          .map((id, i) => (
+            <MenuButton
+              key={id}
+              primary={i === 0}
+              autoFocus={i === 0}
+              onClick={() => onPick(id)}
+              className="normal-case"
+            >
+              {CHARACTERS[id].name}
+            </MenuButton>
+          ))}
+      </div>
+    </Screen>
+  );
+}
+
+// --- Character select ---------------------------------------------------------------------------------
+
+const MAX_STATS = (() => {
+  const all = CHARACTER_IDS.map((id) => WEAPONS[id]);
+  return {
+    damage: Math.max(...all.map((w) => w.damage * w.pellets * (w.burstCount ?? 1))),
+    rate: Math.max(...all.map((w) => w.fireRate)),
+    range: Math.max(...all.map((w) => w.range)),
+    speed: Math.max(...all.map((w) => w.moveSpeedMult)),
+  };
+})();
+
+function StatBar({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="grid grid-cols-[5.5rem_1fr] items-center gap-2 text-xs">
+      <span className="text-white/70">{label}</span>
+      <div className="h-2 overflow-hidden rounded-full bg-black/50">
+        <div
+          className="h-full bg-accent-bright"
+          style={{ width: `${Math.max(8, Math.min(1, value) * 100)}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function CharacterSelect({
+  save,
+  horde,
+  onPick,
+  onNext,
+  onBack,
+  modal,
+}: {
+  save: SaveData;
+  /** Picking for a Trophy Room horde (the button says fight). */
+  horde?: boolean;
+  /** Over a finished run (after a clear, before the next stage) instead of a full screen. */
+  modal?: boolean;
+  onPick: (id: CharacterId) => void;
+  onNext: () => void;
+  onBack: () => void;
+}) {
+  const t = useTranslation(metralhadoresText).character;
+  const language = useLanguage();
+  const open = playableCharacters(save);
+  const selected = open.includes(save.selectedCharacter) ? save.selectedCharacter : open[0];
+  const tonic = tonicLevel(save, selected);
+  const w = playerWeapon({ characterId: selected, tonic });
+  const gun = gunInfo(language, selected);
+  const actions = useRef<HTMLDivElement>(null);
+  const body = (
+    <>
+      <h2 className="font-display text-3xl font-black text-accent-bright">{t.heading}</h2>
+      <div className="grid w-full max-w-3xl gap-4 md:grid-cols-[1fr_16rem]">
+        <div className="grid grid-cols-3 gap-2">
+          {rosterOrder(save).map((id) => {
+            const unlocked = open.includes(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={!unlocked}
+                aria-pressed={id === selected}
+                // biome-ignore lint/a11y/noAutofocus: pad players start on the current pick
+                autoFocus={id === selected}
+                onClick={() => {
+                  onPick(id);
+                  // Picking a friend moves on to Go!, so A, A starts the run.
+                  actions.current?.querySelector<HTMLElement>('[data-pad-default]')?.focus();
+                }}
+                className={clsx(
+                  'flex flex-col items-center rounded-xl border p-1.5 transition focus-visible:outline-2 focus-visible:outline-accent-bright',
+                  id === selected
+                    ? 'border-accent-bright bg-accent/25'
+                    : 'border-white/10 bg-white/5 enabled:hover:bg-white/10',
+                  !unlocked && 'cursor-not-allowed',
+                )}
+              >
+                <FriendPortrait id={id} dim={!unlocked} className="w-16 sm:w-20" />
+                <span className="font-display text-sm font-black">
+                  {unlocked ? CHARACTERS[id].name : '???'}
+                </span>
+                {!unlocked && (
+                  <span className="inline-flex items-center gap-1 text-[10px] text-white/60">
+                    <Lock className="size-3" aria-hidden="true" /> {t.locked(rescueStageOf(save, id))}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-ink-soft/80 p-4">
+          <p className="font-display text-2xl font-black" style={{ color: CHARACTERS[selected].color }}>
+            {CHARACTERS[selected].name}
+          </p>
+          <p className="font-display text-lg font-black text-white">{gun.name}</p>
+          <p className="text-sm text-white/75">{gun.quirk}</p>
+          <StatBar label={t.damage} value={(w.damage * w.pellets * (w.burstCount ?? 1)) / MAX_STATS.damage} />
+          <StatBar label={t.rate} value={w.fireRate / MAX_STATS.rate} />
+          <StatBar label={t.range} value={w.range / MAX_STATS.range} />
+          <StatBar label={t.speed} value={w.moveSpeedMult / MAX_STATS.speed} />
+          <p className="mt-1 font-display text-sm font-black text-orange-300">{t.tonic(tonic, TONIC_MAX)}</p>
+          <p className="text-xs text-white/70">
+            {tonic > 0
+              ? t.tonicBoost(
+                  tonic,
+                  Math.round(TONIC_DAMAGE * tonic * 100),
+                  Math.round(TONIC_SPEED * tonic * 100),
+                )
+              : t.tonicHint}
+          </p>
+          <p className="mt-1 text-xs text-white/70 tabular-nums">
+            {t.record(save.heroStats[selected]?.kills ?? 0, save.heroStats[selected]?.damageTaken ?? 0)}
+          </p>
+        </div>
+      </div>
+      <div ref={actions} className="flex flex-wrap justify-center gap-2">
+        <MenuButton back onClick={onBack}>
+          {t.back}
+        </MenuButton>
+        <MenuButton primary onClick={onNext}>
+          {horde ? t.fight : t.go}
+        </MenuButton>
+      </div>
+    </>
+  );
+  return modal ? <Overlay wide>{body}</Overlay> : <Screen className="gap-4">{body}</Screen>;
+}
+
+// --- In-run overlays ----------------------------------------------------------------------------------
+
+export function PauseOverlay({
+  goo,
+  onToggleGoo,
+  onResume,
+  onRetry,
+  onSettings,
+  onQuit,
+}: {
+  goo: boolean;
+  onToggleGoo: () => void;
+  onResume: () => void;
+  onRetry: () => void;
+  onSettings: () => void;
+  onQuit: () => void;
+}) {
+  const t = useTranslation(metralhadoresText).pause;
+  return (
+    <PauseMenu
+      onResume={onResume}
+      onRestart={onRetry}
+      onSettings={onSettings}
+      onQuit={onQuit}
+      actions={[
+        {
+          label: goo ? t.gooOn : t.gooOff,
+          icon: <Droplets className="size-4" aria-hidden="true" />,
+          onClick: onToggleGoo,
+        },
+      ]}
+    >
+      <ControlsHelp />
+    </PauseMenu>
+  );
+}
+
+export type RunStats = { time: number; kills: number; bestCombo: number; hits: number; score: number };
+
+/** This run's splats, most first: a trophy portrait and a count for each mutant or boss. */
+function KillTally({ kills }: { kills: Partial<Record<Foe, number>> }) {
+  const t = useTranslation(metralhadoresText).results;
+  const rows = (Object.entries(kills) as [Foe, number][])
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1]);
+  if (!rows.length) return null;
+  return (
+    <div className="w-full max-w-md">
+      <p className="mb-1 text-xs font-black tracking-widest text-white/60 uppercase">{t.tally}</p>
+      <ul className="flex flex-wrap justify-center gap-1.5">
+        {rows.map(([foe, n]) => (
+          <li
+            key={foe}
+            title={foeName(foe)}
+            className="flex items-center gap-0.5 rounded-lg bg-black/35 py-0.5 pr-1.5 pl-0.5 text-xs font-black tabular-nums"
+          >
+            <SheetCell art={foeArt(foe)} className="w-7" />
+            <span className="sr-only">{foeName(foe)}</span>×{n}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+export function StageClearOverlay({
+  outcome,
+  stats,
+  hasNext,
+  onNext,
+  onReplay,
+  onStages,
+  horde,
+  tonicKept,
+  kills,
+}: {
+  outcome: ClearOutcome;
+  stats: RunStats;
+  kills: Partial<Record<Foe, number>>;
+  /** The friend who drank this stage's Biotônico and kept it by clearing. */
+  tonicKept?: string;
+  hasNext: boolean;
+  onNext: () => void;
+  onReplay: () => void;
+  /** Back to the map (or the Trophy Room after a horde). */
+  onStages: () => void;
+  horde?: boolean;
+}) {
+  const t = useTranslation(metralhadoresText).results;
+  const friend = outcome.rescued;
+  return (
+    <Overlay>
+      <h2 className="font-display text-3xl font-black text-accent-bright">
+        {horde ? t.hordeClear : t.clear}
+      </h2>
+      {friend && (
+        <div className="flex items-center gap-3">
+          <FriendPortrait id={friend} className="mt-pop w-20" />
+          <p className="font-display text-lg font-black" style={{ color: CHARACTERS[friend].color }}>
+            {outcome.newlyUnlocked ? t.joined(CHARACTERS[friend].name) : t.again(CHARACTERS[friend].name)}
+          </p>
+        </div>
+      )}
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-0.5 text-sm">
+        <dt className="text-white/70">{t.time}</dt>
+        <dd className="text-right tabular-nums">{clock(stats.time)}</dd>
+        <dt className="text-white/70">{t.kills}</dt>
+        <dd className="text-right tabular-nums">{stats.kills}</dd>
+        <dt className="text-white/70">{t.combo}</dt>
+        <dd className="text-right tabular-nums">{stats.bestCombo}</dd>
+        <dt className="text-white/70">{t.hits}</dt>
+        <dd className="text-right tabular-nums">{stats.hits}</dd>
+        <dt className="font-black">{t.score}</dt>
+        <dd className="text-right font-black tabular-nums">{format(stats.score)}</dd>
+      </dl>
+      <KillTally kills={kills} />
+      {tonicKept && <p className="font-display font-black text-orange-300">{t.tonicKept(tonicKept)}</p>}
+      {outcome.newBest && <p className="font-display font-black text-amber-300">{t.newBest}</p>}
+      <div className="flex flex-wrap justify-center gap-2">
+        {hasNext && (
+          <MenuButton primary autoFocus onClick={onNext}>
+            {t.next}
+          </MenuButton>
+        )}
+        <MenuButton primary={!hasNext} autoFocus={!hasNext} onClick={onReplay}>
+          {t.replay}
+        </MenuButton>
+        <MenuButton back onClick={onStages}>
+          {horde ? t.trophies : t.stages}
+        </MenuButton>
+      </div>
+    </Overlay>
+  );
+}
+
+export function GameOverOverlay({
+  kills,
+  onRetry,
+  onStages,
+  horde,
+}: {
+  kills: Partial<Record<Foe, number>>;
+  onRetry: () => void;
+  onStages: () => void;
+  horde?: boolean;
+}) {
+  const t = useTranslation(metralhadoresText).gameOver;
+  return (
+    <Overlay>
+      <h2 className="font-display text-3xl font-black text-red-500">{t.heading}</h2>
+      <p className="text-sm text-white/80">{t.body}</p>
+      <KillTally kills={kills} />
+      <div className="flex flex-wrap justify-center gap-2">
+        <MenuButton primary autoFocus onClick={onRetry}>
+          {t.retry}
+        </MenuButton>
+        <MenuButton back onClick={onStages}>
+          {horde ? t.trophies : t.stages}
+        </MenuButton>
+      </div>
+    </Overlay>
+  );
+}
+
+/** The whole gang plus the dogs, after Yvolanda goes splat. */
+export function VictoryOverlay({ onContinue }: { onContinue: () => void }) {
+  const t = useTranslation(metralhadoresText).victory;
+  return (
+    <Overlay wide>
+      <h2 className="font-display text-4xl font-black text-accent-bright">{t.heading}</h2>
+      <p className="max-w-md text-sm text-white/85">{t.body}</p>
+      <div className="grid grid-cols-5 gap-1 sm:grid-cols-9">
+        {CHARACTER_IDS.map((id) => (
+          <FriendPortrait key={id} id={id} className="mt-bounce w-14" />
+        ))}
+      </div>
+      <div className="flex justify-center gap-3">
+        {DOGS.map((dog, i) => (
+          <div key={dog.id} className="w-14">
+            <DogPicture dog={dog} flip={i % 2 === 1} />
+          </div>
+        ))}
+      </div>
+      <MenuButton primary autoFocus onClick={onContinue}>
+        {t.continue}
+      </MenuButton>
+    </Overlay>
+  );
+}

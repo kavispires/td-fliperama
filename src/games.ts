@@ -123,6 +123,21 @@ export const games: GameEntry[] = [
     accent: '#8b5cf6',
     poster: 'boss-battles/poster.jpg',
   },
+  {
+    id: 'metralhadores',
+    title: 'Metralhadores',
+    inspiredBy: 'Sunset Riders',
+    tagline: {
+      en: 'Run, dash and auto-blast through nine stages of goopy mutant hordes to rescue your friends from Yvolanda.',
+      pt: 'Corra, esquive e metralhe hordas de mutantes gosmentos em nove fases para resgatar seus amigos da Yvolanda.',
+    },
+    tags: {
+      en: ['Run and gun', 'Action', 'Single player'],
+      pt: ['Tiro', 'Ação', 'Um jogador'],
+    },
+    accent: '#14b8a6',
+    hidden: true,
+  },
 ];
 
 export function gameUrl(id: string, base: string = import.meta.env.BASE_URL): string {

@@ -1,0 +1,361 @@
+/** Pool slots, spawners and shared geometry for the Metralhadores simulation. */
+import { BOSSES } from './bosses';
+import {
+  CAGE_HP,
+  CRATE_HP,
+  FLOOR_Y,
+  LOCK_MARGIN,
+  MAX_BLASTS,
+  MAX_BULLETS,
+  MAX_CRATES,
+  MAX_ENEMIES,
+  MAX_PICKUPS,
+  MAX_ZONES,
+  PICKUP_LIFE,
+  PLAYER_HEIGHT,
+  PLAYER_WIDTH,
+  VIEW_WIDTH,
+} from './constants';
+import { ENEMIES } from './enemies';
+import { claim, makePool } from './pools';
+import { randomRange } from './prng';
+import type {
+  Blast,
+  BossId,
+  Bullet,
+  BulletOwner,
+  Cage,
+  CrateState,
+  Enemy,
+  EnemyKind,
+  EnemyShotKind,
+  GameEvent,
+  GameState,
+  Pickup,
+  PickupKind,
+  ShotKind,
+  Zone,
+  ZoneKind,
+} from './types';
+
+export function emit(s: GameState, event: GameEvent): void {
+  s.events.push(event);
+}
+
+export function blankEnemy(): Enemy {
+  return {
+    active: false,
+    id: 0,
+    born: 0,
+    kind: 'piacava',
+    boss: false,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    w: 0,
+    h: 0,
+    hp: 0,
+    maxHp: 0,
+    facing: -1,
+    state: 'move',
+    timer: 0,
+    cooldown: 0,
+    a: 0,
+    b: 0,
+    tx: 0,
+    ty: 0,
+    armored: false,
+    entered: false,
+    burn: 0,
+    hitFlash: 0,
+    phase: 1,
+    move: null,
+  };
+}
+
+export function blankBullet(): Bullet {
+  return {
+    active: false,
+    id: 0,
+    born: 0,
+    owner: 'player',
+    shot: 'tracer',
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    gravity: 0,
+    radius: 2,
+    halfH: 0,
+    damage: 0,
+    life: 0,
+    reach: 0,
+    pierce: false,
+    armorPiercing: false,
+    splash: 0,
+    bounces: 0,
+    burn: 0,
+    crit: false,
+    knockback: 0,
+    push: 0,
+    homing: 0,
+    targetId: 0,
+    hatch: null,
+    hits: [],
+  };
+}
+
+function blankZone(): Zone {
+  return {
+    active: false,
+    id: 0,
+    born: 0,
+    kind: 'rock',
+    x: 0,
+    w: 0,
+    y: 0,
+    h: 0,
+    warn: 0,
+    ttl: 0,
+    age: 0,
+    spent: false,
+  };
+}
+
+function blankBlast(): Blast {
+  return { active: false, born: 0, x: 0, y: 0, radius: 0, damage: 0, delay: 0, tatu: false, owner: 'player' };
+}
+
+export function makePools(): Pick<
+  GameState,
+  'enemies' | 'bullets' | 'zones' | 'blasts' | 'crates' | 'pickups'
+> {
+  return {
+    enemies: makePool(MAX_ENEMIES, blankEnemy),
+    bullets: makePool(MAX_BULLETS, blankBullet),
+    zones: makePool(MAX_ZONES, blankZone),
+    blasts: makePool(MAX_BLASTS, blankBlast),
+    crates: makePool(MAX_CRATES, (): CrateState => ({ active: false, id: 0, x: 0, hp: 0, hitFlash: 0 })),
+    pickups: makePool(
+      MAX_PICKUPS,
+      (): Pickup => ({ active: false, id: 0, kind: 'health', x: 0, y: 0, vy: 0, life: 0 }),
+    ),
+  };
+}
+
+export function blankCage(): Cage {
+  return { active: false, x: 0, hp: 0, hitFlash: 0, characterId: 'maris' };
+}
+
+// --- Geometry ------------------------------------------------------------------------------------------
+
+export function viewLeft(s: GameState): number {
+  return s.cameraX;
+}
+
+export function viewRight(s: GameState): number {
+  return s.cameraX + VIEW_WIDTH;
+}
+
+/** The lock bounds every fighter stays inside during ambushes and boss fights. */
+export function lockLeft(s: GameState): number {
+  return s.cameraX + LOCK_MARGIN;
+}
+
+export function lockRight(s: GameState): number {
+  return s.cameraX + VIEW_WIDTH - LOCK_MARGIN;
+}
+
+export function centerY(e: Enemy): number {
+  return e.y - e.h / 2;
+}
+
+export function playerCenterY(): number {
+  return FLOOR_Y - PLAYER_HEIGHT / 2;
+}
+
+/** Whether an enemy's box overlaps the player's. */
+export function touchesPlayer(s: GameState, e: Enemy, pad = 0): boolean {
+  const p = s.player;
+  if (Math.abs(e.x - p.x) > e.w / 2 + PLAYER_WIDTH / 2 + pad) return false;
+  return e.y - e.h < FLOOR_Y + pad && e.y > FLOOR_Y - PLAYER_HEIGHT - pad;
+}
+
+/** Whether a box (x centre, top y, size) overlaps the player. */
+export function boxTouchesPlayer(s: GameState, x: number, w: number, top: number, h: number): boolean {
+  const p = s.player;
+  return Math.abs(x - p.x) < w / 2 + PLAYER_WIDTH / 2 && top < FLOOR_Y && top + h > FLOOR_Y - PLAYER_HEIGHT;
+}
+
+/** A random x inside the view, for mutants that pop in (perches and puddles during a lock). */
+export function insideViewX(s: GameState, margin = 60): number {
+  return randomRange(s, s.cameraX + margin, s.cameraX + VIEW_WIDTH - margin);
+}
+
+export function onScreen(s: GameState, x: number, margin = 0): boolean {
+  return x >= s.cameraX - margin && x <= s.cameraX + VIEW_WIDTH + margin;
+}
+
+/** Hidden mutants (a submerged Desentupiranha) can't be shot or touched. */
+export function isTargetable(e: Enemy): boolean {
+  return (
+    e.active && e.hp > 0 && e.state !== 'hidden' && !(e.kind === 'desentupiranha' && e.state === 'telegraph')
+  );
+}
+
+// --- Spawners -----------------------------------------------------------------------------------------
+
+/** Cruising heights (feet y) of the flying and perched mutants. */
+function spawnY(s: GameState, kind: EnemyKind): number {
+  switch (kind) {
+    case 'chineloquero':
+      return randomRange(s, 82, 118);
+    case 'tucachuveiro':
+      return 160;
+    case 'cervejego':
+      return randomRange(s, 58, 74);
+    case 'antenagaviao':
+      return randomRange(s, 76, 98);
+    case 'samambacuri':
+      return 84;
+    default:
+      return FLOOR_Y;
+  }
+}
+
+export function spawnEnemy(s: GameState, kind: EnemyKind, x: number, facing?: 1 | -1): Enemy {
+  const spec = ENEMIES[kind];
+  const e = claim(s.enemies, s.tick, (item) => item.boss);
+  Object.assign(e, blankEnemy(), {
+    active: true,
+    id: s.nextId++,
+    born: s.tick,
+    kind,
+    x,
+    y: spawnY(s, kind),
+    w: spec.width,
+    h: spec.height,
+    hp: spec.hp,
+    maxHp: spec.hp,
+    facing: facing ?? (s.player.x >= x ? 1 : -1),
+    state: spec.behavior === 'puddle' ? 'hidden' : 'move',
+    cooldown: randomRange(s, 0.4, 1.4),
+    armored: spec.behavior === 'hanger',
+  });
+  e.a = e.y;
+  return e;
+}
+
+export function spawnBoss(s: GameState, id: BossId, x: number): Enemy {
+  const spec = BOSSES[id];
+  const e = claim(s.enemies, s.tick, () => false);
+  Object.assign(e, blankEnemy(), {
+    active: true,
+    id: s.nextId++,
+    born: s.tick,
+    kind: id,
+    boss: true,
+    x,
+    y: spec.hover ? FLOOR_Y - spec.hover + spec.height / 2 : FLOOR_Y,
+    w: spec.width,
+    h: spec.height,
+    hp: spec.hp,
+    maxHp: spec.hp,
+    facing: -1,
+    state: 'move',
+    timer: 1.4,
+    phase: 1,
+  });
+  s.bossSlot = s.enemies.indexOf(e);
+  s.bossId = id;
+  s.bossMaxHp = spec.hp;
+  return e;
+}
+
+type ShotInit = Partial<Omit<Bullet, 'active' | 'id' | 'born' | 'owner' | 'hits'>> & {
+  shot: ShotKind | EnemyShotKind;
+  x: number;
+  y: number;
+};
+
+export function spawnBullet(s: GameState, owner: BulletOwner, init: ShotInit): Bullet {
+  const b = claim(s.bullets, s.tick);
+  const hits = b.hits;
+  hits.length = 0;
+  Object.assign(b, blankBullet(), { reach: 9999, life: 4 }, init, {
+    active: true,
+    id: s.nextId++,
+    born: s.tick,
+    owner,
+    hits,
+  });
+  return b;
+}
+
+export function addZone(
+  s: GameState,
+  kind: ZoneKind,
+  x: number,
+  w: number,
+  y: number,
+  h: number,
+  warn: number,
+  ttl: number,
+): Zone {
+  const z = claim(s.zones, s.tick);
+  Object.assign(z, {
+    active: true,
+    id: s.nextId++,
+    born: s.tick,
+    kind,
+    x,
+    w,
+    y,
+    h,
+    warn,
+    ttl,
+    age: 0,
+    spent: false,
+  });
+  return z;
+}
+
+export function queueBlast(
+  s: GameState,
+  x: number,
+  y: number,
+  radius: number,
+  damage: number,
+  delay: number,
+  tatu: boolean,
+  owner: BulletOwner,
+): void {
+  const blast = claim(s.blasts, s.tick, () => false);
+  Object.assign(blast, { active: true, x, y, radius, damage, delay, tatu, owner });
+}
+
+export function spawnCrate(s: GameState, x: number): void {
+  const c = s.crates.find((item) => !item.active);
+  if (!c) return;
+  Object.assign(c, { active: true, id: s.nextId++, x, hp: CRATE_HP, hitFlash: 0 });
+}
+
+export function dropPickup(s: GameState, kind: PickupKind, x: number, y: number, life = PICKUP_LIFE): void {
+  // A full pool recycles anything but the stage's Biotônico.
+  const slot =
+    s.pickups.find((item) => !item.active) ?? s.pickups.find((item) => item.kind !== 'tonic') ?? s.pickups[0];
+  Object.assign(slot, { active: true, id: s.nextId++, kind, x, y, vy: -150, life });
+}
+
+export function startCage(s: GameState, x: number): void {
+  const rescued = s.stage.rescues;
+  if (!rescued) return;
+  Object.assign(s.cage, {
+    active: true,
+    x: Math.max(s.cameraX + 60, Math.min(s.cameraX + VIEW_WIDTH - 60, x)),
+    hp: CAGE_HP,
+    hitFlash: 0,
+    characterId: rescued,
+  });
+}

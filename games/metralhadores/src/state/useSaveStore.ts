@@ -1,0 +1,119 @@
+import type { VolumeChannel } from '@shared/ui/kit';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { freshSeed } from '../engine/prng';
+import {
+  addHeroStats,
+  addKills,
+  applyStageClear,
+  type ClearOutcome,
+  drinkTonic,
+  emptySave,
+  type Foe,
+  newSave,
+  playableCharacters,
+  sanitizeSave,
+} from '../engine/progress';
+import type { CharacterId, HeroStats, SaveData } from '../engine/types';
+
+export const STORAGE_KEY = 'metralhadores:v1';
+
+export interface StoredState {
+  save: SaveData;
+  muted: boolean;
+  musicVolume: number;
+  effectsVolume: number;
+}
+
+interface SaveStore extends StoredState {
+  /** "Who are you?": `id` starts free and the other eight are shuffled into the stages' cages. */
+  setWho: (id: CharacterId) => void;
+  selectCharacter: (id: CharacterId) => void;
+  recordClear: (stage: number, score: number) => ClearOutcome;
+  /** Adds a run's kills to the Trophy Room. */
+  recordKills: (counts: Partial<Record<Foe, number>>) => void;
+  /** Adds a run's kills and hearts lost to `id`'s lifetime totals. */
+  recordHeroStats: (id: CharacterId, run: HeroStats) => void;
+  /** A Biotônico bottle was drunk by `id` on `stage`: their boost is permanent. */
+  recordTonic: (id: CharacterId, stage: number) => void;
+  setExaggeratedGoo: (on: boolean) => void;
+  setUnlockAll: (on: boolean) => void;
+  /** Records story slides as seen (played through or skipped). */
+  markStorySeen: (keys: readonly string[]) => void;
+  toggleMute: () => void;
+  setVolume: (channel: VolumeChannel, value: number) => void;
+  /** Erases progress (back to "Who are you?"); keeps sound settings. */
+  resetSave: () => void;
+}
+
+export const initialState: StoredState = {
+  save: emptySave(),
+  muted: false,
+  musicVolume: 100,
+  effectsVolume: 100,
+};
+
+function volumePercent(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(100, Math.max(0, Math.round(value)))
+    : 100;
+}
+
+/** Validates a persisted blob (older, partial or hand-edited) back into a well-formed state. */
+export function mergeStored(persisted: unknown): StoredState {
+  const saved = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<StoredState>;
+  return {
+    save: sanitizeSave(saved.save),
+    muted: saved.muted === true,
+    musicVolume: volumePercent(saved.musicVolume),
+    effectsVolume: volumePercent(saved.effectsVolume),
+  };
+}
+
+export const useSaveStore = create<SaveStore>()(
+  persist(
+    (set, get) => ({
+      ...initialState,
+      setWho: (id) => {
+        const { exaggeratedGoo, unlockAllPartyMode } = get().save;
+        set({ save: { ...newSave(id, freshSeed()), exaggeratedGoo, unlockAllPartyMode } });
+      },
+      selectCharacter: (id) => {
+        const save = get().save;
+        if (playableCharacters(save).includes(id)) set({ save: { ...save, selectedCharacter: id } });
+      },
+      recordClear: (stage, score) => {
+        const outcome = applyStageClear(get().save, stage, score);
+        set({ save: outcome.save });
+        return outcome;
+      },
+      recordKills: (counts) => set({ save: addKills(get().save, counts) }),
+      recordHeroStats: (id, run) => set({ save: addHeroStats(get().save, id, run) }),
+      recordTonic: (id, stage) => set({ save: drinkTonic(get().save, id, stage) }),
+      setExaggeratedGoo: (on) => set({ save: { ...get().save, exaggeratedGoo: on } }),
+      setUnlockAll: (on) => set({ save: sanitizeSave({ ...get().save, unlockAllPartyMode: on }) }),
+      markStorySeen: (keys) => {
+        const save = get().save;
+        set({ save: { ...save, storySeen: [...new Set([...save.storySeen, ...keys])] } });
+      },
+      toggleMute: () => set((state) => ({ muted: !state.muted })),
+      setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),
+      resetSave: () => {
+        const { muted, musicVolume, effectsVolume } = get();
+        set({ save: emptySave(), muted, musicVolume, effectsVolume });
+      },
+    }),
+    {
+      name: STORAGE_KEY,
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: ({ save, muted, musicVolume, effectsVolume }) => ({
+        save,
+        muted,
+        musicVolume,
+        effectsVolume,
+      }),
+      merge: (persisted, current) => ({ ...current, ...mergeStored(persisted) }),
+    },
+  ),
+);

@@ -1,0 +1,526 @@
+/** Engine types for Metralhadores (spec §10). Pure data: no React, DOM or canvas. */
+
+export type CharacterId =
+  'flaviane' | 'maris' | 'didigo' | 'bia' | 'mariana' | 'marcelo' | 'drica' | 'astephanie' | 'kavis';
+
+/**
+ * The 16 regular mutants (7 core + 9 stage-exclusive), plus the cheese puffs a Capiqueijo pops into and the
+ * Micadeiras the Boi-Boteco calls in.
+ */
+export type EnemyKind =
+  | 'piacava'
+  | 'benjasapo'
+  | 'chineloquero'
+  | 'tucachuveiro'
+  | 'tatubotijao'
+  | 'jabutifiltro'
+  | 'capiqueijo'
+  | 'motomelo'
+  | 'micadeira'
+  | 'ventilobo'
+  | 'pneuanta'
+  | 'desentupiranha'
+  | 'cervejego'
+  | 'samambacuri'
+  | 'fogaoonca'
+  | 'jacarecaixa'
+  | 'antenagaviao'
+  | 'queijinho';
+
+export type BossId =
+  | 'boi_boteco'
+  | 'mega_carrinhao'
+  | 'kombi_gamba'
+  | 'barata_bueiro'
+  | 'lampiao_aranha'
+  | 'picaserra'
+  | 'urubu_churrasqueira'
+  | 'siridificador'
+  | 'yvolanda';
+
+export type StageId =
+  'street' | 'store' | 'parking' | 'sewer' | 'cave' | 'wood' | 'junkyard' | 'factory' | 'tower';
+
+export type Behavior =
+  | 'grunt'
+  | 'hopper'
+  | 'diver'
+  | 'perch'
+  | 'roller_bomb'
+  | 'shield_turret'
+  | 'splitter'
+  | 'puff'
+  | 'rusher'
+  | 'pusher'
+  | 'rebound'
+  | 'puddle'
+  | 'dripper'
+  | 'hanger'
+  | 'burner'
+  | 'flood'
+  | 'laser_diver'
+  | 'tosser';
+
+export type WeaponSpec = {
+  id: CharacterId;
+  /** Projectile look (and sound profile). */
+  shot: ShotKind;
+  damage: number;
+  /** Shots (or bursts) per second. */
+  fireRate: number;
+  /** Max reach in px (≤ 480). */
+  range: number;
+  projectileSpeed: number;
+  pellets: number;
+  spreadDeg: number;
+  burstCount?: number;
+  burstGap?: number;
+  splashRadius?: number;
+  /** Floor bounces before a lobbed shell explodes. */
+  bounces?: number;
+  piercing?: boolean;
+  armorPiercing?: boolean;
+  burnTime?: number;
+  /** Every Nth shot is a crit (Marcelo's Nat 20). */
+  critEveryN?: number;
+  /** Homing turn rate (rad/s) toward the locked target. */
+  homing?: number;
+  knockback: number;
+  moveSpeedMult: number;
+  dashCooldown: number;
+};
+
+export type ShotKind =
+  'tracer' | 'smg' | 'pellet' | 'soccer' | 'harpoon' | 'd20' | 'flame' | 'card' | 'sonic';
+
+export type EnemyShotKind =
+  | 'spark'
+  | 'arc_spark'
+  | 'water'
+  | 'gust'
+  | 'beer'
+  | 'flood'
+  | 'sludge'
+  | 'hubcap'
+  | 'pressure_cooker'
+  | 'ember'
+  | 'sawdust'
+  | 'goo'
+  | 'energy_wave'
+  | 'capsule'
+  | 'bottlecap'
+  | 'dust';
+
+export type EnemySpec = {
+  id: EnemyKind;
+  behavior: Behavior;
+  hp: number;
+  speed: number;
+  width: number;
+  height: number;
+  isFlier?: boolean;
+  /** Elites trigger hit-stop and bigger goo. */
+  elite?: boolean;
+  noKnockback?: boolean;
+  gooColor: string;
+  gibKinds: readonly string[];
+  score: number;
+};
+
+export type BossSpec = {
+  id: BossId;
+  hp: number;
+  width: number;
+  height: number;
+  /** Floating bosses hover with their centre this far above the floor (0 = walks on it). */
+  hover: number;
+  speed: number;
+  moves: readonly BossMoveId[];
+  gooColor: string;
+  gibKinds: readonly string[];
+  score: number;
+};
+
+export type BossMoveId =
+  | 'stampede'
+  | 'charge'
+  | 'summon_micadeiras'
+  | 'pressure_cookers'
+  | 'hubcaps'
+  | 'stink_clouds'
+  | 'sludge'
+  | 'summon_piranhas'
+  | 'rocks'
+  | 'sawdust'
+  | 'saw'
+  | 'swoop'
+  | 'embers'
+  | 'suction'
+  | 'goo_burst'
+  | 'energy_wave'
+  | 'capsules'
+  | 'cross_dash'
+  | 'pillars'
+  | 'grates';
+
+export type EnemyState = 'move' | 'telegraph' | 'attack' | 'recover' | 'hidden';
+
+/** One slot of the enemy pool; mini-bosses and Yvolanda live here too (`boss` set). */
+export type Enemy = {
+  active: boolean;
+  id: number;
+  /** Tick the slot was claimed (the oldest is recycled when the pool is full). */
+  born: number;
+  kind: EnemyKind | BossId;
+  boss: boolean;
+  x: number;
+  /** Feet for ground mutants, body centre for fliers and floating bosses. */
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+  hp: number;
+  maxHp: number;
+  facing: 1 | -1;
+  state: EnemyState;
+  timer: number;
+  cooldown: number;
+  /** Behaviour scratch values (hop phase, perch height, dive target, boss move index…). */
+  a: number;
+  b: number;
+  tx: number;
+  ty: number;
+  /** Mid-roll (Tatu-Botijão) or in its pot (Samambacuri): takes half damage. */
+  armored: boolean;
+  /** Inside the lock bounds at least once (only then is it clamped). */
+  entered: boolean;
+  burn: number;
+  hitFlash: number;
+  /** Boss phase (1-based) and the current move. */
+  phase: number;
+  move: BossMoveId | null;
+};
+
+export type BulletOwner = 'player' | 'enemy';
+
+export type Bullet = {
+  active: boolean;
+  id: number;
+  born: number;
+  owner: BulletOwner;
+  shot: ShotKind | EnemyShotKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  gravity: number;
+  radius: number;
+  /** Half-height for ground waves (flood, vines, rings); 0 for round shots. */
+  halfH: number;
+  damage: number;
+  /** Seconds left. */
+  life: number;
+  /** Distance left before the shot fizzles (player range gating). */
+  reach: number;
+  pierce: boolean;
+  armorPiercing: boolean;
+  splash: number;
+  bounces: number;
+  burn: number;
+  crit: boolean;
+  knockback: number;
+  /** Pushes the player instead of hurting (Ventilobo's gust, px/s). */
+  push: number;
+  homing: number;
+  targetId: number;
+  /** Explodes (and maybe hatches) on landing. */
+  hatch: EnemyKind | null;
+  /** Enemies already hit by this piercing shot. */
+  hits: number[];
+};
+
+export type ZoneKind =
+  'fire_ring' | 'beer' | 'stink' | 'rock' | 'pillar' | 'whip' | 'saw' | 'bite' | 'jet' | 'swipe';
+
+/** A floor hazard or a short melee hitbox; harmless while `age < warn` (the telegraph). */
+export type Zone = {
+  active: boolean;
+  id: number;
+  born: number;
+  kind: ZoneKind;
+  x: number;
+  w: number;
+  /** Top of the hazard and its height (world y). */
+  y: number;
+  h: number;
+  warn: number;
+  ttl: number;
+  age: number;
+  /** Already hurt the player this activation. */
+  spent: boolean;
+};
+
+export type Blast = {
+  active: boolean;
+  born: number;
+  x: number;
+  y: number;
+  radius: number;
+  damage: number;
+  delay: number;
+  /** A Tatu-Botijão blast: hurts the player too and chains into other Tatus. */
+  tatu: boolean;
+  owner: BulletOwner;
+};
+
+export type CrateState = { active: boolean; id: number; x: number; hp: number; hitFlash: number };
+
+/** `overcharge` is TURBO (the brigadeiro); `tonic` is the Biotônico Fontoura bottle. */
+export type PickupKind = 'health' | 'overcharge' | 'bomb' | 'tonic';
+
+export type Pickup = {
+  active: boolean;
+  id: number;
+  kind: PickupKind;
+  x: number;
+  y: number;
+  vy: number;
+  life: number;
+};
+
+export type Cage = { active: boolean; x: number; hp: number; hitFlash: number; characterId: CharacterId };
+
+export type Player = {
+  characterId: CharacterId;
+  x: number;
+  y: number;
+  vx: number;
+  facing: 1 | -1;
+  /** Side the gun points (flips to face a target behind). */
+  aimDir: 1 | -1;
+  /** Snapped barrel angle for the sprite (spec §4): 0, 35 or 80 degrees. */
+  aimAngle: 0 | 35 | 80;
+  hp: number;
+  maxHp: number;
+  bombs: number;
+  invuln: number;
+  dashTime: number;
+  dashIframes: number;
+  dashCooldown: number;
+  dashDir: 1 | -1;
+  overcharge: number;
+  /** Biotônico level (0..TONIC_MAX) this friend has drunk across the campaign. */
+  tonic: number;
+  fireCooldown: number;
+  burstLeft: number;
+  burstTimer: number;
+  shotCount: number;
+  /** Locked target: enemy id, crate id (negative) or cage (-999); 0 = none. */
+  targetId: number;
+  /** External push from gusts and suction (px/s), decays each step. */
+  push: number;
+  moving: boolean;
+  animTime: number;
+};
+
+export type InputState = {
+  /** -1 left, 0, 1 right. */
+  moveX: number;
+  dashPressed: boolean;
+  bombPressed: boolean;
+};
+
+export type SegmentKind = 'push' | 'lock' | 'boss';
+
+export type WaveEntry = { kind: EnemyKind; count: number };
+
+export type Segment =
+  | {
+      kind: 'push';
+      length: number;
+      /** Seconds between spawn groups. */
+      every: number;
+      /** Max mutants alive during this push. */
+      cap: number;
+      /** Mutant kinds this push draws from, weighted by repetition. */
+      pool: readonly EnemyKind[];
+      groupSize: readonly [number, number];
+      /** Progress (0–1) where a supply crate sits, or null. */
+      crateAt: number | null;
+    }
+  | { kind: 'lock'; tag: 1 | 2; waves: readonly (readonly WaveEntry[])[]; crate: boolean }
+  | { kind: 'boss'; bossId: BossId };
+
+export type StageSpec = {
+  index: number;
+  id: StageId;
+  exclusive: EnemyKind;
+  core: readonly EnemyKind[];
+  bossId: BossId;
+  rescues: CharacterId | null;
+  segments: readonly Segment[];
+  /**
+   * A Trophy Room horde run: only the picked mutants, then the picked mini-bosses one after another (no
+   * cage, no Yvolanda); it ends when the last segment is cleared.
+   */
+  horde?: boolean;
+};
+
+export type GamePhase = 'intro' | 'playing' | 'rescue' | 'finale' | 'down' | 'won' | 'lost';
+
+export type GameConfig = {
+  characterId: CharacterId;
+  stageIndex: number;
+  seed: number;
+  /** The friend in this stage's cage (from the save's `rescueOrder`); the stage's default when omitted. */
+  rescues?: CharacterId | null;
+  /** The friend's saved Biotônico level. */
+  tonicLevel?: number;
+  /** A Biotônico bottle waits in this stage (this friend hasn't drunk this stage's yet). */
+  tonicBottle?: boolean;
+  /** Trophy Room horde: fight only these mutants on `stageIndex`'s backdrop… */
+  horde?: readonly EnemyKind[];
+  /** …then these mini-bosses, one after another. */
+  hordeBosses?: readonly HordeBossId[];
+};
+
+/** Mini-bosses a Trophy Room horde can end on (Yvolanda's fight needs her tower finale). */
+export type HordeBossId = Exclude<BossId, 'yvolanda'>;
+
+export type GameEvent =
+  | { type: 'stage_start'; stageIndex: number }
+  | { type: 'shot'; shot: ShotKind; x: number; y: number; angle: number; crit: boolean }
+  | { type: 'enemy_hit'; x: number; y: number; boss: boolean }
+  | { type: 'clink'; x: number; y: number }
+  | {
+      type: 'kill';
+      x: number;
+      y: number;
+      /** Where its feet were (world y) and which way it faced, for the death burst and the remains. */
+      bottom: number;
+      facing: 1 | -1;
+      kind: EnemyKind | BossId;
+      goo: string;
+      gibs: readonly string[];
+      elite: boolean;
+      boss: boolean;
+      size: number;
+      /** Kills within the last half second (5+ = multi-kill splash). */
+      multi: number;
+      score: number;
+    }
+  | { type: 'explosion'; x: number; y: number; radius: number; chain: boolean }
+  | { type: 'telegraph'; x: number; y: number }
+  | { type: 'player_hurt'; hp: number }
+  | { type: 'dash' }
+  | { type: 'bomb'; x: number }
+  | { type: 'pickup'; kind: PickupKind; full: boolean }
+  | { type: 'crate_break'; x: number; y: number }
+  | { type: 'nat20'; x: number; y: number }
+  | { type: 'lock'; tag: 1 | 2 }
+  | { type: 'go' }
+  | { type: 'boss_intro'; bossId: BossId }
+  | { type: 'boss_phase'; phase: number }
+  | { type: 'boss_defeated'; bossId: BossId; x: number; y: number }
+  | { type: 'cage_break'; characterId: CharacterId; x: number }
+  | { type: 'rescue'; characterId: CharacterId }
+  | { type: 'finale'; x: number; y: number }
+  | { type: 'player_down' }
+  | { type: 'stage_clear'; stageIndex: number; score: number; time: number; rescued: CharacterId | null }
+  | { type: 'game_over' };
+
+export type GameState = {
+  config: GameConfig;
+  stage: StageSpec;
+  rngState: number;
+  tick: number;
+  /** Stage clock (seconds of play). */
+  time: number;
+  phase: GamePhase;
+  phaseTimer: number;
+  paused: boolean;
+  cameraX: number;
+  locked: boolean;
+  segIndex: number;
+  /** Where the current push segment ends (player x). */
+  segEndX: number;
+  segTimer: number;
+  spawnTimer: number;
+  waveIndex: number;
+  waveTimer: number;
+  crateSpawned: boolean;
+  /** A Biotônico bottle is still to appear this run. */
+  tonicPending: boolean;
+  /** Seconds left on the flashing VAI → arrow. */
+  goArrow: number;
+  player: Player;
+  enemies: Enemy[];
+  bullets: Bullet[];
+  zones: Zone[];
+  blasts: Blast[];
+  crates: CrateState[];
+  pickups: Pickup[];
+  cage: Cage;
+  /** Pool index of the boss while one is fighting, else -1. */
+  bossSlot: number;
+  bossId: BossId | null;
+  bossMaxHp: number;
+  score: number;
+  combo: number;
+  comboTimer: number;
+  bestCombo: number;
+  kills: number;
+  /** Ticks of recent kills, for the 5+ multi-kill splash. */
+  recentKills: number[];
+  hitsTaken: number;
+  nextId: number;
+  events: GameEvent[];
+};
+
+export type HudSnapshot = {
+  phase: GamePhase;
+  hp: number;
+  maxHp: number;
+  bombs: number;
+  score: number;
+  combo: number;
+  stageIndex: number;
+  elapsedSec: number;
+  locked: boolean;
+  showGoArrow: boolean;
+  overchargeSec: number;
+  characterId: CharacterId;
+  /** 0..1 through the stage, in steps of 0.005 (see `stageProgress`). */
+  progress: number;
+  dashReadyRatio: number;
+  bossId: BossId | null;
+  bossHpRatio: number;
+  bossPhase: number;
+};
+
+export type SaveData = {
+  /** "Who are you?" pick; null until chosen. */
+  who: CharacterId | null;
+  /** The friend caged at the end of Stages 1–8 (index = stage), shuffled when `who` is picked. */
+  rescueOrder: CharacterId[];
+  unlockedCharacters: CharacterId[];
+  selectedCharacter: CharacterId;
+  /** Highest stage index (0..8) the player may start. */
+  highestUnlockedStage: number;
+  clearedStages: number[];
+  bestScores: Record<number, number>;
+  exaggeratedGoo: boolean;
+  unlockAllPartyMode: boolean;
+  /** Story slides already shown on this save (`prologue`, `after:<stage>`, `ending`). */
+  storySeen: string[];
+  /** Biotônico bottles drunk, as `<friend>:<stage>` (a friend's level is how many they have). */
+  tonicsTaken: string[];
+  /** How many of each mutant and boss this save has beaten (the Trophy Room shows only these). */
+  kills: Partial<Record<EnemyKind | BossId, number>>;
+  /** Each friend's lifetime totals across every (non-demo) run. */
+  heroStats: Partial<Record<CharacterId, HeroStats>>;
+};
+
+/** `kills`: mutants and bosses splatted; `damageTaken`: hearts lost. */
+export type HeroStats = { kills: number; damageTaken: number };

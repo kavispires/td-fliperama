@@ -1,0 +1,429 @@
+import { describe, expect, it } from 'vitest';
+import { createAutopilot } from './autopilot';
+import { damageEnemy, killEnemy } from './combat';
+import { FLOOR_Y, LOCK_MARGIN, MAX_HP, VIEW_WIDTH } from './constants';
+import { claim, makePool } from './pools';
+import { cheatWin, drainEvents, stageProgress, stepGame } from './simulation';
+import { STAGE_COUNT, STAGES, stageDistance, stageMarkers } from './stages';
+import { input, makeGame, playing, run } from './testHelpers';
+import type { BossMoveId, Enemy, GameEvent, GameState, HordeBossId } from './types';
+import { playerWeapon, WEAPONS } from './weapons';
+import { dropPickup, queueBlast, spawnCrate, spawnEnemy } from './world';
+
+const events = (s: GameState, type: GameEvent['type']) => drainEvents(s).filter((e) => e.type === type);
+
+describe('pools', () => {
+  it('reuses a free slot, then recycles the oldest live one, never a kept one', () => {
+    const pool = makePool(3, () => ({ active: false, born: 0, boss: false }));
+    const a = claim(pool, 1);
+    a.active = true;
+    a.boss = true;
+    const b = claim(pool, 2);
+    b.active = true;
+    const c = claim(pool, 3);
+    c.active = true;
+    expect(claim(pool, 4, (item) => item.boss)).toBe(b);
+  });
+});
+
+describe('smart auto-aim', () => {
+  it('never fires at mutants beyond the weapon range or off screen', () => {
+    const s = playing(makeGame());
+    const range = WEAPONS.flaviane.range;
+    spawnEnemy(s, 'piacava', s.player.x + range + 60).vx = 0;
+    spawnEnemy(s, 'piacava', s.cameraX - 40);
+    for (const e of s.enemies) e.cooldown = 99;
+    drainEvents(s);
+    stepGame(s, input());
+    expect(events(s, 'shot')).toHaveLength(0);
+  });
+
+  it('fires once a mutant is visible and in range', () => {
+    const s = playing(makeGame());
+    spawnEnemy(s, 'piacava', s.player.x + 90);
+    drainEvents(s);
+    run(s, 0.2);
+    expect(events(s, 'shot').length).toBeGreaterThan(0);
+  });
+});
+
+describe('dodge dash', () => {
+  it('passes cleanly through a mutant that would otherwise hurt on contact', () => {
+    const touch = (dash: boolean) => {
+      const s = playing(makeGame());
+      const e = spawnEnemy(s, 'piacava', s.player.x + 22);
+      e.cooldown = 99;
+      stepGame(s, input({ moveX: 1, dashPressed: dash }));
+      run(s, 0.2, { moveX: 1 });
+      return s.player.hp;
+    };
+    expect(touch(true)).toBe(MAX_HP);
+    expect(touch(false)).toBeLessThan(MAX_HP);
+  });
+});
+
+describe('weapons', () => {
+  it("Marcelo's d20 crits (Nat 20) on every Nth shot", () => {
+    const s = playing(makeGame({ characterId: 'marcelo' }));
+    const n = WEAPONS.marcelo.critEveryN ?? 0;
+    expect(n).toBeGreaterThan(1);
+    const target = spawnEnemy(s, 'jabutifiltro', s.player.x + 120);
+    target.hp = target.maxHp = 1e9;
+    target.facing = 1;
+    const crits: boolean[] = [];
+    for (let i = 0; i < 60 * 30 && crits.length < n * 2; i++) {
+      s.player.invuln = 1;
+      target.x = s.player.x + 120;
+      stepGame(s, input());
+      for (const ev of drainEvents(s)) if (ev.type === 'shot') crits.push(ev.crit);
+    }
+    expect(crits.slice(0, n * 2)).toEqual(Array.from({ length: n * 2 }, (_, i) => (i + 1) % n === 0));
+  });
+
+  it("the Jabutifiltro's shell blocks front shots unless the gun pierces armour", () => {
+    const damageTaken = (characterId: 'flaviane' | 'mariana') => {
+      const s = playing(makeGame({ characterId }));
+      const shell = spawnEnemy(s, 'jabutifiltro', s.player.x + 140);
+      shell.facing = -1;
+      shell.cooldown = 99;
+      for (let i = 0; i < 120; i++) {
+        s.player.invuln = 1;
+        shell.facing = -1;
+        shell.x = s.player.x + 140;
+        stepGame(s, input());
+      }
+      return shell.maxHp - shell.hp;
+    };
+    expect(damageTaken('flaviane')).toBe(0);
+    expect(damageTaken('mariana')).toBeGreaterThan(0);
+  });
+
+  it('splash shots open crates', () => {
+    const s = playing(makeGame({ characterId: 'bia' }));
+    spawnCrate(s, s.player.x + 60);
+    queueBlast(s, s.player.x + 70, FLOOR_Y - 4, 52, 30, 0, false, 'player');
+    stepGame(s, input());
+    expect(events(s, 'crate_break')).toHaveLength(1);
+  });
+});
+
+describe('Tatu-Botijão chain', () => {
+  it('detonates neighbours one after another, not all on the same frame', () => {
+    const s = playing(makeGame());
+    const tatus = [0, 1, 2].map((i) => spawnEnemy(s, 'tatubotijao', s.player.x + 200 + i * 30));
+    for (const t of tatus) t.cooldown = 99;
+    killEnemy(s, tatus[0]);
+    const ticks: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      s.player.invuln = 1;
+      stepGame(s, input());
+      for (const ev of drainEvents(s)) if (ev.type === 'explosion') ticks.push(s.tick);
+    }
+    expect(ticks.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(ticks).size).toBe(ticks.length);
+  });
+});
+
+describe('camera locks', () => {
+  it('keep mutants that entered the arena inside its bounds', () => {
+    const s = playing(makeGame());
+    s.locked = true;
+    s.segIndex = 1;
+    s.waveIndex = 99;
+    const e = spawnEnemy(s, 'piacava', s.cameraX + 200);
+    e.entered = true;
+    e.x = s.cameraX + VIEW_WIDTH + 80;
+    s.player.invuln = 1;
+    stepGame(s, input());
+    expect(e.x).toBeLessThanOrEqual(s.cameraX + VIEW_WIDTH - LOCK_MARGIN - e.w / 2 + 0.01);
+  });
+
+  it('a puddle mutant still surfaces when the player keeps their distance', () => {
+    const s = playing(makeGame({ stageIndex: 3 }));
+    s.locked = true;
+    s.segIndex = 1;
+    s.waveIndex = 99;
+    const e = spawnEnemy(s, 'desentupiranha', s.cameraX + 420);
+    e.entered = true;
+    let surfaced = false;
+    for (let i = 0; i < 60 * 6 && !surfaced; i++) {
+      s.player.invuln = 1;
+      stepGame(s, input());
+      surfaced = e.state !== 'hidden';
+    }
+    expect(surfaced).toBe(true);
+  });
+});
+
+describe('campaign', () => {
+  it('cheatWin jumps to the rescue and then wins the stage', () => {
+    const s = makeGame();
+    expect(cheatWin(s)).toBe(true);
+    expect(s.phase).toBe('rescue');
+    run(s, 4);
+    expect(s.phase).toBe('won');
+  });
+
+  it.each(Array.from({ length: STAGE_COUNT }, (_, i) => i))(
+    'stage %i walks through its timeline to the boss',
+    (stage) => {
+      const s = makeGame({ stageIndex: stage, characterId: 'kavis' });
+      const bossSeg = STAGES[stage].segments.length - 1;
+      for (let i = 0; i < 60 * 240 && s.bossSlot < 0; i++) {
+        s.player.invuln = 1;
+        for (const e of s.enemies) if (e.active && !e.boss) killEnemy(s, e, false, true);
+        stepGame(s, input({ moveX: 1 }));
+        drainEvents(s);
+      }
+      expect(s.segIndex).toBe(bossSeg);
+      expect(s.bossSlot).toBeGreaterThanOrEqual(0);
+    },
+  );
+
+  it.each([1, 2, 3])('the demo pilot clears Stage 1 (seed %i) in a stage-length run', (seed) => {
+    const s = makeGame({ seed });
+    const pilot = createAutopilot();
+    for (let i = 0; i < 60 * 150 && s.phase !== 'won' && s.phase !== 'lost'; i++) {
+      stepGame(s, pilot.next(s));
+      drainEvents(s);
+    }
+    expect(s.phase).toBe('won');
+    expect(s.time).toBeLessThan(130);
+  });
+});
+
+describe('stage progress tracker', () => {
+  it('follows the walk through each push, holds at a lock and ends at the boss', () => {
+    const s = makeGame();
+    const { segments } = s.stage;
+    const total = stageDistance(s.stage);
+    expect(stageProgress(s)).toBe(0);
+    const first = segments[0];
+    if (first.kind !== 'push') throw new Error('stages open with a push');
+    s.segIndex = 0;
+    s.segEndX = s.player.x + first.length;
+    s.player.x += first.length / 2;
+    expect(stageProgress(s)).toBeCloseTo(first.length / 2 / total);
+    const lock = segments.findIndex((seg) => seg.kind === 'lock');
+    s.segIndex = lock;
+    s.player.x += 500;
+    const lockMarker = stageMarkers(s.stage)[0];
+    expect(lockMarker.kind).toBe('lock');
+    expect(stageProgress(s)).toBeCloseTo(lockMarker.at);
+    s.segIndex = segments.length - 1;
+    expect(stageMarkers(s.stage).at(-1)).toEqual({ kind: 'boss', at: 1 });
+    expect(stageProgress(s)).toBe(1);
+  });
+});
+
+describe('Biotônico Fontoura', () => {
+  const reachBottle = (s: GameState) => {
+    run(s, 4);
+    for (const e of s.enemies) e.active = false;
+    s.spawnTimer = 999;
+    const seg = s.stage.segments[s.segIndex];
+    if (seg.kind !== 'push') throw new Error('expected the first push');
+    s.player.x = s.segEndX - seg.length * 0.35;
+    s.cameraX = s.player.x - 200;
+    stepGame(s, input());
+    return s.pickups.find((item) => item.active && item.kind === 'tonic');
+  };
+
+  it('waits in the first push when offered, and never fades', () => {
+    expect(reachBottle(makeGame())).toBeUndefined();
+    const s = makeGame({ tonicBottle: true });
+    const bottle = reachBottle(s);
+    expect(bottle).toBeDefined();
+    run(s, 15);
+    expect(bottle?.active).toBe(true);
+  });
+
+  it('drinking it adds a full heart, damage and speed on top of the saved level', () => {
+    const s = makeGame({ characterId: 'kavis', tonicBottle: true, tonicLevel: 1 });
+    expect(s.player.maxHp).toBe(MAX_HP + 1);
+    const bottle = reachBottle(s);
+    if (!bottle) throw new Error('no bottle');
+    s.player.hp = 2;
+    drainEvents(s);
+    bottle.x = s.player.x;
+    bottle.y = FLOOR_Y - 6;
+    stepGame(s, input());
+    expect(drainEvents(s)).toContainEqual({ type: 'pickup', kind: 'tonic', full: false });
+    expect(s.player.tonic).toBe(2);
+    expect(s.player.maxHp).toBe(MAX_HP + 2);
+    expect(s.player.hp).toBe(MAX_HP + 2);
+    expect(playerWeapon(s.player).damage).toBeCloseTo(WEAPONS.kavis.damage * 1.2);
+  });
+});
+
+describe('Trophy Room horde', () => {
+  it('spawns only the picked mutants, has no boss or cage, and wins after the last lock', () => {
+    const s = makeGame({ stageIndex: 3, horde: ['benjasapo', 'cervejego'], rescues: 'kavis' });
+    expect(s.stage.horde).toBe(true);
+    expect(s.stage.rescues).toBeNull();
+    const seen = new Set<string>();
+    let cleared = false;
+    for (let frame = 0; frame < 60 * 240 && !cleared; frame++) {
+      stepGame(s, input({ moveX: 1 }));
+      s.player.hp = s.player.maxHp;
+      for (const e of s.enemies) {
+        if (!e.active) continue;
+        seen.add(e.kind);
+        e.active = false;
+      }
+      cleared = drainEvents(s).some((e) => e.type === 'stage_clear');
+    }
+    expect(cleared).toBe(true);
+    expect(s.bossId).toBeNull();
+    expect([...seen].sort()).toEqual(['benjasapo', 'cervejego']);
+  });
+  it('ends on the picked mini-bosses one after another, then wins with no cage or finale', () => {
+    const s = makeGame({ stageIndex: 2, horde: [], hordeBosses: ['boi_boteco', 'barata_bueiro'] });
+    const bosses: string[] = [];
+    let cleared = false;
+    for (let frame = 0; frame < 60 * 60 && !cleared; frame++) {
+      stepGame(s, input());
+      s.player.hp = s.player.maxHp;
+      const boss = s.bossSlot >= 0 ? s.enemies[s.bossSlot] : null;
+      if (boss?.active && boss.kind !== bosses.at(-1)) bosses.push(boss.kind);
+      if (boss?.active && s.phase === 'playing') killEnemy(s, boss);
+      const events = drainEvents(s);
+      expect(events.some((e) => e.type === 'cage_break' || e.type === 'finale')).toBe(false);
+      cleared = events.some((e) => e.type === 'stage_clear');
+    }
+    expect(bosses).toEqual(['boi_boteco', 'barata_bueiro']);
+    expect(cleared).toBe(true);
+  });
+});
+
+describe('boss moves', () => {
+  const bossFight = (id: HordeBossId) => {
+    const s = makeGame({ horde: [], hordeBosses: [id] });
+    for (
+      let i = 0;
+      i < 60 * 10 && !(s.bossSlot >= 0 && s.enemies[s.bossSlot].entered && s.phase === 'playing');
+      i++
+    )
+      stepGame(s, input());
+    const boss = s.enemies[s.bossSlot];
+    expect(boss.kind).toBe(id);
+    return { s, boss };
+  };
+  const force = (s: GameState, boss: Enemy, move: BossMoveId, seconds: number, watch: () => boolean) => {
+    boss.state = 'telegraph';
+    boss.move = move;
+    boss.timer = 0;
+    for (let i = 0; i < seconds * 60; i++) {
+      s.player.invuln = 1;
+      stepGame(s, input());
+      if (watch()) return true;
+    }
+    return false;
+  };
+
+  it('Urubu-Churrasqueira swoops down to the floor and leaves a trail of fire rings', () => {
+    const { s, boss } = bossFight('urubu_churrasqueira');
+    expect(boss.y).toBeLessThan(FLOOR_Y - 30);
+    let low = false;
+    let rings = 0;
+    force(s, boss, 'swoop', 3.4, () => {
+      low ||= boss.y >= FLOOR_Y - 1;
+      rings = Math.max(rings, s.zones.filter((z) => z.active && z.kind === 'fire_ring').length);
+      return false;
+    });
+    expect(low).toBe(true);
+    expect(rings).toBeGreaterThanOrEqual(2);
+  });
+
+  it('Kombi-Gambá drops lingering stink clouds', () => {
+    const { s, boss } = bossFight('kombi_gamba');
+    force(s, boss, 'stink_clouds', 0.1, () => false);
+    expect(s.zones.filter((z) => z.active && z.kind === 'stink')).toHaveLength(3);
+  });
+
+  it('Barata-Bueiro rises off the floor to spit sludge, then lands', () => {
+    const { s, boss } = bossFight('barata_bueiro');
+    let peak = FLOOR_Y;
+    const spat = force(s, boss, 'sludge', 1.2, () => {
+      peak = Math.min(peak, boss.y);
+      return s.bullets.some((b) => b.active && b.shot === 'sludge') && boss.state === 'recover';
+    });
+    expect(spat).toBe(true);
+    expect(peak).toBeLessThan(FLOOR_Y - 30);
+    expect(boss.y).toBe(FLOOR_Y);
+  });
+
+  it('Lampião-Aranha bursts sparks every 150 HP it loses', () => {
+    const { s, boss } = bossFight('lampiao_aranha');
+    const sparks = () =>
+      s.bullets.filter((b) => b.active && b.owner === 'enemy' && b.shot === 'spark').length;
+    damageEnemy(s, boss, 40, { fromX: s.player.x });
+    expect(sparks()).toBe(0);
+    damageEnemy(s, boss, 150, { fromX: s.player.x });
+    expect(sparks()).toBe(5);
+  });
+});
+
+describe('Micadeira', () => {
+  it("is the Boi-Boteco's backup and never shows up in a stage's waves", () => {
+    expect(STAGES.some((stage) => stage.exclusive === 'micadeira' || stage.core.includes('micadeira'))).toBe(
+      false,
+    );
+    const s = makeGame({ horde: [], hordeBosses: ['boi_boteco'] });
+    const kinds = new Set<string>();
+    for (let frame = 0; frame < 60 * 30 && !kinds.has('micadeira'); frame++) {
+      stepGame(s, input());
+      s.player.hp = s.player.maxHp;
+      for (const e of s.enemies) if (e.active && !e.boss) kinds.add(e.kind);
+    }
+    expect([...kinds]).toEqual(['micadeira']);
+  });
+
+  it('stops at mid range and lobs a bottle cap at the player', () => {
+    const s = playing(makeGame());
+    const e = spawnEnemy(s, 'micadeira', s.player.x + 300);
+    e.entered = true;
+    e.hp = e.maxHp = 9999; // outlasts the auto-fire
+    let cap = false;
+    for (let i = 0; i < 60 * 5 && !cap; i++) {
+      s.player.invuln = 1;
+      stepGame(s, input());
+      cap = s.bullets.some((b) => b.active && b.shot === 'bottlecap');
+    }
+    expect(cap).toBe(true);
+    expect(Math.abs(e.x - s.player.x)).toBeGreaterThan(120);
+  });
+
+  it('can be a Trophy Room horde all by itself', () => {
+    const s = makeGame({ horde: ['micadeira'] });
+    const seen = new Set<string>();
+    let cleared = false;
+    for (let frame = 0; frame < 60 * 240 && !cleared; frame++) {
+      stepGame(s, input({ moveX: 1 }));
+      s.player.hp = s.player.maxHp;
+      for (const e of s.enemies) {
+        if (!e.active) continue;
+        seen.add(e.kind);
+        e.active = false;
+      }
+      cleared = drainEvents(s).some((e) => e.type === 'stage_clear');
+    }
+    expect(cleared).toBe(true);
+    expect([...seen]).toEqual(['micadeira']);
+  });
+});
+
+describe('Biotônico bottle', () => {
+  it('appears once per run and a full pickup pool never recycles it', () => {
+    const s = playing(makeGame({ tonicBottle: true }));
+    s.player.x = 2000;
+    s.cameraX = s.player.x - 200;
+    stepGame(s, input());
+    const bottles = () => s.pickups.filter((item) => item.active && item.kind === 'tonic').length;
+    expect(bottles()).toBe(1);
+    for (let i = 0; i < s.pickups.length + 3; i++) dropPickup(s, 'health', s.player.x + 400, FLOOR_Y - 12);
+    expect(bottles()).toBe(1);
+    run(s, 2);
+    expect(bottles()).toBe(1);
+  });
+});

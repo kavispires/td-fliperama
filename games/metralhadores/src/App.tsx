@@ -1,0 +1,720 @@
+import { isDebugMode } from '@shared/debug';
+import { DemoBadge, useDemoExit } from '@shared/demo';
+import { HubLink } from '@shared/HubLink';
+import { useLanguage, useTranslation } from '@shared/i18n';
+import { SettingsModal } from '@shared/ui/kit';
+import { useGamepadMenu } from '@shared/useGamepadMenu';
+import { Pause, Smartphone } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SoundEngine } from './audio/soundEngine';
+import type { SongId } from './audio/soundtrack';
+import { BOSS_NAMES } from './engine/bosses';
+import { CHARACTERS } from './engine/characters';
+import { newestStage } from './engine/overworld';
+import { freshSeed } from './engine/prng';
+import {
+  type ClearOutcome,
+  type Foe,
+  hordeBossChoices,
+  hordeChoices,
+  isStageUnlocked,
+  playableCharacters,
+  stageRescue,
+  tonicBottle,
+  tonicLevel,
+} from './engine/progress';
+import { FINAL_STAGE, STAGES } from './engine/stages';
+import type { CharacterId, GameConfig, GameEvent, HudSnapshot, SaveData } from './engine/types';
+import { stageName } from './i18n/content';
+import { metralhadoresText } from './i18n/text';
+import { useSaveStore } from './state/useSaveStore';
+import { GameCanvas } from './ui/GameCanvas';
+import { GameController } from './ui/gameController';
+import { type Banner, BannerCallout, HudOverlay } from './ui/Hud';
+import {
+  CharacterSelect,
+  GameOverOverlay,
+  HowToPlay,
+  PauseOverlay,
+  type RunStats,
+  StageClearOverlay,
+  Title,
+  VictoryOverlay,
+  WhoAreYou,
+} from './ui/Menus';
+import { Overworld } from './ui/Overworld';
+import { PickupCallout } from './ui/PickupCallout';
+import { type PickupSplash, splashFor } from './ui/pickupSplash';
+import { SpriteInspector } from './ui/SpriteInspector';
+import { StorySlides } from './ui/Story';
+import { type Story, storyAfterStage, storyBeforeStage } from './ui/storyline';
+import { TouchControls } from './ui/TouchControls';
+import { TrophyRoom } from './ui/TrophyRoom';
+
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const update = () => setMatches(list.matches);
+    list.addEventListener('change', update);
+    update();
+    return () => list.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
+
+/** `pick` asks who plays before a campaign stage (`pickFor`) or a Trophy Room horde. */
+type ScreenId = 'title' | 'map' | 'pick' | 'trophies' | 'sprites';
+type PickFor = { kind: 'stage'; stage: number } | { kind: 'horde' };
+
+/** `demo`: the autopilot plays (nothing is saved). */
+type Session = { id: number; config: GameConfig; demo?: boolean };
+
+/** What the end-of-stage card shows (recorded exactly once per session). */
+/** `kills`: what this run splatted, per mutant or boss (already added to the save's global count). */
+type Result =
+  | {
+      sessionId: number;
+      kind: 'won';
+      outcome: ClearOutcome;
+      stats: RunStats;
+      kills: Kills;
+      tonicKept?: boolean;
+    }
+  | { sessionId: number; kind: 'lost'; kills: Kills };
+type Kills = Partial<Record<Foe, number>>;
+
+/** Story slides on screen: `onFinish` runs once they're done or skipped; `back` leaves before a stage. */
+type StoryPlay = { id: number; story: Story; onFinish: () => void; back?: () => void };
+
+/** The save's part of a run: who is in the cage, the friend's Biotônico level and whether a bottle waits. */
+function runExtras(save: SaveData, characterId: CharacterId, stageIndex: number) {
+  return {
+    rescues: stageRescue(save, stageIndex),
+    tonicLevel: tonicLevel(save, characterId),
+    tonicBottle: tonicBottle(save, characterId, stageIndex),
+  };
+}
+
+export function App() {
+  const store = useSaveStore();
+  const { save } = store;
+  const language = useLanguage();
+  const text = useTranslation(metralhadoresText);
+  const debug = useMemo(() => isDebugMode(), []);
+  const [screen, setScreen] = useState<ScreenId>('title');
+  const [session, setSession] = useState<Session | null>(null);
+  const [hud, setHud] = useState<HudSnapshot | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  const [banner, setBanner] = useState<Banner | null>(null);
+  const [pickupSplash, setPickupSplash] = useState<PickupSplash | null>(null);
+  const [showHowTo, setShowHowTo] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showVictory, setShowVictory] = useState(false);
+  /** After a clear: the stage the player is choosing a friend for, in a modal over the finished run. */
+  const [nextPick, setNextPick] = useState<number | null>(null);
+  const [story, setStoryPlay] = useState<StoryPlay | null>(null);
+  const [mapNode, setMapNode] = useState(() => newestStage(useSaveStore.getState().save));
+  const [pickFor, setPickFor] = useState<PickFor>({ kind: 'stage', stage: 0 });
+  const [hordePick, setHordePick] = useState<Foe[]>([]);
+  // Kills (and the hero's totals) pile up here during a run and reach the save once it ends, so the store
+  // isn't written per splat.
+  const pendingKills = useRef<Kills>({});
+  const pendingHero = useRef<{ id: CharacterId; kills: number; damageTaken: number } | null>(null);
+  const flushKills = useCallback(() => {
+    const counts = pendingKills.current;
+    const hero = pendingHero.current;
+    pendingKills.current = {};
+    if (hero) pendingHero.current = { ...hero, kills: 0, damageTaken: 0 };
+    const store = useSaveStore.getState();
+    if (Object.keys(counts).length) store.recordKills(counts);
+    if (hero) store.recordHeroStats(hero.id, hero);
+  }, []);
+  const storyCount = useRef(0);
+  const setStory = useCallback((play: Omit<StoryPlay, 'id'> | null) => {
+    storyCount.current += 1;
+    setStoryPlay(play && { ...play, id: storyCount.current });
+  }, []);
+  const sessionCount = useRef(0);
+  const bannerCount = useRef(0);
+
+  const coarsePointer = useMediaQuery('(pointer: coarse)');
+  const shortLandscape = useMediaQuery('(orientation: landscape) and (max-height: 520px)');
+  const portrait = useMediaQuery('(orientation: portrait)');
+
+  const sound = useMemo(() => new SoundEngine(), []);
+  useEffect(() => () => sound.dispose(), [sound]);
+
+  const controller = useMemo(
+    () => (session ? new GameController(session.config, { cheats: debug, demo: session.demo }) : null),
+    [session, debug],
+  );
+
+  // A run ending any way (quit, retry, leaving the page) banks its kills.
+  useEffect(() => {
+    if (!session) return;
+    pendingHero.current = session.demo ? null : { id: session.config.characterId, kills: 0, damageTaken: 0 };
+    return flushKills;
+  }, [session, flushKills]);
+  useEffect(() => {
+    window.addEventListener('pagehide', flushKills);
+    return () => window.removeEventListener('pagehide', flushKills);
+  }, [flushKills]);
+
+  useEffect(() => {
+    if (debug && controller) (window as { __metralhadores?: unknown }).__metralhadores = { controller };
+  }, [debug, controller]);
+
+  useEffect(() => {
+    if (!controller) return;
+    controller.onPauseToggle = () => {
+      if (controller.paused) {
+        controller.resume();
+        setPaused(false);
+      } else if (!controller.over) {
+        controller.pause();
+        setPaused(true);
+      }
+    };
+    controller.onMute = () => {
+      sound.unlock();
+      useSaveStore.getState().toggleMute();
+    };
+  }, [controller, sound]);
+
+  const runOver = hud?.phase === 'won' || hud?.phase === 'lost';
+  const resultReady = !!session && result?.sessionId === session.id && runOver;
+  // After a clear the slides wait for the run to end, so they sit where the clear card would.
+  const storyOpen = !!story && (!session || resultReady);
+  const overlayOpen = showSettings || showHowTo || showVictory || storyOpen;
+  // Every menu screen is pad-driven; the campaign map reads the pad itself (move, A/Start to enter, B back).
+  useGamepadMenu(!session ? screen !== 'map' || overlayOpen : paused || resultReady || overlayOpen);
+
+  const song: SongId = session
+    ? hud?.phase === 'won' || hud?.phase === 'rescue' || hud?.phase === 'finale'
+      ? 'victory'
+      : hud?.bossId === 'yvolanda'
+        ? 'yvolanda'
+        : hud?.bossId
+          ? 'boss'
+          : 'stage'
+    : showVictory
+      ? 'victory'
+      : 'menu';
+  useEffect(() => {
+    sound.muted = store.muted;
+    sound.setEffectsVolume(store.muted ? 0 : store.effectsVolume / 100);
+    const update = () => {
+      const level = !session ? 0.5 : paused || runOver ? 0.25 : 0.55;
+      sound.setMusic(song, store.muted || document.hidden ? 0 : level * (store.musicVolume / 100));
+    };
+    update();
+    document.addEventListener('visibilitychange', update);
+    return () => document.removeEventListener('visibilitychange', update);
+  }, [sound, store.muted, store.effectsVolume, store.musicVolume, song, session, paused, runOver]);
+
+  useEffect(() => {
+    const unlock = () => sound.unlock();
+    const onKey = (event: KeyboardEvent) => {
+      if (session) return; // The run controller owns M during a stage.
+      if ((event.target as HTMLElement | null)?.closest('input, textarea, select')) return;
+      if (event.code === 'KeyM' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        sound.unlock();
+        useSaveStore.getState().toggleMute();
+      }
+    };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [sound, session]);
+
+  const showBanner = useCallback((value: string, tone: Banner['tone']) => {
+    bannerCount.current += 1;
+    setBanner({ id: bannerCount.current, text: value, tone });
+  }, []);
+
+  const begin = useCallback(
+    (config: GameConfig, demo = false) => {
+      sound.unlock();
+      sessionCount.current += 1;
+      setHud(null);
+      setPaused(false);
+      setResult(null);
+      setBanner(null);
+      setPickupSplash(null);
+      setSession({ id: sessionCount.current, config, demo });
+    },
+    [sound],
+  );
+
+  const launch = useCallback(
+    (stageIndex: number) => {
+      const state = useSaveStore.getState().save;
+      if (!isStageUnlocked(state, stageIndex)) return;
+      const open = playableCharacters(state);
+      const characterId = open.includes(state.selectedCharacter) ? state.selectedCharacter : open[0];
+      begin({ characterId, stageIndex, seed: freshSeed(), ...runExtras(state, characterId, stageIndex) });
+    },
+    [begin],
+  );
+
+  /**
+   * A Trophy Room horde: a quick stage on a random unlocked stage's scenery with only the picked mutants,
+   * then the picked mini-bosses one after another; nothing but kills is saved.
+   */
+  const launchHorde = () => {
+    const state = useSaveStore.getState().save;
+    const kinds = hordeChoices(state).filter((kind) => hordePick.includes(kind));
+    const bosses = hordeBossChoices(state).filter((id) => hordePick.includes(id));
+    if (!kinds.length && !bosses.length) return;
+    const open = playableCharacters(state);
+    const characterId = open.includes(state.selectedCharacter) ? state.selectedCharacter : open[0];
+    const stages = STAGES.map((_, i) => i).filter((i) => isStageUnlocked(state, i));
+    const stageIndex = stages[Math.floor(Math.random() * stages.length)] ?? 0;
+    begin({
+      characterId,
+      stageIndex,
+      seed: freshSeed(),
+      horde: kinds,
+      hordeBosses: bosses,
+      rescues: null,
+      tonicLevel: tonicLevel(state, characterId),
+      tonicBottle: false,
+    });
+  };
+
+  const names = (stageIndex: number) => {
+    const spec = STAGES[stageIndex];
+    const friendId = stageRescue(useSaveStore.getState().save, stageIndex);
+    return {
+      stage: stageName(language, spec.id),
+      boss: BOSS_NAMES[spec.bossId],
+      friend: friendId ? { id: friendId, name: CHARACTERS[friendId].name } : null,
+    };
+  };
+
+  /** Launches a stage from the stage select or the clear card, after its story slides. */
+  const playStage = (stageIndex: number, back: () => void) => {
+    const state = useSaveStore.getState().save;
+    if (!isStageUnlocked(state, stageIndex)) return;
+    const open = playableCharacters(state);
+    const heroId = open.includes(state.selectedCharacter) ? state.selectedCharacter : open[0];
+    const { stage, boss, friend } = names(stageIndex);
+    const slides = storyBeforeStage(
+      text.story,
+      state.storySeen,
+      { id: heroId, name: CHARACTERS[heroId].name },
+      stageIndex,
+      { stage, boss, caged: friend },
+    );
+    setStory({
+      story: slides,
+      onFinish: () => launch(stageIndex),
+      back: () => {
+        setStory(null);
+        back();
+      },
+    });
+  };
+
+  const finishStory = () => {
+    if (!story) return;
+    store.markStorySeen(story.story.keys);
+    setStory(null);
+    story.onFinish();
+  };
+
+  const toScreen = (next: ScreenId) => {
+    if (next === 'map') setMapNode((node) => (isStageUnlocked(save, node) ? node : newestStage(save)));
+    setStory(null);
+    setNextPick(null);
+    setSession(null);
+    setResult(null);
+    setPaused(false);
+    setBanner(null);
+    setPickupSplash(null);
+    setScreen(next);
+  };
+
+  const demoEnd = useRef(0);
+  const leaveDemo = useCallback(() => {
+    window.clearTimeout(demoEnd.current);
+    setSession(null);
+    setResult(null);
+    setPaused(false);
+    setBanner(null);
+    setPickupSplash(null);
+    setScreen('title');
+  }, []);
+  useDemoExit(!!session?.demo, leaveDemo);
+
+  /** The autopilot runs a stage already reached with a friend already rescued; nothing is saved. */
+  const startDemo = () => {
+    const state = useSaveStore.getState().save;
+    const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+    const stages = STAGES.map((_, i) => i).filter((i) => isStageUnlocked(state, i));
+    const stageIndex = pick(stages.length ? stages : [0]);
+    const characterId = pick(playableCharacters(state));
+    begin(
+      {
+        characterId,
+        stageIndex,
+        seed: freshSeed(),
+        ...runExtras(state, characterId, stageIndex),
+        // The demo saves nothing, so it never finds a bottle.
+        tonicBottle: false,
+      },
+      true,
+    );
+  };
+
+  const onEvents = (events: GameEvent[]) => {
+    if (!controller || !session) return;
+    const b = text.banners;
+    const { state } = controller;
+    const splash = splashFor(events, state, text.pickups);
+    if (splash) setPickupSplash({ ...splash, key: Date.now() });
+    for (const e of events) {
+      switch (e.type) {
+        case 'stage_start':
+          if (state.stage.horde) showBanner(b.horde, 'alarm');
+          else
+            showBanner(
+              b.stage(e.stageIndex + 1, stageName(language, STAGES[e.stageIndex].id).toUpperCase()),
+              'stage',
+            );
+          break;
+        case 'kill':
+          if (!session.demo) pendingKills.current[e.kind] = (pendingKills.current[e.kind] ?? 0) + 1;
+          if (pendingHero.current) pendingHero.current.kills += 1;
+          break;
+        case 'player_hurt':
+          if (pendingHero.current) pendingHero.current.damageTaken += 1;
+          break;
+        case 'lock':
+          showBanner(e.tag === 1 ? b.ambush : b.noEscape, 'alarm');
+          break;
+        case 'boss_intro':
+          showBanner(b.boss(BOSS_NAMES[e.bossId].toUpperCase()), 'boss');
+          break;
+        case 'boss_phase':
+          if (state.bossId === 'yvolanda' && e.phase >= 2)
+            showBanner(e.phase === 2 ? b.phase2 : b.phase3, 'boss');
+          break;
+        case 'boss_defeated':
+          if (state.stage.rescues) showBanner(b.smash, 'good');
+          break;
+        case 'rescue':
+          showBanner(b.rescued(CHARACTERS[e.characterId].name.toUpperCase()), 'good');
+          break;
+        case 'player_down':
+          showBanner(b.down, 'bad');
+          break;
+        case 'stage_clear':
+        case 'game_over':
+          if (session.demo) {
+            window.clearTimeout(demoEnd.current);
+            demoEnd.current = window.setTimeout(leaveDemo, 3000);
+          } else if (result?.sessionId !== session.id) {
+            const kills = { ...pendingKills.current };
+            flushKills();
+            if (e.type === 'game_over') {
+              setResult({ sessionId: session.id, kind: 'lost', kills });
+              break;
+            }
+            const stats = {
+              time: e.time,
+              kills: state.kills,
+              bestCombo: state.bestCombo,
+              hits: state.hitsTaken,
+              score: e.score,
+            };
+            if (state.stage.horde) {
+              // Hordes are just for fun: no progress, no best score, no story.
+              const outcome = {
+                save: useSaveStore.getState().save,
+                rescued: null,
+                newlyUnlocked: false,
+                newBest: false,
+                gameComplete: false,
+              };
+              setResult({ sessionId: session.id, kind: 'won', outcome, stats, kills });
+            } else {
+              const outcome = useSaveStore.getState().recordClear(e.stageIndex, e.score);
+              const tonicKept = state.player.tonic > (session.config.tonicLevel ?? 0);
+              if (tonicKept) useSaveStore.getState().recordTonic(state.player.characterId, e.stageIndex);
+              setMapNode(Math.min(FINAL_STAGE, e.stageIndex + (outcome.gameComplete ? 0 : 1)));
+              setResult({ sessionId: session.id, kind: 'won', outcome, stats, kills, tonicKept });
+              if (outcome.gameComplete) setShowVictory(true);
+              const { stage, boss, friend } = names(e.stageIndex);
+              setStory({
+                story: storyAfterStage(text.story, useSaveStore.getState().save.storySeen, e.stageIndex, {
+                  stage,
+                  boss,
+                  rescued: friend,
+                }),
+                onFinish: () => {},
+              });
+            }
+          }
+          break;
+        default:
+          break;
+      }
+    }
+  };
+
+  const gooSettings = (
+    <label className="flex w-full cursor-pointer items-start gap-2 text-left text-sm">
+      <input
+        type="checkbox"
+        checked={save.exaggeratedGoo}
+        onChange={(event) => store.setExaggeratedGoo(event.currentTarget.checked)}
+        className="mt-1 accent-accent"
+      />
+      <span>
+        <span className="font-black">{text.settings.goo}</span>
+        <span className="block text-xs text-white/65">{text.settings.gooHint}</span>
+      </span>
+    </label>
+  );
+
+  const settings = showSettings && (
+    <SettingsModal
+      preferences={store}
+      onToggleMute={() => {
+        sound.unlock();
+        store.toggleMute();
+      }}
+      onVolume={store.setVolume}
+      onClose={() => setShowSettings(false)}
+    >
+      {gooSettings}
+      {debug && (
+        <label className="flex w-full cursor-pointer items-center gap-2 text-left text-sm">
+          <input
+            type="checkbox"
+            checked={save.unlockAllPartyMode}
+            onChange={(event) => store.setUnlockAll(event.currentTarget.checked)}
+            className="accent-accent"
+          />
+          {text.title.unlockAll}
+        </label>
+      )}
+    </SettingsModal>
+  );
+
+  if (!session || !controller) {
+    if (!save.who) {
+      return (
+        <>
+          <WhoAreYou
+            onPick={(id: CharacterId) => {
+              sound.unlock();
+              store.setWho(id);
+              store.selectCharacter(id);
+              setScreen('title');
+            }}
+          />
+          <HubLink />
+        </>
+      );
+    }
+    if (screen === 'sprites' && debug) return <SpriteInspector onClose={() => setScreen('title')} />;
+    if (screen === 'map') {
+      return (
+        <>
+          <Overworld
+            save={save}
+            node={mapNode}
+            heroId={
+              playableCharacters(save).includes(save.selectedCharacter) ? save.selectedCharacter : save.who
+            }
+            active={!showSettings}
+            onNode={setMapNode}
+            onEnter={(stage) => {
+              sound.unlock();
+              setPickFor({ kind: 'stage', stage });
+              setScreen('pick');
+            }}
+            onTitle={() => setScreen('title')}
+          />
+          {settings}
+          <HubLink />
+        </>
+      );
+    }
+    if (screen === 'trophies') {
+      return (
+        <>
+          <TrophyRoom
+            save={save}
+            picked={hordePick}
+            onPick={setHordePick}
+            onFight={() => {
+              sound.unlock();
+              setPickFor({ kind: 'horde' });
+              setScreen('pick');
+            }}
+            onBack={() => setScreen('title')}
+          />
+          <HubLink />
+        </>
+      );
+    }
+    if (screen === 'pick') {
+      const back = () => setScreen(pickFor.kind === 'horde' ? 'trophies' : 'map');
+      return (
+        <>
+          <CharacterSelect
+            save={save}
+            horde={pickFor.kind === 'horde'}
+            onPick={store.selectCharacter}
+            onNext={() => (pickFor.kind === 'horde' ? launchHorde() : playStage(pickFor.stage, () => {}))}
+            onBack={back}
+          />
+          {story && (
+            <StorySlides key={story.id} story={story.story} onDone={finishStory} onBack={story.back} />
+          )}
+          <HubLink />
+        </>
+      );
+    }
+    return (
+      <>
+        <Title
+          save={save}
+          debugTools={debug}
+          onCampaign={() => {
+            sound.unlock();
+            toScreen('map');
+          }}
+          onTrophies={() => {
+            sound.unlock();
+            setScreen('trophies');
+          }}
+          onDemo={startDemo}
+          onSettings={() => setShowSettings(true)}
+          onHowTo={() => setShowHowTo(true)}
+          onInspector={() => setScreen('sprites')}
+          onUnlockAll={store.setUnlockAll}
+          onReset={() => {
+            store.resetSave();
+            setScreen('title');
+          }}
+        />
+        {showHowTo && <HowToPlay onClose={() => setShowHowTo(false)} />}
+        {settings}
+        <HubLink />
+      </>
+    );
+  }
+
+  const { config } = session;
+  const finished = resultReady ? result : null;
+  // A retry re-reads the save: a bottle drunk on the failed run is already part of the friend.
+  const retry = () =>
+    begin({
+      ...config,
+      seed: freshSeed(),
+      ...runExtras(useSaveStore.getState().save, config.characterId, config.stageIndex),
+      ...((session.demo || config.horde) && { tonicBottle: false }),
+    });
+  const horde = !!config.horde;
+  const leave = () => toScreen(horde ? 'trophies' : 'map');
+  let overlay = null;
+  if (storyOpen && story) {
+    overlay = <StorySlides key={story.id} story={story.story} onDone={finishStory} onBack={story.back} />;
+  } else if (finished?.kind === 'won' && nextPick !== null) {
+    overlay = (
+      <CharacterSelect
+        modal
+        save={save}
+        onPick={store.selectCharacter}
+        onNext={() => {
+          setNextPick(null);
+          playStage(nextPick, () => toScreen('map'));
+        }}
+        onBack={() => setNextPick(null)}
+      />
+    );
+  } else if (finished?.kind === 'won' && showVictory) {
+    overlay = <VictoryOverlay onContinue={() => setShowVictory(false)} />;
+  } else if (finished?.kind === 'won') {
+    overlay = (
+      <StageClearOverlay
+        outcome={finished.outcome}
+        stats={finished.stats}
+        kills={finished.kills}
+        tonicKept={finished.tonicKept ? CHARACTERS[config.characterId].name : undefined}
+        hasNext={!horde && config.stageIndex < FINAL_STAGE}
+        onNext={() => setNextPick(config.stageIndex + 1)}
+        onReplay={retry}
+        onStages={leave}
+        horde={horde}
+      />
+    );
+  } else if (finished?.kind === 'lost') {
+    overlay = <GameOverOverlay kills={finished.kills} onRetry={retry} onStages={leave} horde={horde} />;
+  }
+
+  return (
+    <main
+      className={`flex h-dvh flex-col items-center gap-2 overflow-hidden p-2 sm:p-4 ${
+        coarsePointer && shortLandscape ? 'pr-44! pl-44!' : ''
+      }`}
+      data-paused={paused}
+      onPointerDown={() => sound.unlock()}
+    >
+      {coarsePointer && portrait && (
+        <p className="flex items-center gap-2 rounded-full bg-black/50 px-3 py-1 text-xs text-white/80">
+          <Smartphone className="size-4 rotate-90" aria-hidden="true" /> {text.touch.rotate}
+        </p>
+      )}
+      <GameCanvas
+        key={session.id}
+        controller={controller}
+        sound={sound}
+        exaggeratedGoo={save.exaggeratedGoo}
+        onHud={setHud}
+        onEvents={onEvents}
+      >
+        <HudOverlay hud={hud} />
+        <BannerCallout banner={banner} onDone={() => setBanner(null)} />
+        {pickupSplash && <PickupCallout splash={pickupSplash} onDone={() => setPickupSplash(null)} />}
+        {!runOver && !session.demo && (
+          <button
+            type="button"
+            aria-label={text.hud.pause}
+            onClick={() => controller.togglePause()}
+            className="absolute top-1 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/45 p-1.5 text-white/85 hover:bg-black/70 focus-visible:outline-2 focus-visible:outline-accent-bright"
+          >
+            <Pause className="size-4" aria-hidden="true" />
+          </button>
+        )}
+      </GameCanvas>
+      {coarsePointer && !runOver && !session.demo && (
+        <TouchControls controller={controller} onPress={() => sound.unlock()} overlay={shortLandscape} />
+      )}
+      {paused && !showSettings && (
+        <PauseOverlay
+          goo={save.exaggeratedGoo}
+          onToggleGoo={() => store.setExaggeratedGoo(!save.exaggeratedGoo)}
+          onResume={() => controller.togglePause()}
+          onRetry={retry}
+          onSettings={() => setShowSettings(true)}
+          onQuit={leave}
+        />
+      )}
+      {overlay}
+      {settings}
+      {session.demo && <DemoBadge />}
+    </main>
+  );
+}

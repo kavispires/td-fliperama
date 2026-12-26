@@ -1,0 +1,118 @@
+import { CHARACTER_IDS } from '../engine/characters';
+import { STAGES } from '../engine/stages';
+import type { CharacterId, StageId } from '../engine/types';
+import type { MetralhadoresText } from '../i18n/text';
+import type { CellArt } from './SheetCell';
+
+export type StoryPortrait = { art: CellArt; caged?: boolean };
+
+export type StorySlide = { title: string; text: string; portraits: StoryPortrait[] };
+
+/**
+ * Slides to play plus the `storySeen` keys to record once they're done (or skipped). `stage` ends on a
+ * Go! / Back pair that starts the run; `continue` just closes.
+ */
+export type Story = { slides: StorySlide[]; keys: string[]; ending: 'stage' | 'continue' };
+
+type StoryText = MetralhadoresText['story'];
+
+type Friend = { id: CharacterId; name: string };
+
+/** Free friends show their portrait bust; a caged friend shows their own caged frame (the cage is in the art). */
+const friend = (id: CharacterId, caged = false): StoryPortrait => ({
+  art: { kind: 'friend', id, frame: caged ? 'caged1' : 'portrait' },
+  ...(caged && { caged }),
+});
+
+/**
+ * Before a stage launched from the stage select or the clear card (never a retry or the demo): the prologue
+ * on the save's first run, then the stage's intro. Stages 1–8 show their mini-boss and the friend in the
+ * cage; the tower gets a two-slide lead-up.
+ */
+export function storyBeforeStage(
+  t: StoryText,
+  seen: readonly string[],
+  hero: { id: CharacterId; name: string },
+  stageIndex: number,
+  names: { stage: string; boss: string; caged: Friend | null },
+): Story {
+  const slides: StorySlide[] = [];
+  const keys: string[] = [];
+  const spec = STAGES[stageIndex];
+  if (!seen.includes('prologue')) {
+    keys.push('prologue');
+    const [party, chaos, cages] = t.prologue;
+    slides.push(
+      { title: party.title, text: party.text(hero.name), portraits: CHARACTER_IDS.map((id) => friend(id)) },
+      {
+        title: chaos.title,
+        text: chaos.text(hero.name),
+        portraits: [
+          { art: { kind: 'boss', id: 'yvolanda' } },
+          { art: { kind: 'mutant', id: 'piacava' } },
+          { art: { kind: 'mutant', id: 'tatubotijao' } },
+        ],
+      },
+      {
+        title: cages.title,
+        text: cages.text(hero.name),
+        portraits: [
+          friend(hero.id),
+          ...CHARACTER_IDS.filter((id) => id !== hero.id).map((id) => friend(id, true)),
+        ],
+      },
+    );
+  }
+  if (!names.caged) {
+    const [rooftop, yvolanda] = t.towerBefore;
+    slides.push(
+      { title: rooftop.title, text: rooftop.text, portraits: CHARACTER_IDS.map((id) => friend(id)) },
+      {
+        title: yvolanda.title,
+        text: yvolanda.text,
+        portraits: [{ art: { kind: 'boss', id: 'yvolanda' } }],
+      },
+    );
+  } else {
+    slides.push({
+      title: t.stageTitle(stageIndex + 1, names.stage),
+      text: t.stage[spec.id as Exclude<StageId, 'tower'>](names.boss, names.caged.name),
+      portraits: [{ art: { kind: 'boss', id: spec.bossId } }, friend(names.caged.id, true)],
+    });
+  }
+  return { slides, keys, ending: 'stage' };
+}
+
+/**
+ * After a stage clear: the caged friend is freed (the full line the first time, a shorter one on replays),
+ * or the two ending slides after Yvolanda.
+ */
+export function storyAfterStage(
+  t: StoryText,
+  seen: readonly string[],
+  stageIndex: number,
+  names: { stage: string; boss: string; rescued: Friend | null },
+): Story {
+  const spec = STAGES[stageIndex];
+  if (!names.rescued) {
+    const [fall, together] = t.ending;
+    return {
+      slides: [
+        { ...fall, portraits: [{ art: { kind: 'boss', id: 'yvolanda', frame: 'burst' } }] },
+        { ...together, portraits: CHARACTER_IDS.map((id) => friend(id)) },
+      ],
+      keys: ['ending'],
+      ending: 'continue',
+    };
+  }
+  const key = `after:${spec.id}`;
+  const rescued = names.rescued.name;
+  const line = seen.includes(key)
+    ? t.freedAgain(rescued)
+    : t.freed[spec.id as Exclude<StageId, 'tower'>](rescued, names.boss);
+  return {
+    slides: [{ title: t.freedTitle(rescued), text: line, portraits: [friend(names.rescued.id)] }],
+    keys: [key],
+    ending: 'continue',
+  };
+}

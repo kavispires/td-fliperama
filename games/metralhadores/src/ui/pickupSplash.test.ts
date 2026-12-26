@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { makeGame } from '../engine/testHelpers';
+import { metralhadoresText } from '../i18n/text';
+import { splashFor } from './pickupSplash';
+
+const text = metralhadoresText.en.pickups;
+
+describe('pickup splash', () => {
+  it('names the last item grabbed and what it did, away from the friend', () => {
+    const s = makeGame();
+    s.cameraX = 100;
+    s.player.x = 150;
+    expect(
+      splashFor(
+        [
+          { type: 'pickup', kind: 'health', full: false },
+          { type: 'pickup', kind: 'overcharge', full: false },
+        ],
+        s,
+        text,
+      ),
+    ).toEqual({ kind: 'overcharge', text: 'Brigadeiro · Turbo shots for 10 s', side: 'right' });
+    s.player.x = 500;
+    expect(splashFor([{ type: 'pickup', kind: 'bomb', full: true }], s, text)).toEqual({
+      kind: 'bomb',
+      text: 'Bomb · +500 points',
+      side: 'left',
+    });
+    expect(splashFor([{ type: 'stage_clear' } as never], s, text)).toBeNull();
+  });
+});
