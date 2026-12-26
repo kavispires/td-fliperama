@@ -136,7 +136,7 @@ export const games: GameEntry[] = [
       pt: ['Tiro', 'Ação', 'Um jogador'],
     },
     accent: '#14b8a6',
-    hidden: true,
+    poster: 'metralhadores/poster.jpg',
   },
 ];
 

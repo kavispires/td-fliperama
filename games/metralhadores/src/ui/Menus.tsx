@@ -3,7 +3,7 @@ import { DOGS, DogPicture } from '@shared/dogs';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import type { Binding, ControlRow } from '@shared/ui/controls';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
-import { Logo, MenuButton, Overlay, PauseMenu, Screen, SettingsButton } from '@shared/ui/kit';
+import { Logo, MenuButton, Overlay, PauseMenu, Screen, SettingsButton, TitleBackdrop } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { Droplets, HelpCircle, Lock, Map as MapIcon, MonitorPlay, ScanEye, Trophy } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -19,6 +19,9 @@ import { foeArt, foeName } from './foes';
 import { SheetCell } from './SheetCell';
 
 const format = (n: number) => n.toLocaleString('en-US');
+
+/** The title-screen poster (also the hub card), preloaded in `main.tsx`. */
+export const POSTER_URL = `${import.meta.env.BASE_URL}metralhadores/poster.jpg`;
 
 /** Emergency Bomb: also shown beside the bombs in the run HUD. */
 export const BOMB_BINDING: Binding = { keyboard: ['E', 'K'], xbox: ['X', 'RB'], touch: ['BOMB'] };
@@ -106,12 +109,17 @@ export function Title({
   const demo = useTranslation(DEMO_TEXT);
   const [confirm, setConfirm] = useState(false);
   return (
-    <Screen className="relative isolate justify-center [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:py-3">
-      <div className="mt-title-backdrop" aria-hidden="true" />
-      <Logo>METRALHADORES</Logo>
-      <p className="font-display text-lg font-black tracking-[0.3em] text-white/80 uppercase">{t.tagline}</p>
-      {save.who && <p className="text-sm text-white/85">{t.hello(CHARACTERS[save.who].name)}</p>}
-      <p className="text-sm text-white/75">
+    <Screen className="relative isolate justify-end pb-10 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:pb-4">
+      {/* The square poster's logo sits mid-image: crop low so it lands above the menu. */}
+      <TitleBackdrop src={POSTER_URL} crop="object-[50%_90%] [@media(max-height:520px)]:object-[50%_82%]" />
+      <h1 className="sr-only">Metralhadores</h1>
+      <p className="sr-only">{t.tagline}</p>
+      {save.who && (
+        <p className="text-sm text-white/85 [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">
+          {t.hello(CHARACTERS[save.who].name)}
+        </p>
+      )}
+      <p className="text-sm text-white/85 [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">
         {t.progress(save.clearedStages.length, Math.max(0, save.unlockedCharacters.length - 1))}
       </p>
       {save.unlockAllPartyMode && <p className="text-xs text-amber-300">{t.party}</p>}

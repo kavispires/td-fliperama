@@ -11,6 +11,7 @@ its own page in a single Vite multi-page app. Card and tabletop remakes live in 
 | Hotline Pizza                  | `games/hotline-pizza` | Pizza Frenzy                                           |
 | Escravos de Jó National League | `games/josistas`      | Escravos de Jó (Brazilian circle game) & Rhythm Heaven |
 | Kabum!                         | `games/kabum`         | Super Bomberman                                        |
+| Metralhadores                  | `games/metralhadores` | Sunset Riders                                          |
 | TD Fight                       | `games/td-fight`      | Street Fighter II                                      |
 | TD Kart                        | `games/td-kart`       | Super Mario Kart                                       |
 
@@ -34,7 +35,8 @@ yarn templates:kabum       # regenerate Kabum!'s labeled sprite-sheet templates 
 yarn templates:josistas     # regenerate Escravos de Jó National League's labeled #FF00FF sprite-sheet templates
 yarn templates:td-kart      # regenerate TD Kart's labeled #FF00FF sprite-sheet templates and course floor guides
 yarn templates:boss-battles # regenerate Boss Battles' labeled #FF00FF hero, boss and item/FX sheet templates
-yarn midi:td-fight <dir>     # export a game's soundtrack as MIDI files (also midi:bia-pop, midi:kabum, midi:josistas, midi:td-kart, midi:boss-battles)
+yarn templates:metralhadores # regenerate Metralhadores' labeled friend, mutant, boss, pickup and gun sheet templates
+yarn midi:td-fight <dir>     # export a game's soundtrack as MIDI files (also midi:bia-pop, midi:kabum, midi:josistas, midi:td-kart, midi:boss-battles, midi:metralhadores)
 ```
 
 ## Layout

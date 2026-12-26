@@ -59,6 +59,7 @@ describe('Hub', () => {
       'Boss Battles',
       'Escravos de Jó National League',
       'Kabum!',
+      'Metralhadores',
       'TD Fight',
       'TD Kart',
     ];
@@ -94,7 +95,7 @@ describe('Hub', () => {
   it('keeps Hotline Pizza off the selection page', () => {
     render(<Hub />);
     expect(screen.queryByText('Hotline Pizza')).toBeNull();
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(6);
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(7);
   });
 });
 

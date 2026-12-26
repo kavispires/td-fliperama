@@ -32,17 +32,6 @@ body {
 }
 
 /* A goo-drip glow behind the text logo until a poster lands. */
-.mt-title-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: -10;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 20% 30%, #84cc1633 0 8%, transparent 9%),
-    radial-gradient(circle at 78% 22%, #22d3ee33 0 6%, transparent 7%),
-    radial-gradient(circle at 64% 76%, #e879f933 0 7%, transparent 8%),
-    radial-gradient(ellipse at 50% 120%, #14b8a655, transparent 60%);
-}
 
 /* STAGE 1 — THE STREET, AMBUSH!, boss names: slam in, hold, fade (onAnimationEnd clears it). */
 .mt-banner {
