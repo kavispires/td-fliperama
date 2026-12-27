@@ -1,9 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RosterGuard } from './RosterGuard';
 import { RosterToggle } from './RosterToggle';
 import {
-  extendedRoster,
   getRosterMode,
   isExtendedCharacter,
   ROSTER_STORAGE_KEY,
@@ -12,11 +11,7 @@ import {
   setRosterMode,
 } from './rosterMode';
 
-beforeEach(() => {
-  extendedRoster.available = true;
-});
 afterEach(() => {
-  extendedRoster.available = false;
   localStorage.clear();
 });
 
@@ -48,22 +43,6 @@ describe('roster mode', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(toggle);
     expect(getRosterMode()).toBe('extended');
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
-  });
-
-  it('locks the switch while unavailable, leaving each player in the mode they had', () => {
-    extendedRoster.available = false;
-    const { unmount } = render(<RosterToggle />);
-    let toggle = screen.getByRole('switch') as HTMLButtonElement;
-    expect(toggle.disabled).toBe(true);
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
-    unmount();
-
-    localStorage.setItem(ROSTER_STORAGE_KEY, 'true');
-    expect(getRosterMode()).toBe('extended');
-    render(<RosterToggle />);
-    toggle = screen.getByRole('switch') as HTMLButtonElement;
-    expect(toggle.disabled).toBe(true);
     expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
 });

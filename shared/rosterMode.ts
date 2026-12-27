@@ -9,12 +9,6 @@ export type RosterMode = 'classic' | 'extended';
 
 export const ROSTER_STORAGE_KEY = 'tdfliperama:extended-roster';
 
-/**
- * Whether the hub's Extended Roster switch can be flipped. Locked (false) until every game has its custom
- * sprites for Alessia, Liana and Mateus; players stay in whichever mode they already had. Set to true then.
- */
-export const extendedRoster = { available: false };
-
 /** The friends only the Extended Roster brings. */
 export const EXTENDED_IDS = ['alessia', 'liana', 'mateus'] as const;
 export type ExtendedId = (typeof EXTENDED_IDS)[number];
