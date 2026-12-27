@@ -39,6 +39,7 @@ const en = {
     cup: 'Cup',
     course: 'Course',
     lockedCourse: 'Locked: recruit its owner first',
+    lockedUnowned: 'Locked: finish top 3 here in a Grand Prix',
     engineClass: 'Engine class',
     ccLocked: 'Win a 150cc cup to unlock 200cc.',
     equalStats: 'Equal stats',
@@ -51,6 +52,7 @@ const en = {
     bossIntro: (boss: string) =>
       `${boss} waits on the guardrail-free rainbow road. Watch for the flashing warning before each chaos item, and dodge into the clear lane.`,
     owner: (name: string) => `${name}’s course`,
+    noOwner: 'Nobody’s course yet',
     trophy: { gold: 'Gold trophy', silver: 'Silver trophy', bronze: 'Bronze trophy' },
     start: 'Start!',
     back: 'Back',
@@ -199,6 +201,7 @@ export const tdKartText: Localized<TdKartText> = {
       cup: 'Copa',
       course: 'Pista',
       lockedCourse: 'Bloqueada: recrute o dono primeiro',
+      lockedUnowned: 'Bloqueada: termine no top 3 dela num Grande Prêmio',
       engineClass: 'Cilindrada',
       ccLocked: 'Vença uma copa em 150cc para liberar as 200cc.',
       equalStats: 'Atributos iguais',
@@ -211,6 +214,7 @@ export const tdKartText: Localized<TdKartText> = {
       bossIntro: (boss) =>
         `${boss} espera na estrada arco-íris sem guard-rail. Fique de olho no aviso piscando antes de cada item do caos e desvie para a faixa livre.`,
       owner: (name) => `Pista de ${name}`,
+      noOwner: 'Pista ainda sem dono',
       trophy: { gold: 'Troféu de ouro', silver: 'Troféu de prata', bronze: 'Troféu de bronze' },
       start: 'Largar!',
       back: 'Voltar',

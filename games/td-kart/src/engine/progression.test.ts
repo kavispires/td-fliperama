@@ -16,6 +16,21 @@ import {
 import { BOSS_ID, PLAYABLE_IDS } from './racers';
 import { CUP_TRACKS, TRACK_IDS, TRACKS } from './tracks';
 
+describe('ownerless courses', () => {
+  it('recruit nobody and open for Single Race once cleared top-3 in a Grand Prix', () => {
+    const p = defaultProgress('kavis');
+    expect(TRACKS.morro_sprint.ownerId).toBeUndefined();
+    expect(isTrackUnlocked(p, 'morro_sprint')).toBe(false);
+    const fourth = applyGpRace(p, 'morro_sprint', 'kavis', 4);
+    expect(isTrackUnlocked(p, 'morro_sprint')).toBe(false);
+    expect(fourth.recruited).toBeNull();
+    const third = applyGpRace(p, 'morro_sprint', 'kavis', 3);
+    expect(third.recruited).toBeNull();
+    expect(third.homeCleared).toBeNull();
+    expect(isTrackUnlocked(p, 'morro_sprint')).toBe(true);
+  });
+});
+
 describe('Grand Prix scoring', () => {
   it('awards 9/6/3/1 then nothing', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8].map(pointsForRank)).toEqual([9, 6, 3, 1, 0, 0, 0, 0]);
@@ -40,13 +55,13 @@ describe('Grand Prix scoring', () => {
   });
 
   it('cup grids always include the cup owners', () => {
-    for (const cup of ['cup_1', 'cup_2', 'cup_3'] as const) {
+    for (const cup of ['cup_1', 'cup_2', 'cup_3', 'cup_4'] as const) {
       const field = cupField(cup, 'kavis');
       expect(field).toHaveLength(7);
       expect(field).not.toContain('kavis');
       expect(field).not.toContain(BOSS_ID);
       for (const t of CUP_TRACKS[cup])
-        if (TRACKS[t].ownerId !== 'kavis') expect(field).toContain(TRACKS[t].ownerId);
+        if (TRACKS[t].ownerId && TRACKS[t].ownerId !== 'kavis') expect(field).toContain(TRACKS[t].ownerId);
     }
   });
 });

@@ -32,7 +32,7 @@ import {
 } from './constants';
 import { applyBoost, hitKart, isInvincible, kartRadius, startAir, startRojao } from './physics';
 import { weightedPick } from './prng';
-import { lanePoint, makeProbe, probeTrack, type Track } from './tracks';
+import { lanePoint, makeProbe, probeKart, probeTrack, type Track } from './tracks';
 import type { HazardDef, ItemType, KartState, Projectile, ProjectileKind, RaceState } from './types';
 
 /**
@@ -225,7 +225,7 @@ export function fireItem(state: RaceState, k: KartState, aim: -1 | 0 | 1, track:
         );
         break;
       }
-      probeTrack(track, k.x, k.y, probe);
+      probeKart(track, k, probe);
       const target = state.karts.find((o) => o.rank === k.rank - 1 && !o.finished) ?? null;
       spawn(
         state,
@@ -567,7 +567,7 @@ export function stepPickups(state: RaceState, dt: number): void {
     }
   }
   for (const coin of state.coins) {
-    if (coin.taken) continue;
+    if (coin.taken || (coin.readyAt ?? 0) > state.time) continue;
     for (const k of state.karts) {
       if (k.rescueTimer > 0 || k.z > 14) continue;
       if (Math.hypot(k.x - coin.x, k.y - coin.y) > PICKUP_RADIUS) continue;
@@ -622,7 +622,7 @@ export function stepWaves(state: RaceState, track: Track, dt: number): void {
     w.life -= dt;
     for (const k of state.karts) {
       if (k.isBoss || k.z > 8 || k.rescueTimer > 0) continue;
-      probeTrack(track, k.x, k.y, probe);
+      probeKart(track, k, probe);
       const sample = probe.mainSample >= 0 ? probe.mainSample : probe.sample;
       if (!inSpan(track.s[sample], w.s0, w.s1, track.length)) continue;
       const lat =

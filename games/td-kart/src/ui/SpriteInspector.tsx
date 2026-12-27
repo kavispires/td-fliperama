@@ -6,7 +6,15 @@ import { TRACK_IDS } from '../engine/tracks';
 import type { TrackId } from '../engine/types';
 import { trackName } from '../i18n/content';
 import { tdKartText } from '../i18n/text';
-import { SHEET_LAYOUTS, type SheetKey, sheetPath, sheetSize, trackVisualPath } from '../renderer/sheets';
+import {
+  PROP_SHEET_CUP,
+  PROP_SHEET_KINDS,
+  SHEET_LAYOUTS,
+  type SheetKey,
+  sheetPath,
+  sheetSize,
+  trackVisualPath,
+} from '../renderer/sheets';
 import { getSpriteBank } from '../renderer/spriteBank';
 import { floorTexture } from '../renderer/trackTexture';
 
@@ -15,7 +23,12 @@ type Entry = { label: string; sheet: SheetKey } | { label: string; track: TrackI
 const ENTRIES: Entry[] = [
   ...RACER_IDS.map((id) => ({ label: RACERS[id].name, sheet: { kind: 'racer', id } as SheetKey })),
   { label: 'Items', sheet: { kind: 'items' } },
-  { label: 'Objects & FX', sheet: { kind: 'objects' } },
+  { label: 'Objects', sheet: { kind: 'objects' } },
+  { label: 'Effects', sheet: { kind: 'effects' } },
+  ...PROP_SHEET_KINDS.map((kind) => ({
+    label: `Props · ${PROP_SHEET_CUP[kind]}`,
+    sheet: { kind } as SheetKey,
+  })),
   { label: 'Dog officials', sheet: { kind: 'officials' } },
   ...TRACK_IDS.map((track) => ({ label: `Track · ${trackName(track, 'en')}`, track })),
 ];

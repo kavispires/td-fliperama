@@ -4,13 +4,16 @@ import {
   BOOST_MULT,
   BOOST_PAD_TIME,
   BRAKE_DECEL,
-  BUMP_SPIN_TIME,
   CC_MULTIPLIER,
   COAST_DECEL,
   COIN_SPEED_BONUS,
   COINS_LOST_ON_HIT,
+  COINS_LOST_ON_RESCUE,
   CUT_SLACK,
   DRIFT_GRIP,
+  DROPPED_COIN_DELAY,
+  DROPPED_COIN_RADIUS,
+  FLYOVER_TAKEOFF_ZONE,
   GRIP_BASE,
   HOP_DURATION,
   HOP_PEAK,
@@ -44,7 +47,17 @@ import {
   TURN_PER_HANDLING,
   WORLD_SIZE,
 } from './constants';
-import { isRoadSurface, lanePoint, makeProbe, probeTrack, sampleAhead, type Track } from './tracks';
+import {
+  getTrack,
+  isRoadSurface,
+  lanePoint,
+  makeProbe,
+  probeKart,
+  probeTrack,
+  type ResolvedFlyover,
+  sampleAhead,
+  type Track,
+} from './tracks';
 import type { InputState, KartState, RaceState, SurfaceType } from './types';
 
 const probe = makeProbe();
@@ -87,7 +100,8 @@ export function isInvincible(k: KartState): boolean {
 }
 
 /**
- * Spins a kart out. `loseCoins` drops `coinsLost` coins (2 for items and hazards). Stars, Rojão rides,
+ * Spins a kart out. `loseCoins` knocks `coinsLost` coins loose (3 for items and hazards), scattered in a
+ * triangle around it. Stars, Rojão rides,
  * rescues and invulnerability protect it. Returns whether the hit landed.
  */
 export function hitKart(
@@ -106,15 +120,41 @@ export function hitKart(
   k.boostTimer = 0;
   k.boostMult = 1;
   state.events.push(loseCoins ? { type: 'hit', kartId: k.id, cause } : { type: 'spin', kartId: k.id });
-  if (loseCoins) dropCoins(state, k, coinsLost);
+  if (loseCoins) scatterCoins(state, k, coinsLost);
   return true;
 }
 
-export function dropCoins(state: RaceState, k: KartState, count = COINS_LOST_ON_HIT): void {
+/** Takes up to `count` coins off a kart; returns how many it actually had. */
+export function dropCoins(state: RaceState, k: KartState, count = COINS_LOST_ON_HIT): number {
   const lost = Math.min(k.coins, count);
-  if (lost <= 0) return;
+  if (lost <= 0) return 0;
   k.coins -= lost;
   state.events.push({ type: 'coins_lost', kartId: k.id, count: lost });
+  return lost;
+}
+
+/**
+ * Knocks coins loose onto the road at the corners of a triangle around the kart (one pointing ahead),
+ * pickable by anyone after `DROPPED_COIN_DELAY`. A corner over the void or a wall lands under the kart.
+ */
+export function scatterCoins(state: RaceState, k: KartState, count = COINS_LOST_ON_HIT): void {
+  const lost = dropCoins(state, k, count);
+  if (lost <= 0) return;
+  const track = getTrack(state.config.trackId);
+  // Spent coins don't need to stay in the list.
+  if (state.coins.length > track.coins.length)
+    state.coins = state.coins.filter((c) => !c.taken || c.readyAt === undefined);
+  for (let i = 0; i < lost; i++) {
+    const a = k.angle + (i * Math.PI * 2) / 3;
+    let x = k.x + Math.cos(a) * DROPPED_COIN_RADIUS;
+    let y = k.y + Math.sin(a) * DROPPED_COIN_RADIUS;
+    const surface = probeTrack(track, x, y, probe).surface;
+    if (surface === 'void' || surface === 'wall') {
+      x = k.x;
+      y = k.y;
+    }
+    state.coins.push({ x, y, taken: false, readyAt: state.time + DROPPED_COIN_DELAY });
+  }
 }
 
 /** Grounded kart touched the void or strayed off the circuit: the dog official fishes it out. */
@@ -131,7 +171,8 @@ export function startRescue(state: RaceState, k: KartState): void {
   k.boostMult = 1;
   k.offroadS = -1;
   k.offroadTravel = 0;
-  dropCoins(state, k);
+  k.flight = null;
+  dropCoins(state, k, COINS_LOST_ON_RESCUE);
   state.events.push({ type: 'rescue', kartId: k.id });
 }
 
@@ -148,7 +189,7 @@ function voidAhead(track: Track, sample: number, lateral: number): boolean {
 
 /** Puts a rescued kart back on the road near its last safe point, facing forward. */
 export function finishRescue(state: RaceState, k: KartState, track: Track): void {
-  probeTrack(track, k.lastSafe.x, k.lastSafe.y, probe);
+  probeTrack(track, k.lastSafe.x, k.lastSafe.y, probe, k.roadSample);
   let sample = probe.sample;
   const lateral = clamp(probe.lateral, -0.5, 0.5);
   let x = 0;
@@ -156,7 +197,7 @@ export function finishRescue(state: RaceState, k: KartState, track: Track): void
   for (let tries = 0; tries < 60; tries++) {
     x = track.sx[sample] - track.ty[sample] * lateral * track.hw[sample];
     y = track.sy[sample] + track.tx[sample] * lateral * track.hw[sample];
-    const surface = probeTrack(track, x, y, probe).surface;
+    const surface = probeTrack(track, x, y, probe, sample).surface;
     if (
       (surface === 'road' || surface === 'finish' || surface === 'ice') &&
       !voidAhead(track, sample, lateral)
@@ -176,6 +217,7 @@ export function finishRescue(state: RaceState, k: KartState, track: Track): void
   k.prevY = y;
   k.angle = Math.atan2(track.ty[sample], track.tx[sample]);
   k.prevAngle = k.angle;
+  k.roadSample = sample;
   k.speed = 0;
   k.vx = 0;
   k.vy = 0;
@@ -188,6 +230,63 @@ export function finishRescue(state: RaceState, k: KartState, track: Track): void
 
 function tick(v: number, dt: number): number {
   return v > dt ? v - dt : 0;
+}
+
+/** The flyover whose ramp is at main-loop sample `sample`, if any. */
+export function flyoverAt(track: Track, sample: number): ResolvedFlyover | null {
+  if (track.branch[sample] >= 0) return null;
+  const s = track.s[sample];
+  for (const f of track.flyovers) {
+    const d = (((s - f.from) % track.length) + track.length) % track.length;
+    if (d < FLYOVER_TAKEOFF_ZONE || d > track.length - FLYOVER_TAKEOFF_ZONE) return f;
+  }
+  return null;
+}
+
+/** Launches a guided flight off a flyover ramp: straight to the landing point, whatever the input. */
+export function startFlight(state: RaceState, k: KartState, track: Track, f: ResolvedFlyover): void {
+  const lateral = clamp(probe.lateral, -0.6, 0.6);
+  const land = lanePoint(track, f.to, lateral);
+  const dist = Math.hypot(land.x - k.x, land.y - k.y);
+  const speed = Math.max(k.speed, BASE_TOP_SPEED * CC_MULTIPLIER[state.config.cc] * 0.95);
+  k.flight = {
+    x0: k.x,
+    y0: k.y,
+    x1: land.x,
+    y1: land.y,
+    angle: Math.atan2(land.y - k.y, land.x - k.x),
+    land: Math.round(f.to / track.spacing) % track.count,
+  };
+  k.speed = speed;
+  k.angle = k.flight.angle;
+  k.driftDir = 0;
+  k.driftTimer = 0;
+  k.driftSparked = false;
+  startAir(k, Math.max(0.6, dist / speed), f.peak);
+  state.events.push({ type: 'jump', kartId: k.id });
+}
+
+function stepFlight(state: RaceState, k: KartState, track: Track, dt: number): void {
+  const f = k.flight;
+  if (!f) return;
+  k.airTimer = tick(k.airTimer, dt);
+  const t = 1 - k.airTimer / k.airDuration;
+  k.x = f.x0 + (f.x1 - f.x0) * t;
+  k.y = f.y0 + (f.y1 - f.y0) * t;
+  k.z = k.airTimer > 0 ? 4 * k.airPeak * t * (1 - t) : 0;
+  k.angle = f.angle;
+  k.vx = Math.cos(f.angle) * k.speed;
+  k.vy = Math.sin(f.angle) * k.speed;
+  k.steerVisual *= Math.exp(-10 * dt);
+  k.spinTimer = tick(k.spinTimer, dt);
+  probeKart(track, k, probe);
+  if (k.airTimer > 0) return;
+  k.flight = null;
+  k.roadSample = f.land;
+  k.angle = Math.atan2(track.ty[f.land], track.tx[f.land]);
+  k.vx = Math.cos(k.angle) * k.speed;
+  k.vy = Math.sin(k.angle) * k.speed;
+  state.events.push({ type: 'land', kartId: k.id });
 }
 
 /**
@@ -216,6 +315,11 @@ export function stepKart(
     return;
   }
 
+  if (k.flight) {
+    stepFlight(state, k, track, dt);
+    return;
+  }
+
   if (k.rescueTimer > 0) {
     k.rescueTimer -= dt;
     k.speed = 0;
@@ -234,7 +338,7 @@ export function stepKart(
     }
   }
   const grounded = k.airTimer <= 0;
-  const surface: SurfaceType = probeTrack(track, k.x, k.y, probe).surface;
+  const surface: SurfaceType = probeKart(track, k, probe).surface;
   const top = topSpeed(state, k) * scale;
   const handlingTurn = TURN_BASE + TURN_PER_HANDLING * (k.stats.handling - 3);
 
@@ -300,6 +404,9 @@ export function stepKart(
       if (!k.onBoostPad) state.events.push({ type: 'boost', kartId: k.id });
       applyBoost(k, BOOST_PAD_TIME, BOOST_MULT);
       k.speed = Math.max(k.speed, topSpeed(state, k) * scale);
+    } else if (surface === 'jump' && k.rescueTimer <= 0 && flyoverAt(track, probe.sample)) {
+      startFlight(state, k, track, flyoverAt(track, probe.sample) as ResolvedFlyover);
+      return;
     } else if (surface === 'jump' && k.rescueTimer <= 0) {
       startAir(k, JUMP_DURATION, JUMP_PEAK);
       k.speed = Math.max(k.speed, BASE_TOP_SPEED * CC_MULTIPLIER[state.config.cc] * 0.95);
@@ -336,7 +443,7 @@ export function stepKart(
 
   if (k.offroadS >= 0) k.offroadTravel += Math.hypot(k.x - k.prevX, k.y - k.prevY);
   if (k.z === 0 && k.rescueTimer <= 0) {
-    const here = probeTrack(track, k.x, k.y, probe).surface;
+    const here = probeKart(track, k, probe).surface;
     // Before `lastSafe` moves: a cut sends the kart back to where it left the road.
     if (checkOffTrack(state, k, track)) return;
     if (here === 'road' || here === 'finish') k.lastSafe = { x: k.x, y: k.y, angle: k.angle };
@@ -366,7 +473,8 @@ function checkOffTrack(state: RaceState, k: KartState, track: Track): boolean {
   if (off) {
     if (k.offroadS < 0) {
       k.offroadSide = probe.lateral < 0 ? -1 : 1;
-      probeTrack(track, k.lastSafe.x, k.lastSafe.y, probe);
+      probeTrack(track, k.lastSafe.x, k.lastSafe.y, probe, k.roadSample);
+      k.offroadBranch = track.branch[probe.sample] >= 0;
       k.offroadS = track.s[probe.sample];
       k.offroadTravel = Math.hypot(k.x - k.lastSafe.x, k.y - k.lastSafe.y);
       return false;
@@ -378,8 +486,11 @@ function checkOffTrack(state: RaceState, k: KartState, track: Track): boolean {
     let skipped = to - k.offroadS;
     if (skipped > track.length / 2) skipped -= track.length;
     else if (skipped < -track.length / 2) skipped += track.length;
+    // Branch stretches map their arc length onto the main loop's, so only the distance limit applies there.
     const cut =
       k.isHuman &&
+      !k.offroadBranch &&
+      track.branch[probe.sample] < 0 &&
       skipped > k.offroadTravel + CUT_SLACK &&
       edgeLength(track, k.offroadS, k.offroadS + skipped, k.offroadSide) > k.offroadTravel + CUT_SLACK;
     k.offroadS = -1;
@@ -392,7 +503,8 @@ function checkOffTrack(state: RaceState, k: KartState, track: Track): boolean {
 
 /** Starts a Rojão ride from wherever the kart is: it joins the main loop's racing line. */
 export function startRojao(state: RaceState, k: KartState, track: Track): void {
-  probeTrack(track, k.x, k.y, probe);
+  probeKart(track, k, probe);
+  k.flight = null;
   const sample = probe.mainSample >= 0 ? probe.mainSample : probe.sample;
   k.rojaoTimer = ROJAO_TIME;
   k.rojaoAge = 0;
@@ -441,7 +553,7 @@ function stepRojao(state: RaceState, k: KartState, track: Track, dt: number): vo
   const L = track.length;
   const toLine = L - (((k.rojaoS % L) + L) % L);
   const finalStretch = k.lap >= state.laps && toLine < ROJAO_FINISH_MARGIN;
-  const surface = probeTrack(track, k.x, k.y, probe).surface;
+  const surface = probeKart(track, k, probe).surface;
   const solid = isRoadSurface(surface) && surface !== 'jump' && surface !== 'oil';
   if (solid) k.lastSafe = { x: k.x, y: k.y, angle: k.angle };
   if (finalStretch) {
@@ -467,7 +579,7 @@ function moveKart(state: RaceState, k: KartState, track: Track, dt: number): voi
   let nx = clamp(k.x + k.vx * dt, 4, WORLD_SIZE - 4);
   let ny = clamp(k.y + k.vy * dt, 4, WORLD_SIZE - 4);
   if (k.z < 6) {
-    probeTrack(track, nx, ny, probe);
+    probeTrack(track, nx, ny, probe, k.roadSample);
     if (probe.surface === 'wall') {
       const c = probe.sample;
       let ox = nx - track.sx[c];
@@ -483,7 +595,7 @@ function moveKart(state: RaceState, k: KartState, track: Track, dt: number): voi
       if (vn > 25) state.events.push({ type: 'wall', kartId: k.id });
       k.speed *= vn > 25 ? 0.55 : 0.9;
       // Landed inside the wall band (feather / jump): put it back beside the nearest road.
-      if (probeTrack(track, k.x, k.y, probe).surface === 'wall') {
+      if (probeTrack(track, k.x, k.y, probe, k.roadSample).surface === 'wall') {
         const cc = probe.sample;
         nx = track.sx[cc] + ox * (track.hw[cc] + 4);
         ny = track.sy[cc] + oy * (track.hw[cc] + 4);
@@ -517,7 +629,7 @@ function moveKart(state: RaceState, k: KartState, track: Track, dt: number): voi
   k.y = ny;
 }
 
-/** Circle-vs-circle kart bumps: weight decides who gets shoved; Stars and the 0-coin rule spin. */
+/** Circle-vs-circle kart bumps: weight (boosted by a Star or a Rojão) decides who gets shoved; nobody spins. */
 export function resolveBumps(state: RaceState): void {
   const karts = state.karts;
   for (let i = 0; i < karts.length; i++) {
@@ -548,23 +660,6 @@ export function resolveBumps(state: RaceState): void {
       b.vx += (impulse / wb) * nx;
       b.vy += (impulse / wb) * ny;
       state.events.push({ type: 'bump', kartId: a.id, otherId: b.id });
-      if (a.rojaoTimer > 0 || b.rojaoTimer > 0) {
-        // The rocket shoves karts aside with a light spin.
-        if (a.rojaoTimer <= 0) hitKart(state, a, 'rojao', { loseCoins: false, spin: BUMP_SPIN_TIME });
-        if (b.rojaoTimer <= 0) hitKart(state, b, 'rojao', { loseCoins: false, spin: BUMP_SPIN_TIME });
-      } else if (a.starTimer > 0 && b.starTimer <= 0) hitKart(state, b, 'star');
-      else if (b.starTimer > 0 && a.starTimer <= 0) hitKart(state, a, 'star');
-      else {
-        bumpSpin(state, a, b);
-        bumpSpin(state, b, a);
-      }
     }
-  }
-}
-
-/** Bumping a heavier kart while holding 0 coins means a brief spin-out. */
-function bumpSpin(state: RaceState, k: KartState, other: KartState): void {
-  if (k.coins === 0 && other.stats.weight > k.stats.weight && k.spinTimer <= 0 && k.invulnTimer <= 0) {
-    hitKart(state, k, 'bump', { loseCoins: false, spin: BUMP_SPIN_TIME });
   }
 }

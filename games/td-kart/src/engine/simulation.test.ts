@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BUMP_SPIN_TIME,
+  DROPPED_COIN_DELAY,
+  DROPPED_COIN_RADIUS,
   FIXED_DT,
   FUSION_TIME,
   INVULN_TIME,
@@ -9,7 +10,8 @@ import {
   RESCUE_TIME,
   SURFACE_SPEED,
 } from './constants';
-import { resolveBumps, stepKart, topSpeed } from './physics';
+import { stepPickups } from './items';
+import { hitKart, resolveBumps, stepKart, topSpeed } from './physics';
 import { cheatWin, drainEvents, humanKart, raceResults, setPaused, skipFusion, stepRace } from './simulation';
 import { findSurface, human, input, makeRace, placeAt, racing } from './testHelpers';
 import { getTrack, lanePoint, makeProbe, probeTrack, sampleAhead, TRACKS, type Track } from './tracks';
@@ -299,19 +301,76 @@ describe('bumps', () => {
     for (const k of state.karts)
       if (k !== light && k !== heavy) placeAt(track, k, 600 + state.karts.indexOf(k) * 30);
     resolveBumps(state);
-    return { light, heavy };
+    return { state, light, heavy };
   }
 
-  it('with 0 coins, bumping a heavier kart spins you out', () => {
-    const { light, heavy } = collide(0);
-    expect(light.spinTimer).toBeCloseTo(BUMP_SPIN_TIME);
+  it('never spins either kart, even with 0 coins, and shoves the lighter one farther', () => {
+    const { state, light, heavy } = collide(0);
+    expect(light.spinTimer).toBe(0);
     expect(heavy.spinTimer).toBe(0);
+    expect(light.coins).toBe(0);
+    expect(drainEvents(state).some((e) => e.type === 'spin' || e.type === 'hit')).toBe(false);
+    expect(Math.abs(light.vx - 60)).toBeGreaterThan(Math.abs(heavy.vx + 60));
   });
 
-  it('holding coins protects you, and the lighter kart is shoved farther', () => {
-    const { light, heavy } = collide(3);
-    expect(light.spinTimer).toBe(0);
-    expect(Math.abs(light.vx - 60)).toBeGreaterThan(Math.abs(heavy.vx + 60));
+  it('a Star makes the kart heavier, but still never spins the one it bumps', () => {
+    const state = racing(makeRace());
+    const track = getTrack('bias_pitch');
+    const [a, b] = state.karts;
+    placeAt(track, a, 200, 0);
+    placeAt(track, b, 200, 0);
+    b.x = a.x + 8;
+    a.vx = 60;
+    b.vx = -60;
+    a.starTimer = 3;
+    b.coins = 5;
+    for (const k of state.karts.slice(2)) placeAt(track, k, 600 + state.karts.indexOf(k) * 30);
+    resolveBumps(state);
+    expect(b.spinTimer).toBe(0);
+    expect(b.coins).toBe(5);
+    expect(b.vx).toBeGreaterThan(0);
+  });
+});
+
+describe('item hits knock coxinhas loose', () => {
+  function hit(coins: number) {
+    const state = racing(makeRace({ mode: 'time_trial' }));
+    const track = getTrack('bias_pitch');
+    const k = human(state);
+    placeAt(track, k, 200, 0);
+    k.coins = coins;
+    const before = state.coins.length;
+    hitKart(state, k, 'banana');
+    return { state, k, dropped: state.coins.slice(before) };
+  }
+
+  it('drops 3 in a triangle around the kart that anyone can grab after a moment', () => {
+    const { state, k, dropped } = hit(5);
+    expect(k.coins).toBe(2);
+    expect(dropped).toHaveLength(3);
+    const angles = dropped.map((c) => {
+      expect(Math.hypot(c.x - k.x, c.y - k.y)).toBeCloseTo(DROPPED_COIN_RADIUS, 5);
+      return Math.atan2(c.y - k.y, c.x - k.x);
+    });
+    for (let i = 0; i < 3; i++) {
+      const d = angles[(i + 1) % 3] - angles[i];
+      const gap = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+      expect(gap).toBeCloseTo((Math.PI * 2) / 3, 5);
+    }
+
+    // Too soon to scoop back up, then up for grabs.
+    k.x = dropped[0].x;
+    k.y = dropped[0].y;
+    stepPickups(state, FIXED_DT);
+    expect(k.coins).toBe(2);
+    state.time += DROPPED_COIN_DELAY;
+    stepPickups(state, FIXED_DT);
+    expect(k.coins).toBe(3);
+  });
+
+  it('drops only the coxinhas the kart has', () => {
+    expect(hit(2).dropped).toHaveLength(2);
+    expect(hit(0).dropped).toHaveLength(0);
   });
 });
 
@@ -451,6 +510,67 @@ describe('wrong way', () => {
     k.angle += Math.PI;
     const events = drive(state, 120, input({ accel: true }));
     expect(events.some((e) => e.type === 'wrong_way')).toBe(true);
+  });
+});
+
+describe('road crossings', () => {
+  /** Where Coconut Boardwalk's inner route (branch) crosses the outer route (main loop) in an X. */
+  function crossing(track: Track): { from: number; at: number; to: number } {
+    const b = track.branches[0];
+    let best = { k: -1, d: Number.POSITIVE_INFINITY };
+    for (let k = b.start + 60; k < b.start + b.count - 60; k++)
+      for (let i = 0; i < track.count; i++) {
+        // The X, not the fork or join: the two roads meet far apart in lap distance.
+        if (Math.abs(track.s[k] - track.s[i]) < 200) continue;
+        const d = Math.hypot(track.sx[k] - track.sx[i], track.sy[k] - track.sy[i]);
+        if (d < best.d) best = { k, d };
+      }
+    return { from: best.k - 50, at: best.k, to: best.k + 20 };
+  }
+
+  it('keeps a kart on the road it is driving through the X', () => {
+    const state = racing(makeRace({ mode: 'time_trial', trackId: 'coconut_boardwalk' }));
+    const track = getTrack('coconut_boardwalk');
+    const k = human(state);
+    const x = crossing(track);
+    const probe = makeProbe();
+    // Without a memory of the road, the crossing point reads as the main loop.
+    expect(track.branch[probeTrack(track, track.sx[x.at], track.sy[x.at], probe).sample]).toBe(-1);
+    let lastS = -1;
+    k.roadSample = -1;
+    for (let i = x.from; i <= x.to; i++) {
+      k.x = k.prevX = track.sx[i];
+      k.y = k.prevY = track.sy[i];
+      k.angle = k.prevAngle = Math.atan2(track.ty[i], track.tx[i]);
+      k.speed = 0;
+      stepRace(state, idle);
+      expect(track.branch[k.roadSample]).toBe(0);
+      expect(k.trackS).toBeGreaterThanOrEqual(lastS);
+      lastS = k.trackS;
+    }
+  });
+});
+
+describe('flyover ramp', () => {
+  it('flies over the middle road to the landing point whatever the steering', () => {
+    const state = racing(makeRace({ mode: 'time_trial', trackId: 'morro_sprint', cc: '150cc' }));
+    const track = getTrack('morro_sprint');
+    const k = human(state);
+    const f = track.flyovers[0];
+    placeAt(track, k, f.from - 50);
+    k.speed = 120;
+    const events: GameEvent[] = [];
+    let flew = false;
+    for (let t = 0; t < 240 && !(flew && !k.flight); t++) {
+      events.push(...drive(state, 1, input({ accel: true, steer: -1 })));
+      flew ||= k.flight !== null;
+    }
+    expect(flew).toBe(true);
+    expect(events.some((e) => e.type === 'rescue')).toBe(false);
+    const land = lanePoint(track, f.to, 0);
+    expect(Math.hypot(k.x - land.x, k.y - land.y)).toBeLessThan(track.hw[0] + 8);
+    expect(track.branch[k.roadSample]).toBe(-1);
+    expect(Math.abs(k.trackS - f.to)).toBeLessThan(40);
   });
 });
 

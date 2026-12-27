@@ -18,14 +18,16 @@ import {
 } from '../src/renderer/proceduralFallback';
 import {
   type KartFrame,
-  type ObjectFrame,
   OFFICIAL_CELL,
   OFFICIAL_FRAMES,
   type OfficialFrame,
+  PROP_SHEET_CUP,
+  PROP_SHEET_KINDS,
   RESCUE_LINE_START,
   SHEET_LAYOUTS,
   type SheetKind,
   sheetSize,
+  type WorldFrame,
 } from '../src/renderer/sheets';
 import { buildTexture } from '../src/renderer/trackBake';
 
@@ -46,7 +48,7 @@ function template(kind: SheetKind): Buffer {
   paintTemplate(ctx, layout.frames, layout.cols, (frame) => {
     if (kind === 'racer') drawKartFrame(ctx, 'kavis', frame as KartFrame);
     else if (kind === 'items') drawItemIcon(ctx, frame as ItemType);
-    else drawObjectFrame(ctx, frame as ObjectFrame);
+    else drawObjectFrame(ctx, frame as WorldFrame);
   });
   return canvas.toBuffer('image/png');
 }
@@ -110,7 +112,7 @@ async function officialsTemplate(): Promise<Buffer> {
   return canvas.toBuffer('image/png');
 }
 
-/** The baked floor of a course: paint over it and save as `tracks/<id>/visual.png` (or `.jpg`). */
+/** The baked floor of a course: paint over it and save as `tracks/<id>.png` (or `.jpg`). */
 function trackGuide(id: (typeof TRACK_IDS)[number]): Buffer {
   const tex = buildTexture(getTrack(id));
   const canvas = createCanvas(tex.size, tex.size);
@@ -128,5 +130,10 @@ function trackGuide(id: (typeof TRACK_IDS)[number]): Buffer {
 write('racers/_template/racer_4x4.png', template('racer'));
 write('items/_template/items_4x3.png', template('items'));
 write('objects/_template/objects_4x5.png', template('objects'));
+for (const kind of PROP_SHEET_KINDS) {
+  const { cols, rows } = SHEET_LAYOUTS[kind];
+  write(`props/_template/${PROP_SHEET_CUP[kind]}_${cols}x${rows}.png`, template(kind));
+}
+write('effects/_template/effects_4x2.png', template('effects'));
 write('officials/_template/officials_2x2.png', await officialsTemplate());
 for (const id of TRACK_IDS) write(`tracks/_template/${id}.png`, trackGuide(id));

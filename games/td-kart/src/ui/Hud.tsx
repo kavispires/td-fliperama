@@ -112,7 +112,7 @@ export function Hud({
               role="alert"
             >
               <span className="sr-only">{t.paoWarning}</span>
-              <SheetCell sheet={{ kind: 'objects' }} frame="flying_pao_1" className="size-[9cqw]" />
+              <SheetCell sheet={{ kind: 'effects' }} frame="flying_pao_1" className="size-[9cqw]" />
               <span
                 aria-hidden="true"
                 className="font-display text-[7cqw] leading-none font-black text-red-600 italic"

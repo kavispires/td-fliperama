@@ -7,9 +7,11 @@ import type { TrackId } from '../engine/types';
 import { chromaKey, hasMagentaBackground } from './chroma';
 import {
   type Ctx2D,
+  paintEffectSheet,
   paintItemSheet,
   paintObjectSheet,
   paintOfficialSheet,
+  paintPropSheet,
   paintRacerSheet,
 } from './proceduralFallback';
 import {
@@ -24,7 +26,7 @@ import {
 
 // Track floors are opaque, so they may also be JPEGs; sprite sheets need PNG transparency.
 const URLS = import.meta.glob(
-  ['../../assets/**/*.png', '../../assets/tracks/*/visual.jpg', '!../../assets/**/_template/**'],
+  ['../../assets/**/*.png', '../../assets/tracks/*.jpg', '!../../assets/**/_template/**'],
   {
     eager: true,
     query: '?url',
@@ -84,7 +86,9 @@ function paintMock(ctx: Ctx2D, key: SheetKey, from = 0): void {
   if (key.kind === 'racer') paintRacerSheet(ctx, key.id, from);
   else if (key.kind === 'items') paintItemSheet(ctx, from);
   else if (key.kind === 'officials') paintOfficialSheet(ctx, from);
-  else paintObjectSheet(ctx, from);
+  else if (key.kind === 'effects') paintEffectSheet(ctx, from);
+  else if (key.kind === 'objects') paintObjectSheet(ctx, from);
+  else paintPropSheet(ctx, key.kind, from);
 }
 
 export function mockSheet(key: SheetKey): HTMLCanvasElement {

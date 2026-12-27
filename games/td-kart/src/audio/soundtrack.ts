@@ -122,6 +122,39 @@ export const THEMES: Record<SongId, Theme & { major: boolean }> = {
     question: [0, 7, 12, 16, 14, 12, 7, null],
     answer: [9, 11, 12, 11, 7, null, 4, null],
   },
+  /** Bossa-ish beach groove: major sevenths, lazy syncopation. */
+  beach: {
+    bpm: 140,
+    root: 63,
+    wave: 'triangle',
+    program: 24,
+    major: true,
+    chords: [0, 2, 9, 7],
+    question: [4, null, 7, 11, 9, null, 7, 4],
+    answer: [2, 4, null, 2, 0, null, 11, null],
+  },
+  /** Funk-carioca stomp for the hillside. */
+  morro: {
+    bpm: 150,
+    root: 58,
+    wave: 'square',
+    program: 87,
+    major: false,
+    chords: [0, 10, 8, 10],
+    question: [0, null, 0, 3, null, 5, 3, 0],
+    answer: [7, null, 5, 3, 5, null, 10, null],
+  },
+  /** Baião-flavoured mixolydian run across the dry backlands. */
+  sertao: {
+    bpm: 158,
+    root: 62,
+    wave: 'square',
+    program: 21,
+    major: true,
+    chords: [0, 10, 5, 7],
+    question: [0, 2, 4, 7, 10, null, 9, 7],
+    answer: [5, 4, 2, 0, 10, null, 0, null],
+  },
   boss: {
     bpm: 172,
     root: 56,

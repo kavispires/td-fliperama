@@ -56,27 +56,27 @@ export function playableCc(p: Progress, cc: EngineClass): EngineClass {
   return isCcUnlocked(p, cc) ? cc : '150cc';
 }
 
-/** The three friend cups are always open; the Rainbow Cup (boss showdown) needs all 9 friends. */
+/** The four friend cups are always open; the Rainbow Cup (boss showdown) needs all 9 friends. */
 export function isCupOpen(p: Progress, cup: CupId): boolean {
   return cup !== 'rainbow' || p.unlockAllPartyMode || allPlayableUnlocked(p);
 }
 
 /**
  * Courses for Single Race / Time Trial: a friend's course once that friend is in your roster (or
- * cleared), Fliperama Prism once the boss is beaten.
+ * cleared), an ownerless course once cleared in a Grand Prix, Fliperama Prism once the boss is beaten.
  */
 export function isTrackUnlocked(p: Progress, trackId: TrackId): boolean {
   if (p.unlockAllPartyMode) return true;
   const owner = TRACKS[trackId].ownerId;
   if (owner === BOSS_ID) return p.bossDefeated;
-  return p.unlockedRacers.includes(owner) || p.clearedTracks.includes(trackId);
+  return (owner !== undefined && p.unlockedRacers.includes(owner)) || p.clearedTracks.includes(trackId);
 }
 
 /** The 7 CPU opponents for a cup: always that cup's track owners, filled from the rest. */
 export function cupField(cup: CupId, player: RacerId, order: readonly RacerId[] = PLAYABLE_IDS): RacerId[] {
   const owners = CUP_TRACKS[cup]
     .map((t) => TRACKS[t].ownerId)
-    .filter((id) => id !== player && id !== BOSS_ID);
+    .filter((id): id is RacerId => id !== undefined && id !== player && id !== BOSS_ID);
   const rest = order.filter((id) => id !== player && !owners.includes(id) && id !== BOSS_ID);
   return [...owners, ...rest].slice(0, 7);
 }
@@ -100,7 +100,7 @@ export function applyGpRace(p: Progress, trackId: TrackId, player: RacerId, rank
   if (!p.clearedTracks.includes(trackId)) p.clearedTracks.push(trackId);
   if (owner === player) {
     out.homeCleared = trackId;
-  } else if (owner !== BOSS_ID && !p.unlockedRacers.includes(owner)) {
+  } else if (owner !== undefined && owner !== BOSS_ID && !p.unlockedRacers.includes(owner)) {
     p.unlockedRacers.push(owner);
     out.recruited = owner;
   }

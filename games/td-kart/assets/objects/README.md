@@ -1,4 +1,4 @@
-# Objects and effects
+# Objects
 
 Save as `objects.png`.
 
@@ -9,12 +9,13 @@ Save as `objects.png`.
 | Row | Cells                                                          |
 | --- | -------------------------------------------------------------- |
 | 1   | `item_box_1` · `item_box_2` · `coin_spin_1` · `coin_spin_2`    |
-| 2   | `soccer_ball` · `d20_pillar` · `coffee_cup` · `lantern_post`   |
-| 3   | `traffic_cone` · `pine_tree` · `lava_rock` · `void_crystal`    |
-| 4   | `dust_puff` · `drift_spark` · `boost_flame` · `hit_burst`      |
-| 5   | `flying_pao_1` · `flying_pao_2` · `rojao_rocket` · `pao_blast` |
+| 2   | `soccer_ball` · `d20_pillar` · `coffee_cup` · `utility_pole`   |
+| 3   | `botijao_gas` · `araucaria` · `churrasqueira` · `void_crystal` |
+| 4   | `traffic_cone` · `lamp_post` · `plastic_chair` · `broad_tree`  |
+| 5   | `giant_speaker` · _(spare)_ · _(spare)_ · _(spare)_            |
 
-- **Row 5:** `flying_pao_1`/`2` are the Pão de Queijo Voador's two wing-flap frames, drawn as it flies high over the road (its shadow is drawn separately). `rojao_rocket` is the firework rocket seen from behind, drawn just in front of a kart riding a Rojão, so keep its body in the lower half of the cell with the flame below. `pao_blast` is the explosion when the Pão de Queijo lands.
-- An older square 4×4 sheet still works: its rows are used as drawn and row 5 falls back to the procedural frames.
+- Rows 2–5 are the props several courses share; `soccer_ball` is also the rolling ball hazard on Bia's Pitch.
+- Each course's own props live on its cup's sheet in `../props/`; particles and item effects in `../effects/`.
+- An older 512×384 file (rows 1–3) still works: rows 4–5 stay procedural until you add them.
 
 `_template/objects_4x5.png` is the labeled guide.

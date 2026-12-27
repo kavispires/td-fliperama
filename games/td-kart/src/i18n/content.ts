@@ -11,19 +11,22 @@ import type { CupId, ItemType, RacerId, TrackId } from '../engine/types';
 const TRACK_NAMES_PT: Record<TrackId, string> = {
   bias_pitch: 'Campinho da Bia',
   marigold_hollow: 'Vale das Calêndulas',
+  coconut_boardwalk: 'Calçadão do Coco',
   espresso_boulevard: 'Avenida Espresso',
+  morro_sprint: 'Disparada no Morro',
   circuit_plaza: 'Praça do Circuito',
+  sertao_dustway: 'Estradão do Sertão',
   thunderboard_speedway: 'Autódromo Trovão',
-  critical_roll_keep: 'Fortaleza do Acerto Crítico',
   frost_ring_arena: 'Arena Anel de Gelo',
+  critical_roll_keep: 'Fortaleza do Acerto Crítico',
   amethyst_rift: 'Fenda Ametista',
   cinder_grudge_circuit: 'Circuito da Brasa Rancorosa',
   fliperama_prism: 'Prisma Fliperama',
 };
 
 const CUP_NAMES: Record<Language, Record<CupId, string>> = {
-  en: { cup_1: 'Cup 1', cup_2: 'Cup 2', cup_3: 'Cup 3', rainbow: 'Rainbow Showdown' },
-  pt: { cup_1: 'Copa 1', cup_2: 'Copa 2', cup_3: 'Copa 3', rainbow: 'Duelo Arco-Íris' },
+  en: { cup_1: 'Cup 1', cup_2: 'Cup 2', cup_3: 'Cup 3', cup_4: 'Cup 4', rainbow: 'Rainbow Showdown' },
+  pt: { cup_1: 'Copa 1', cup_2: 'Copa 2', cup_3: 'Copa 3', cup_4: 'Copa 4', rainbow: 'Duelo Arco-Íris' },
 };
 
 const ITEM_NAMES: Record<Language, Record<ItemType, string>> = {

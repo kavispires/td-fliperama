@@ -59,7 +59,13 @@ export const MINI_TURBO_MULT = 1.22;
 
 export const COIN_MAX = 10;
 export const COIN_SPEED_BONUS = 0.012;
-export const COINS_LOST_ON_HIT = 2;
+/** Coxinhas an item hit knocks loose, scattered in a triangle around the kart for anyone to grab. */
+export const COINS_LOST_ON_HIT = 3;
+/** Coxinhas lost (gone for good) when the dog fishes a kart out. */
+export const COINS_LOST_ON_RESCUE = 2;
+/** How far from the kart dropped coxinhas land, and how long before anyone can pick them up. */
+export const DROPPED_COIN_RADIUS = 18;
+export const DROPPED_COIN_DELAY = 0.6;
 
 export const SURFACE_SPEED: Record<'offroad_light' | 'offroad_heavy', number> = {
   offroad_light: 0.68,
@@ -68,8 +74,10 @@ export const SURFACE_SPEED: Record<'offroad_light' | 'offroad_heavy', number> = 
 export const BOOST_PAD_TIME = 0.55;
 export const BOOST_MULT = 1.35;
 
+/** How close (track px) to a flyover's take-off point a jump strip launches the guided flight. */
+export const FLYOVER_TAKEOFF_ZONE = 40;
+
 export const SPIN_TIME = 0.9;
-export const BUMP_SPIN_TIME = 0.55;
 export const INVULN_TIME = 1.5;
 export const RESCUE_TIME = 1.3;
 /**

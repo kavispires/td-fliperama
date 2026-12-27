@@ -224,6 +224,24 @@ function paintFar(ctx: Ctx2D, theme: TrackTheme, def: TrackDefinition): void {
       ctx.fillStyle = 'rgba(249,115,22,0.35)';
       ctx.fillRect(0, HORIZON_Y - 30, w, 30);
       break;
+    case 'beach':
+      clouds(ctx, w, 12, 5, 6, 'rgba(255,255,255,0.9)');
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(w * 0.7, 26, 14, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'morro':
+      clouds(ctx, w, 16, 6, 8, 'rgba(255,237,213,0.75)');
+      break;
+    case 'sertao':
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(w * 0.35, 22, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(251,146,60,0.25)';
+      ctx.fillRect(0, HORIZON_Y - 24, w, 24);
+      break;
   }
 }
 
@@ -275,6 +293,56 @@ function paintNear(ctx: Ctx2D, theme: TrackTheme, def: TrackDefinition): void {
       break;
     case 'rift':
       crystals(ctx, w, 26, 8, p.horizonNear, '#c4b5fd');
+      break;
+    case 'beach':
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(0, HORIZON_Y - 10, w, 10);
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      for (let i = 0; i < 40; i++) ctx.fillRect(hash2(i, 13) * w, HORIZON_Y - 8 + hash2(i, 14) * 6, 8, 1);
+      for (let i = 0; i < 7; i++) {
+        const x = hash2(i, 41) * w;
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(x, HORIZON_Y - 34, 3, 34);
+        ctx.fillStyle = p.horizonNear;
+        for (let a = 0; a < 5; a++) {
+          const ang = Math.PI + (a / 4) * Math.PI;
+          ctx.beginPath();
+          ctx.ellipse(
+            x + 1 + Math.cos(ang) * 8,
+            HORIZON_Y - 34 + Math.sin(ang) * 3,
+            10,
+            3,
+            ang,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+        }
+      }
+      break;
+    case 'morro':
+      hills(ctx, w, HORIZON_Y, 40, 3, 12, p.horizonNear);
+      for (let i = 0; i < 90; i++) {
+        const x = hash2(i, 51) * w;
+        const y = HORIZON_Y - 6 - hash2(i, 52) * 34;
+        const colors = ['#f97316', '#fde047', '#38bdf8', '#f472b6', '#a3e635', '#e7e5e4'];
+        ctx.fillStyle = colors[Math.floor(hash2(i, 53) * colors.length)];
+        ctx.fillRect(x, y, 8, 6);
+        ctx.fillStyle = '#1c1917';
+        ctx.fillRect(x + 2, y + 2, 2, 2);
+      }
+      break;
+    case 'sertao':
+      hills(ctx, w, HORIZON_Y, 12, 4, 7, p.horizonNear);
+      ctx.fillStyle = '#3f6212';
+      for (let i = 0; i < 12; i++) {
+        const x = hash2(i, 61) * w;
+        ctx.fillRect(x, HORIZON_Y - 22, 3, 22);
+        ctx.fillRect(x - 5, HORIZON_Y - 16, 5, 2);
+        ctx.fillRect(x - 5, HORIZON_Y - 22, 2, 7);
+        ctx.fillRect(x + 3, HORIZON_Y - 12, 5, 2);
+        ctx.fillRect(x + 6, HORIZON_Y - 18, 2, 7);
+      }
       break;
     case 'cinder':
       hills(ctx, w, HORIZON_Y, 30, 2, 6, p.horizonNear);

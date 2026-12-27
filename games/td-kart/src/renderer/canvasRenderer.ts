@@ -22,16 +22,19 @@ import { Mode7Floor } from './mode7';
 import type { Ctx2D } from './proceduralFallback';
 import {
   directionFrame,
+  type EffectFrame,
   frameCell,
+  frameSpan,
   ITEM_FRAMES,
   KART_CELL_WORLD,
   type KartFrame,
   OBJECT_CELL_WORLD,
-  type ObjectFrame,
   OFFICIAL_CELL,
-  PROP_FRAME,
   RESCUE_LINE_START,
   RESCUE_OFFICIAL_WIDTH_PCT,
+  type WorldFrame,
+  type WorldSheetKind,
+  worldSheet,
 } from './sheets';
 import { drawSky, skyLayers } from './sky';
 import { getSpriteBank, type SpriteBank } from './spriteBank';
@@ -44,7 +47,7 @@ type Particle = {
   vz: number;
   life: number;
   max: number;
-  frame: ObjectFrame;
+  frame: EffectFrame;
   size: number;
 };
 
@@ -113,7 +116,7 @@ export class RaceRenderer {
     }
   }
 
-  private spawn(x: number, y: number, z: number, frame: ObjectFrame, life: number, size: number): void {
+  private spawn(x: number, y: number, z: number, frame: EffectFrame, life: number, size: number): void {
     if (this.particles.length >= MAX_PARTICLES) this.particles.shift();
     this.particles.push({ x, y, z, vz: 14, life, max: life, frame, size });
   }
@@ -170,15 +173,16 @@ export class RaceRenderer {
     if (human.rescueTimer > 0) this.drawRescueLine(ctx, human);
   }
 
-  private objects() {
-    return this.bank.get({ kind: 'objects' }).canvas;
+  private sheet(kind: WorldSheetKind) {
+    return this.bank.get({ kind }).canvas;
   }
 
-  private queueObject(frame: ObjectFrame, x: number, y: number, z: number, world = OBJECT_CELL_WORLD) {
+  private queueObject(frame: WorldFrame, x: number, y: number, z: number, world = OBJECT_CELL_WORLD) {
     if (!project(this.cam, x, y, z, this.tmp) || this.tmp.depth > MAX_DRAW_DEPTH) return null;
-    const { col, row } = frameCell('objects', frame);
-    return this.queue.cell(
-      this.objects(),
+    const kind = worldSheet(frame);
+    const { col, row } = frameCell(kind, frame);
+    const b = this.queue.cell(
+      this.sheet(kind),
       col,
       row,
       this.tmp.sx,
@@ -186,12 +190,13 @@ export class RaceRenderer {
       world * this.tmp.scale,
       this.tmp.depth,
     );
+    if (b) b.cols = frameSpan(frame);
+    return b;
   }
 
   private queueProps(track: Track): void {
-    for (const p of track.scenery) this.queueObject(PROP_FRAME[p.kind], p.x, p.y, 0, OBJECT_CELL_WORLD * 1.6);
-    for (const p of track.obstacles)
-      this.queueObject(PROP_FRAME[p.kind], p.x, p.y, 0, OBJECT_CELL_WORLD * 1.3);
+    for (const p of track.scenery) this.queueObject(p.kind, p.x, p.y, 0, OBJECT_CELL_WORLD * 1.6);
+    for (const p of track.obstacles) this.queueObject(p.kind, p.x, p.y, 0, OBJECT_CELL_WORLD * 1.3);
   }
 
   private queuePickups(state: RaceState): void {
@@ -211,10 +216,20 @@ export class RaceRenderer {
   private queueHazards(state: RaceState, track: Track): void {
     for (const h of track.hazards) {
       const p = hazardPosition(h, state.time);
-      const bounce = h.kind === 'soccer_ball' ? Math.abs(Math.sin(state.time * 5)) * 8 : 6;
+      const bounce = h.kind === 'prism' ? 6 : Math.abs(Math.sin(state.time * 5)) * 8;
       this.queueShadow(p.x, p.y, h.radius * 0.9);
       if (h.kind === 'soccer_ball') {
         this.queueObject('soccer_ball', p.x, p.y, bounce, h.radius * 2.4);
+      } else if (h.kind === 'beach_ball') {
+        if (!project(this.cam, p.x, p.y, bounce, this.tmp)) continue;
+        const spinAt = state.time * 4;
+        this.queue.custom(
+          this.tmp.sx,
+          this.tmp.sy,
+          h.radius * 2.2 * this.tmp.scale,
+          this.tmp.depth,
+          (ctx, b) => drawBeachBall(ctx, b.sx, b.sy - b.size / 2, b.size / 2, spinAt),
+        );
       } else {
         if (!project(this.cam, p.x, p.y, bounce, this.tmp)) continue;
         const t = this.time;
@@ -393,15 +408,23 @@ export class RaceRenderer {
     const size = KART_CELL_WORLD * sizeMul * scale;
 
     if (rojao) {
-      const { col: rc, row: rr } = frameCell('objects', 'rojao_rocket');
+      const { col: rc, row: rr } = frameCell('effects', 'rojao_rocket');
       // Strapped under the kart: drawn just in front so its tail and flame show below the chassis.
-      this.queue.cell(this.objects(), rc, rr, sx, sy + 3 * scale, size * 0.9, depth - 0.1);
+      this.queue.cell(this.sheet('effects'), rc, rr, sx, sy + 3 * scale, size * 0.9, depth - 0.1);
     } else if (k.boostTimer > 0 || k.starTimer > 0) {
       const bx = x - Math.cos(angle) * 7;
       const by = y - Math.sin(angle) * 7;
       if (project(this.cam, bx, by, z + 1, this.tmp)) {
-        const { col: fc, row: fr } = frameCell('objects', 'boost_flame');
-        const fb = this.queue.cell(this.objects(), fc, fr, this.tmp.sx, this.tmp.sy, 9 * scale, depth + 0.4);
+        const { col: fc, row: fr } = frameCell('effects', 'boost_flame');
+        const fb = this.queue.cell(
+          this.sheet('effects'),
+          fc,
+          fr,
+          this.tmp.sx,
+          this.tmp.sy,
+          9 * scale,
+          depth + 0.4,
+        );
         if (fb) fb.rotation = Math.PI;
       }
     }
@@ -527,4 +550,29 @@ export function paintD20(ctx: Ctx2D, cx: number, cy: number, r: number, spin: nu
     ctx.fillText('20', 0, r * 0.05);
   }
   ctx.restore();
+}
+
+const BEACH_BALL_STRIPES = ['#ef4444', '#f8fafc', '#facc15', '#f8fafc', '#3b82f6', '#f8fafc'];
+
+/** Procedural striped beach ball (Coconut Boardwalk's rolling hazard). */
+function drawBeachBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, spin: number): void {
+  const n = BEACH_BALL_STRIPES.length;
+  for (let i = 0; i < n; i++) {
+    const a0 = spin + (i / n) * Math.PI * 2;
+    ctx.fillStyle = BEACH_BALL_STRIPES[i];
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, r, a0, a0 + (Math.PI * 2) / n);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = Math.max(1, r * 0.12);
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.22, 0, Math.PI * 2);
+  ctx.fill();
 }

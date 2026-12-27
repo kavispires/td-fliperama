@@ -17,6 +17,8 @@ export type Billboard = {
   sx: number;
   sy: number;
   size: number;
+  /** Cells wide (2 for banners); the drawn width is `size * cols`. */
+  cols: number;
   flip: boolean;
   alpha: number;
   rotation: number;
@@ -37,6 +39,7 @@ function blank(): Billboard {
     sx: 0,
     sy: 0,
     size: 0,
+    cols: 1,
     flip: false,
     alpha: 1,
     rotation: 0,
@@ -71,6 +74,7 @@ export class BillboardQueue {
     b.flip = false;
     b.paint = null;
     b.sheet = null;
+    b.cols = 1;
     b.tag = '';
     this.list.push(b);
     return b;
@@ -122,7 +126,7 @@ export class BillboardQueue {
         b.paint(ctx, b);
       } else if (b.sheet) {
         const k = b.size / CELL;
-        const dx = b.sx - FOOT_X * k;
+        const dx = b.sx - (FOOT_X + ((b.cols - 1) * CELL) / 2) * k;
         const dy = b.sy - FOOT_Y * k;
         if (b.flip || b.rotation !== 0) {
           ctx.save();
@@ -142,7 +146,8 @@ export class BillboardQueue {
           );
           ctx.restore();
         } else {
-          ctx.drawImage(b.sheet, b.col * CELL, b.row * CELL, CELL, CELL, dx, dy, b.size, b.size);
+          const w = CELL * b.cols;
+          ctx.drawImage(b.sheet, b.col * CELL, b.row * CELL, w, CELL, dx, dy, b.size * b.cols, b.size);
         }
       }
     }

@@ -104,7 +104,7 @@ function CupCard({
         ))}
       </ul>
       {cup !== 'rainbow' && (
-        <span className="mt-1 flex gap-2">
+        <span className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5">
           {CC_CLASSES.map((cc) => {
             const trophy = progress.cupTrophies[`${cup}_${cc}`];
             return (
@@ -141,14 +141,16 @@ function CoursePicker({
     <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-5">
       {TRACK_IDS.map((id) => {
         const open = isTrackUnlocked(progress, id);
-        const owner = RACERS[TRACKS[id].ownerId].name;
+        const ownerId = TRACKS[id].ownerId;
+        const owner = ownerId ? t.owner(RACERS[ownerId].name) : t.noOwner;
+        const locked = ownerId ? t.lockedCourse : t.lockedUnowned;
         return (
           <button
             key={id}
             type="button"
             disabled={!open}
             aria-pressed={id === value}
-            title={open ? undefined : t.lockedCourse}
+            title={open ? undefined : locked}
             onClick={() => onPick(id)}
             className={clsx(
               'rounded-xl border px-2 py-2 text-left text-white focus-visible:outline-2 focus-visible:outline-accent-bright disabled:cursor-not-allowed disabled:opacity-45',
@@ -161,7 +163,7 @@ function CoursePicker({
               {!open && <Lock className="size-3 shrink-0" aria-hidden="true" />}
               {open ? trackName(id, language) : '???'}
             </span>
-            <span className="text-[11px] text-white/60">{open ? t.owner(owner) : t.lockedCourse}</span>
+            <span className="text-[11px] text-white/60">{open ? owner : locked}</span>
           </button>
         );
       })}
@@ -210,7 +212,7 @@ export function CupSelect({
       </section>
 
       {mode === 'grand_prix' && (
-        <section className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t.cup}>
+        <section className="grid w-full grid-cols-2 gap-2 sm:grid-cols-5" aria-label={t.cup}>
           {CUP_IDS.map((cup) => (
             <CupCard
               key={cup}

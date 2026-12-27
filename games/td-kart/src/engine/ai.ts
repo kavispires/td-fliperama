@@ -11,7 +11,7 @@ import {
 import { fireItem, spawnD20Shell, spawnSlick } from './items';
 import { topSpeed } from './physics';
 import { pick, random, randomRange } from './prng';
-import { EDGES, lanePoint, makeProbe, probeTrack, sampleAhead, type Track } from './tracks';
+import { EDGES, lanePoint, makeProbe, probeKart, probeTrack, sampleAhead, type Track } from './tracks';
 import type { BossAttack, InputState, KartState, LaneWave, RaceState } from './types';
 
 const probe = makeProbe();
@@ -97,8 +97,9 @@ export function cpuInput(
   out.aimDir = 0;
   out.pausePressed = false;
 
-  probeTrack(track, k.x, k.y, probe);
-  const onBranch = track.branch[probe.sample] >= 0 && (probe.mainSample < 0 || probe.mainEdgeDist > 6);
+  probeKart(track, k, probe);
+  const onBranch =
+    track.branch[probe.sample] >= 0 && (probe.sticky || probe.mainSample < 0 || probe.mainEdgeDist > 6);
   const base = onBranch || probe.mainSample < 0 ? probe.sample : probe.mainSample;
   const speed = Math.max(Math.abs(k.speed), 40);
   const top = topSpeed(state, k);

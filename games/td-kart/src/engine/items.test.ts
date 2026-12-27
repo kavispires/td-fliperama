@@ -141,7 +141,7 @@ describe('the 8 items', () => {
     victim.coins = 4;
     runProjectiles(state, 0.1);
     expect(victim.spinTimer).toBeGreaterThan(0);
-    expect(victim.coins).toBe(2);
+    expect(victim.coins).toBe(1);
     expect(state.projectiles).toHaveLength(0);
   });
 
@@ -230,9 +230,9 @@ describe('the 8 items', () => {
     expect(me.spinTimer).toBe(0);
   });
 
-  it('Lightning: spins and shrinks every rival for 4.5 s, dropping 2 coins', () => {
+  it('Lightning: spins and shrinks every rival for 4.5 s, knocking 3 coins loose', () => {
     const { state, track, me } = setup();
-    for (const k of state.karts) k.coins = 3;
+    for (const k of state.karts) k.coins = 4;
     give(me, 'lightning');
     fireItem(state, me, 0, track);
     for (const k of state.karts) {
@@ -429,8 +429,15 @@ describe('catch-up items', () => {
 
     other.x = me.x + Math.cos(me.angle) * 6;
     other.y = me.y + Math.sin(me.angle) * 6;
+    const before = { x: other.x, y: other.y, coins: other.coins };
+    const mePos = { x: me.x, y: me.y };
     resolveBumps(state);
-    expect(other.spinTimer).toBeGreaterThan(0);
+    // Shoved aside (the rocket barely moves), but a bump never spins anyone or knocks coxinhas loose.
+    expect(Math.hypot(other.x - before.x, other.y - before.y)).toBeGreaterThan(
+      Math.hypot(me.x - mePos.x, me.y - mePos.y) * 5,
+    );
+    expect(other.spinTimer).toBe(0);
+    expect(other.coins).toBe(before.coins);
     expect(me.spinTimer).toBe(0);
 
     drainEvents(state);

@@ -16,7 +16,7 @@ import { fireItem, paoWarningFor, stepHazards, stepPickups, stepProjectiles, ste
 import { resolveBumps, stepKart } from './physics';
 import { random, seedFrom } from './prng';
 import { racerStats } from './racers';
-import { getTrack, makeProbe, probeTrack, type Track } from './tracks';
+import { getTrack, makeProbe, probeKart, type Track } from './tracks';
 import type {
   GameEvent,
   HudSnapshot,
@@ -73,6 +73,7 @@ function makeKart(
     offroadS: -1,
     offroadTravel: 0,
     offroadSide: 1,
+    offroadBranch: false,
     coins: 0,
     heldItem: null,
     itemCount: 0,
@@ -87,6 +88,8 @@ function makeKart(
     // A full lap's worth so crossing the start line begins lap 1.
     checkpointsPassed: CHECKPOINTS,
     trackS: 0,
+    roadSample: -1,
+    flight: null,
     raceProgress: CHECKPOINTS - 1,
     finished: false,
     finishTimeMs: null,
@@ -205,7 +208,7 @@ export function drainEvents(state: RaceState): GameEvent[] {
 
 /** Checkpoint-gated lap counting and continuous progress for live ranking. */
 function updateProgress(state: RaceState, k: KartState, track: Track): void {
-  probeTrack(track, k.x, k.y, probe);
+  probeKart(track, k, probe);
   const s = track.s[probe.sample];
   k.trackS = s;
   const seg = Math.min(CHECKPOINTS - 1, Math.floor(s / track.checkpointLen));

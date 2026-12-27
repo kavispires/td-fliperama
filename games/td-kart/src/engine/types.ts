@@ -2,7 +2,7 @@
 
 export type GameMode = 'grand_prix' | 'boss_showdown' | 'single_race' | 'time_trial';
 export type EngineClass = '50cc' | '100cc' | '150cc' | '200cc';
-export type CupId = 'cup_1' | 'cup_2' | 'cup_3' | 'rainbow';
+export type CupId = 'cup_1' | 'cup_2' | 'cup_3' | 'cup_4' | 'rainbow';
 
 export type RacerId =
   | 'bia'
@@ -19,11 +19,14 @@ export type RacerId =
 export type TrackId =
   | 'bias_pitch'
   | 'marigold_hollow'
+  | 'coconut_boardwalk'
   | 'espresso_boulevard'
+  | 'morro_sprint'
   | 'circuit_plaza'
+  | 'sertao_dustway'
   | 'thunderboard_speedway'
-  | 'critical_roll_keep'
   | 'frost_ring_arena'
+  | 'critical_roll_keep'
   | 'amethyst_rift'
   | 'cinder_grudge_circuit'
   | 'fliperama_prism';
@@ -48,7 +51,19 @@ export type EdgeKind = 'offroad' | 'wall' | 'void' | 'snow';
 
 /** Visual family of a course (sky, floor patterns, scenery). */
 export type TrackTheme =
-  'pitch' | 'garden' | 'cafe' | 'circuit' | 'storm' | 'keep' | 'frost' | 'rift' | 'cinder' | 'prism';
+  | 'pitch'
+  | 'garden'
+  | 'beach'
+  | 'cafe'
+  | 'morro'
+  | 'circuit'
+  | 'sertao'
+  | 'storm'
+  | 'frost'
+  | 'keep'
+  | 'rift'
+  | 'cinder'
+  | 'prism';
 
 export type InputState = {
   /** -1 (left) to +1 (right). */
@@ -113,7 +128,7 @@ export type BranchDef = {
 };
 
 export type HazardDef = {
-  kind: 'soccer_ball' | 'prism';
+  kind: 'soccer_ball' | 'beach_ball' | 'prism';
   x1: number;
   y1: number;
   x2: number;
@@ -123,15 +138,63 @@ export type HazardDef = {
   radius: number;
 };
 
+/** Roadside props and road obstacles: the shared ones live on the objects sheet, the rest on their cup's props sheet. */
 export type PropKind =
+  // Objects sheet (shared or long-standing).
   | 'soccer_ball'
   | 'd20_pillar'
   | 'coffee_cup'
-  | 'lantern_post'
+  | 'utility_pole'
+  | 'botijao_gas'
+  | 'araucaria'
+  | 'churrasqueira'
+  | 'void_crystal'
   | 'traffic_cone'
-  | 'pine_tree'
-  | 'lava_rock'
-  | 'void_crystal';
+  | 'lamp_post'
+  | 'plastic_chair'
+  | 'broad_tree'
+  | 'giant_speaker'
+  // Cup 1.
+  | 'tire_stack'
+  | 'soccer_goal'
+  | 'marigold_cluster'
+  | 'terracotta_planter'
+  | 'garden_arch'
+  | 'beach_umbrella'
+  | 'coconut_palm'
+  | 'surfboard'
+  // Cup 2.
+  | 'flaviane_banner'
+  | 'chalkboard_menu'
+  | 'caixa_dagua'
+  | 'laundry_facade'
+  | 'samambaia'
+  | 'checkered_pylon'
+  | 'racing_light'
+  | 'sponsor_barrier'
+  // Cup 3.
+  | 'mandacaru'
+  | 'wagon_fence'
+  | 'hay_bale'
+  | 'storm_tree'
+  | 'tesla_coil'
+  | 'stage_truss'
+  | 'snowy_pine'
+  | 'gift_boxes'
+  | 'snowman'
+  // Cup 4.
+  | 'd6_pillar'
+  | 'd6_tree'
+  | 'crystal_cluster'
+  | 'crystal_tree'
+  | 'tarot_card'
+  | 'magma_spire'
+  | 'flaming_barrel'
+  | 'dead_tree'
+  // Rainbow.
+  | 'arcade_cabinet'
+  | 'neon_totem'
+  | 'crt_stack';
 
 export type TrackPalette = {
   skyTop: string;
@@ -151,16 +214,24 @@ export type TrackPalette = {
   isRainbow?: boolean;
 };
 
+/**
+ * A ramp that launches a guided flight over another stretch of road: taking off at `from` (waypoint
+ * units) the kart flies straight to `to` further along the loop, whatever its speed or steering.
+ */
+export type FlyoverDef = { from: number; to: number; peak: number };
+
 export type TrackDefinition = {
   id: TrackId;
   name: string;
-  ownerId: RacerId;
+  /** The friend whose course it is (and whom a top-3 GP finish recruits); none yet on some courses. */
+  ownerId?: RacerId;
   cup: CupId;
   laps: number;
   theme: TrackTheme;
   edge: EdgeKind;
   waypoints: readonly SplineWaypoint[];
   branches?: readonly BranchDef[];
+  flyovers?: readonly FlyoverDef[];
   features: readonly TrackFeature[];
   hazards?: readonly HazardDef[];
   /** Lap fractions where a row of item boxes spans the road. */
@@ -216,6 +287,8 @@ export type KartState = {
   offroadTravel: number;
   /** Which edge it left by: 1 or -1 (`probe.lateral`'s sign). */
   offroadSide: number;
+  /** It left the road from a branch (only the distance limit applies there). */
+  offroadBranch: boolean;
   coins: number;
   heldItem: ItemType | null;
   /** Extra uses of the held item (Time Trial's 3 Mushrooms). */
@@ -235,6 +308,10 @@ export type KartState = {
   checkpointsPassed: number;
   /** Arc-length position along the lap, 0..length. */
   trackS: number;
+  /** The road sample the kart was last on, so a crossing doesn't flip it onto the other road (-1: unknown). */
+  roadSample: number;
+  /** A flyover ramp flight in progress: a straight line from takeoff to landing (sample `land`), or null. */
+  flight: { x0: number; y0: number; x1: number; y1: number; angle: number; land: number } | null;
   raceProgress: number;
   finished: boolean;
   finishTimeMs: number | null;
@@ -279,7 +356,8 @@ export type Projectile = {
 };
 
 export type ItemBox = { x: number; y: number; respawn: number };
-export type TrackCoin = { x: number; y: number; taken: boolean };
+/** A coxinha on the road; `readyAt` (race time) is set on ones knocked loose by a hit. */
+export type TrackCoin = { x: number; y: number; taken: boolean; readyAt?: number };
 
 /** A boss lane sweep: telegraphed for `telegraph` seconds, then deadly for `life`. */
 export type LaneWave = {

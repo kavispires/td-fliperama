@@ -6,10 +6,13 @@
  */
 import { RACERS } from '../engine/racers';
 import type { ItemType, RacerId } from '../engine/types';
+import { drawPropFallback, type PlaceholderProp } from './propFallback';
 import {
   CELL,
+  EFFECT_FRAMES,
   FOOT_X,
   FOOT_Y,
+  frameSpan,
   ITEM_FRAMES,
   KART_FRAMES,
   type KartFrame,
@@ -18,7 +21,10 @@ import {
   OFFICIAL_CELL,
   OFFICIAL_FRAMES,
   type OfficialFrame,
+  PROP_SHEET_FRAMES,
+  type PropSheetKind,
   RESCUE_LINE_START,
+  type WorldFrame,
 } from './sheets';
 
 export type Ctx2D = CanvasRenderingContext2D;
@@ -1294,7 +1300,7 @@ function itemBox(ctx: Ctx2D, phase: number) {
   ctx.restore();
 }
 
-export function drawObjectFrame(ctx: Ctx2D, frame: ObjectFrame): void {
+export function drawObjectFrame(ctx: Ctx2D, frame: WorldFrame): void {
   ctx.lineJoin = 'round';
   switch (frame) {
     case 'item_box_1':
@@ -1367,15 +1373,6 @@ export function drawObjectFrame(ctx: Ctx2D, frame: ObjectFrame): void {
         ctx.stroke();
       }
       return;
-    case 'lantern_post':
-      ctx.fillStyle = '#3f2a1d';
-      ctx.fillRect(58, 40, 12, 86);
-      roundRectPath(ctx, 40, 6, 48, 46, 10);
-      fillStroke(ctx, '#fbbf24', '#7c2d12', 4);
-      ctx.fillStyle = '#fff7ed';
-      circle(ctx, 64, 30, 9);
-      ctx.fill();
-      return;
     case 'traffic_cone':
       ctx.beginPath();
       ctx.moveTo(64, 10);
@@ -1388,42 +1385,6 @@ export function drawObjectFrame(ctx: Ctx2D, frame: ObjectFrame): void {
       ctx.fillRect(42, 84, 44, 12);
       ctx.fillStyle = '#9a3412';
       ctx.fillRect(22, 114, 84, 10);
-      return;
-    case 'pine_tree':
-      ctx.fillStyle = '#5b3a29';
-      ctx.fillRect(56, 100, 16, 26);
-      for (const [y, w] of [
-        [8, 26],
-        [36, 40],
-        [64, 54],
-      ]) {
-        ctx.beginPath();
-        ctx.moveTo(64, y);
-        ctx.lineTo(64 + w, y + 42);
-        ctx.lineTo(64 - w, y + 42);
-        ctx.closePath();
-        fillStroke(ctx, '#166534', '#052e16', 3);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(64 - w * 0.5, y + 40, w, 4);
-      }
-      return;
-    case 'lava_rock':
-      ctx.beginPath();
-      ctx.moveTo(14, 120);
-      ctx.lineTo(30, 52);
-      ctx.lineTo(58, 30);
-      ctx.lineTo(92, 42);
-      ctx.lineTo(114, 120);
-      ctx.closePath();
-      fillStroke(ctx, '#292524', '#000', 4);
-      ctx.strokeStyle = '#f97316';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(40, 110);
-      ctx.lineTo(56, 70);
-      ctx.lineTo(74, 88);
-      ctx.lineTo(88, 56);
-      ctx.stroke();
       return;
     case 'void_crystal':
       ctx.beginPath();
@@ -1507,6 +1468,8 @@ export function drawObjectFrame(ctx: Ctx2D, frame: ObjectFrame): void {
         ctx.fill();
       }
       return;
+    default:
+      drawPropFallback(ctx, frame as PlaceholderProp);
   }
 }
 
@@ -1642,11 +1605,11 @@ function eachCell(
   from = 0,
 ) {
   frames.forEach((frame, i) => {
-    if (i < from) return;
+    if (i < from || !frame) return;
     ctx.save();
     ctx.translate((i % cols) * cell, Math.floor(i / cols) * cell);
     ctx.beginPath();
-    ctx.rect(0, 0, cell, cell);
+    ctx.rect(0, 0, cell * frameSpan(frame), cell);
     ctx.clip();
     draw(frame);
     ctx.restore();
@@ -1664,6 +1627,14 @@ export function paintItemSheet(ctx: Ctx2D, from = 0): void {
 
 export function paintObjectSheet(ctx: Ctx2D, from = 0): void {
   eachCell(ctx, OBJECT_FRAMES, 4, (f) => drawObjectFrame(ctx, f as ObjectFrame), CELL, from);
+}
+
+export function paintEffectSheet(ctx: Ctx2D, from = 0): void {
+  eachCell(ctx, EFFECT_FRAMES, 4, (f) => drawObjectFrame(ctx, f as WorldFrame), CELL, from);
+}
+
+export function paintPropSheet(ctx: Ctx2D, kind: PropSheetKind, from = 0): void {
+  eachCell(ctx, PROP_SHEET_FRAMES[kind], 4, (f) => drawObjectFrame(ctx, f as WorldFrame), CELL, from);
 }
 
 export function paintOfficialSheet(ctx: Ctx2D, from = 0): void {
@@ -1686,8 +1657,10 @@ export function paintTemplate(
   ctx.fillStyle = '#ff00ff';
   ctx.fillRect(0, 0, cols * cell, rows * cell);
   frames.forEach((frame, i) => {
+    if (!frame) return;
     const x = (i % cols) * cell;
     const y = Math.floor(i / cols) * cell;
+    const span = frameSpan(frame);
     if (ghost) {
       ctx.save();
       ctx.translate(x, y);
@@ -1697,7 +1670,7 @@ export function paintTemplate(
     }
     ctx.strokeStyle = 'rgba(0,0,0,0.6)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+    ctx.strokeRect(x + 0.5, y + 0.5, cell * span - 1, cell - 1);
     ctx.strokeStyle = 'rgba(255,255,255,0.7)';
     ctx.setLineDash([4, 4]);
     if (options.marks) {
@@ -1707,10 +1680,11 @@ export function paintTemplate(
       ctx.restore();
     } else {
       ctx.beginPath();
+      const footX = x + FOOT_X + ((span - 1) * cell) / 2;
       ctx.moveTo(x, y + FOOT_Y + 0.5);
-      ctx.lineTo(x + cell, y + FOOT_Y + 0.5);
-      ctx.moveTo(x + FOOT_X + 0.5, y);
-      ctx.lineTo(x + FOOT_X + 0.5, y + cell);
+      ctx.lineTo(x + cell * span, y + FOOT_Y + 0.5);
+      ctx.moveTo(footX + 0.5, y);
+      ctx.lineTo(footX + 0.5, y + cell);
       ctx.stroke();
     }
     ctx.setLineDash([]);

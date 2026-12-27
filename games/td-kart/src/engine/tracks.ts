@@ -4,6 +4,7 @@ import type {
   CupId,
   EdgeKind,
   HazardDef,
+  KartState,
   PropKind,
   SplineWaypoint,
   SurfaceType,
@@ -30,6 +31,7 @@ export const SURFACE_INDEX = Object.fromEntries(SURFACES.map((s, i) => [s, i])) 
   number
 >;
 export const EDGES: readonly EdgeKind[] = ['offroad', 'wall', 'void', 'snow'];
+const VOID_TAG = SURFACE_INDEX.void;
 
 /** How far past the road edge the light shoulder runs before the edge kind takes over. */
 const SHOULDER: Record<EdgeKind, number> = { offroad: 40, wall: 10, void: 4, snow: 14 };
@@ -93,7 +95,7 @@ const feature = (at: number, lateral: number, length: number, width: number, sur
 });
 
 /**
- * The 10 signature courses. Every course runs clockwise on screen (bottom straight leftward first) and
+ * The 13 signature courses. Most run clockwise on screen (bottom straight leftward first); every course
  * starts at waypoint 0. Feature/item/coin positions use waypoint units: `4.5` is halfway between
  * waypoints 4 and 5. Lateral is -1 (left road edge) .. +1 (right road edge).
  */
@@ -135,7 +137,10 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
     ],
     itemRows: [2.6, 8.2, 14.5],
     coinRows: [0.5, 5.5, 10.6, 13.6],
-    scenery: { kinds: ['traffic_cone', 'soccer_ball'], spacing: 110 },
+    scenery: {
+      kinds: ['soccer_ball', 'tire_stack', 'soccer_goal', 'traffic_cone', 'broad_tree'],
+      spacing: 110,
+    },
     palette: {
       skyTop: '#38bdf8',
       skyBottom: '#bae6fd',
@@ -188,7 +193,10 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
     ],
     itemRows: [2.2, 9.5, 15.3],
     coinRows: [0.6, 6.5, 12.5, 16.5],
-    scenery: { kinds: ['lantern_post', 'pine_tree'], spacing: 120 },
+    scenery: {
+      kinds: ['marigold_cluster', 'terracotta_planter', 'garden_arch', 'araucaria', 'broad_tree'],
+      spacing: 120,
+    },
     palette: {
       skyTop: '#f97316',
       skyBottom: '#fde68a',
@@ -206,11 +214,95 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
       voidB: '#292524',
     },
   },
+  coconut_boardwalk: {
+    id: 'coconut_boardwalk',
+    name: 'Coconut Boardwalk',
+    ownerId: 'mariana',
+    cup: 'cup_1',
+    laps: 3,
+    theme: 'beach',
+    edge: 'offroad',
+    // A "P": the finish sits on the left stem (driven upward); at the top-left the outer route (main loop)
+    // and the inner route (branch) split, cross flat in an X inside the bowl and merge again at the bottom.
+    waypoints: loop(84, [
+      [120, 640],
+      [110, 400],
+      [130, 200],
+      [220, 95],
+      [420, 55],
+      [640, 62],
+      [820, 95],
+      [920, 205],
+      [900, 345],
+      [780, 420],
+      [680, 465],
+      [585, 560],
+      [490, 650],
+      [520, 765],
+      [440, 862],
+      [300, 892],
+      [175, 880],
+      [120, 800],
+    ]),
+    branches: [
+      {
+        from: 2.55,
+        to: 14.3,
+        width: 64,
+        edge: 'offroad',
+        points: [
+          [300, 165],
+          [480, 180],
+          [580, 210],
+          [600, 275],
+          [520, 390],
+          [525, 470],
+          [590, 570],
+          [650, 665],
+          [660, 785],
+          [600, 850],
+        ],
+      },
+    ],
+    features: [
+      feature(0.5, 0, 22, 34, 'boost'),
+      feature(5.5, 0, 22, 34, 'boost'),
+      feature(4.3, 0.5, 46, 44, 'offroad_light'),
+      feature(8.4, -0.5, 46, 44, 'offroad_light'),
+      feature(15.4, 0.5, 46, 44, 'offroad_light'),
+    ],
+    hazards: [
+      { kind: 'beach_ball', x1: 300, y1: 0, x2: 300, y2: 130, speed: 60, radius: 12 },
+      { kind: 'beach_ball', x1: 340, y1: 950, x2: 340, y2: 830, speed: 54, radius: 12 },
+    ],
+    itemRows: [1.4, 6.5, 16.2],
+    coinRows: [3.5, 7.5, 10.4, 13.3],
+    scenery: {
+      kinds: ['beach_umbrella', 'coconut_palm', 'surfboard', 'plastic_chair', 'churrasqueira'],
+      spacing: 100,
+    },
+    palette: {
+      skyTop: '#0ea5e9',
+      skyBottom: '#bae6fd',
+      horizonFar: '#7dd3fc',
+      horizonNear: '#15803d',
+      road: '#b45309',
+      roadAlt: '#a16207',
+      curbA: '#f8fafc',
+      curbB: '#111827',
+      offroadA: '#fde68a',
+      offroadB: '#fcd34d',
+      heavy: '#f59e0b',
+      wall: '#78350f',
+      voidA: '#0284c7',
+      voidB: '#0369a1',
+    },
+  },
   espresso_boulevard: {
     id: 'espresso_boulevard',
     name: 'Espresso Boulevard',
     ownerId: 'flaviane',
-    cup: 'cup_1',
+    cup: 'cup_2',
     laps: 3,
     theme: 'cafe',
     edge: 'wall',
@@ -241,7 +333,10 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
     ],
     itemRows: [2.8, 7.4, 11.9],
     coinRows: [0.5, 4.5, 9.4, 12.8],
-    scenery: { kinds: ['coffee_cup', 'lantern_post'], spacing: 100 },
+    scenery: {
+      kinds: ['coffee_cup', 'flaviane_banner', 'chalkboard_menu', 'lamp_post', 'plastic_chair'],
+      spacing: 100,
+    },
     palette: {
       skyTop: '#0ea5e9',
       skyBottom: '#fef9c3',
@@ -255,6 +350,75 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
       offroadB: '#c8b08b',
       heavy: '#a08560',
       wall: '#facc15',
+      voidA: '#1c1917',
+      voidB: '#292524',
+    },
+  },
+  morro_sprint: {
+    id: 'morro_sprint',
+    name: 'Morro Sprint',
+    cup: 'cup_2',
+    laps: 3,
+    theme: 'morro',
+    edge: 'wall',
+    // A figure 8 up the hillside: the top loop ends on a ramp that flies over the middle road and lands on
+    // the bottom loop. The spline under the flight is void (never drivable, never paints over the road).
+    waypoints: tagSegments(
+      loop(80, [
+        [560, 880],
+        [360, 875],
+        [200, 820],
+        [100, 700],
+        [80, 540],
+        [150, 420],
+        [300, 372],
+        [460, 385],
+        [620, 430],
+        [780, 470],
+        [900, 400],
+        [925, 260],
+        [850, 130],
+        [700, 60],
+        [550, 80],
+        [450, 160],
+        [470, 255],
+        [655, 565],
+        [740, 690],
+        [720, 820],
+      ]),
+      [16],
+      { surfaceTag: 'void', edge: 'wall' },
+    ),
+    flyovers: [{ from: 15.8, to: 17.12, peak: 64 }],
+    features: [
+      feature(15.8, 0, 14, 90, 'jump'),
+      feature(0.55, 0, 12, 90, 'jump'),
+      feature(6.6, 0, 12, 90, 'jump'),
+      feature(18.45, 0, 12, 90, 'jump'),
+      feature(2.4, 0.45, 14, 16, 'oil'),
+      feature(12.6, -0.45, 14, 16, 'oil'),
+      feature(4.5, 0, 22, 34, 'boost'),
+      feature(10.5, 0, 22, 34, 'boost'),
+    ],
+    itemRows: [1.6, 8.6, 13.6],
+    coinRows: [0.2, 5.6, 11.5, 18.0],
+    scenery: {
+      kinds: ['caixa_dagua', 'laundry_facade', 'samambaia', 'utility_pole', 'botijao_gas'],
+      spacing: 96,
+    },
+    palette: {
+      skyTop: '#f97316',
+      skyBottom: '#fed7aa',
+      horizonFar: '#a8a29e',
+      horizonNear: '#78716c',
+      road: '#57534e',
+      roadAlt: '#4b4541',
+      curbA: '#fde047',
+      curbB: '#16a34a',
+      offroadA: '#a8a29e',
+      offroadB: '#9ca3af',
+      heavy: '#78716c',
+      wall: '#c2410c',
       voidA: '#1c1917',
       voidB: '#292524',
     },
@@ -294,7 +458,10 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
     ],
     itemRows: [2.5, 9.5, 17.5],
     coinRows: [1.6, 7.5, 13.5, 19.5],
-    scenery: { kinds: ['traffic_cone', 'lantern_post'], spacing: 96 },
+    scenery: {
+      kinds: ['checkered_pylon', 'racing_light', 'sponsor_barrier', 'traffic_cone', 'utility_pole'],
+      spacing: 96,
+    },
     palette: {
       skyTop: '#020617',
       skyBottom: '#1e3a8a',
@@ -312,11 +479,73 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
       voidB: '#0b1120',
     },
   },
+  sertao_dustway: {
+    id: 'sertao_dustway',
+    name: 'Sertão Dustway',
+    cup: 'cup_3',
+    laps: 3,
+    theme: 'sertao',
+    edge: 'offroad',
+    // A fast oval with a dry ravine on each side; jump strips clear them (the void spans past the dirt).
+    waypoints: loop(92, [
+      [540, 880],
+      [330, 872],
+      [190, 795],
+      [130, 640],
+      [130, 470],
+      [160, 330],
+      [250, 205],
+      [400, 140],
+      [580, 128],
+      [740, 165],
+      [850, 265],
+      [900, 420],
+      [890, 585],
+      [820, 745],
+      [700, 850],
+    ]),
+    features: [
+      feature(4.3, 0, 14, 104, 'jump'),
+      feature(4.52, 0, 32, 300, 'void'),
+      feature(11.3, 0, 14, 104, 'jump'),
+      feature(11.5, 0, 32, 300, 'void'),
+      feature(1.4, 0.45, 40, 40, 'offroad_light'),
+      feature(7.5, -0.45, 40, 40, 'offroad_light'),
+      feature(13.4, 0.45, 40, 40, 'offroad_light'),
+      feature(3.4, 0, 22, 34, 'boost'),
+      feature(8.5, 0.3, 22, 30, 'boost'),
+      feature(10.4, 0, 22, 34, 'boost'),
+    ],
+    obstacles: [
+      { at: 2.5, lateral: -0.55, kind: 'hay_bale' },
+      { at: 6.4, lateral: 0.55, kind: 'hay_bale' },
+      { at: 12.6, lateral: -0.5, kind: 'hay_bale' },
+    ],
+    itemRows: [1.0, 7.0, 12.2],
+    coinRows: [2.0, 5.5, 9.5, 13.8],
+    scenery: { kinds: ['mandacaru', 'wagon_fence', 'hay_bale', 'botijao_gas', 'broad_tree'], spacing: 104 },
+    palette: {
+      skyTop: '#38bdf8',
+      skyBottom: '#fde68a',
+      horizonFar: '#d97706',
+      horizonNear: '#a16207',
+      road: '#d6a76c',
+      roadAlt: '#c99a5e',
+      curbA: '#fef3c7',
+      curbB: '#b91c1c',
+      offroadA: '#b45309',
+      offroadB: '#9a3412',
+      heavy: '#7c2d12',
+      wall: '#78350f',
+      voidA: '#451a03',
+      voidB: '#292524',
+    },
+  },
   thunderboard_speedway: {
     id: 'thunderboard_speedway',
     name: 'Thunderboard Speedway',
     ownerId: 'kavis',
-    cup: 'cup_2',
+    cup: 'cup_3',
     laps: 3,
     theme: 'storm',
     edge: 'offroad',
@@ -351,7 +580,10 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
     ],
     itemRows: [2.5, 8.5, 13.4],
     coinRows: [0.6, 5.5, 11.5, 17.5],
-    scenery: { kinds: ['pine_tree', 'traffic_cone'], spacing: 90 },
+    scenery: {
+      kinds: ['storm_tree', 'tesla_coil', 'stage_truss', 'araucaria', 'giant_speaker'],
+      spacing: 90,
+    },
     palette: {
       skyTop: '#0f172a',
       skyBottom: '#334155',
@@ -369,11 +601,60 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
       voidB: '#0f172a',
     },
   },
+  frost_ring_arena: {
+    id: 'frost_ring_arena',
+    name: 'Frost Ring Arena',
+    ownerId: 'maris',
+    cup: 'cup_3',
+    laps: 3,
+    theme: 'frost',
+    edge: 'snow',
+    waypoints: tagSegments(
+      loop(96, [
+        [520, 860],
+        [280, 850],
+        [160, 740],
+        [130, 560],
+        [170, 380],
+        [260, 240],
+        [400, 160],
+        [560, 140],
+        [720, 170],
+        [840, 260],
+        [900, 420],
+        [880, 600],
+        [800, 760],
+        [680, 850],
+      ]),
+      [3, 4, 9, 10],
+      { surfaceTag: 'ice' },
+    ),
+    features: [feature(7.0, 0, 22, 34, 'boost')],
+    itemRows: [2.4, 7.5, 12.0],
+    coinRows: [0.6, 5.5, 8.5, 12.8],
+    scenery: { kinds: ['snowy_pine', 'gift_boxes', 'snowman', 'araucaria', 'lamp_post'], spacing: 90 },
+    palette: {
+      skyTop: '#7dd3fc',
+      skyBottom: '#f0f9ff',
+      horizonFar: '#94a3b8',
+      horizonNear: '#f8fafc',
+      road: '#cbd5e1',
+      roadAlt: '#bfcad8',
+      curbA: '#dc2626',
+      curbB: '#f8fafc',
+      offroadA: '#f1f5f9',
+      offroadB: '#e2e8f0',
+      heavy: '#dbeafe',
+      wall: '#475569',
+      voidA: '#0f172a',
+      voidB: '#1e293b',
+    },
+  },
   critical_roll_keep: {
     id: 'critical_roll_keep',
     name: 'Critical Roll Keep',
     ownerId: 'marcelo',
-    cup: 'cup_2',
+    cup: 'cup_4',
     laps: 3,
     theme: 'keep',
     edge: 'wall',
@@ -417,7 +698,7 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
     ],
     itemRows: [2.4, 7.0, 12.4],
     coinRows: [0.6, 5.0, 9.6, 13.0],
-    scenery: { kinds: ['d20_pillar', 'lantern_post'], spacing: 120 },
+    scenery: { kinds: ['d20_pillar', 'd6_pillar', 'd6_tree', 'void_crystal'], spacing: 120 },
     palette: {
       skyTop: '#1e1b4b',
       skyBottom: '#0f766e',
@@ -435,60 +716,11 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
       voidB: '#0c0a09',
     },
   },
-  frost_ring_arena: {
-    id: 'frost_ring_arena',
-    name: 'Frost Ring Arena',
-    ownerId: 'maris',
-    cup: 'cup_3',
-    laps: 3,
-    theme: 'frost',
-    edge: 'snow',
-    waypoints: tagSegments(
-      loop(96, [
-        [520, 860],
-        [280, 850],
-        [160, 740],
-        [130, 560],
-        [170, 380],
-        [260, 240],
-        [400, 160],
-        [560, 140],
-        [720, 170],
-        [840, 260],
-        [900, 420],
-        [880, 600],
-        [800, 760],
-        [680, 850],
-      ]),
-      [3, 4, 9, 10],
-      { surfaceTag: 'ice' },
-    ),
-    features: [feature(7.0, 0, 22, 34, 'boost')],
-    itemRows: [2.4, 7.5, 12.0],
-    coinRows: [0.6, 5.5, 8.5, 12.8],
-    scenery: { kinds: ['pine_tree', 'traffic_cone'], spacing: 90 },
-    palette: {
-      skyTop: '#7dd3fc',
-      skyBottom: '#f0f9ff',
-      horizonFar: '#94a3b8',
-      horizonNear: '#f8fafc',
-      road: '#cbd5e1',
-      roadAlt: '#bfcad8',
-      curbA: '#dc2626',
-      curbB: '#f8fafc',
-      offroadA: '#f1f5f9',
-      offroadB: '#e2e8f0',
-      heavy: '#dbeafe',
-      wall: '#475569',
-      voidA: '#0f172a',
-      voidB: '#1e293b',
-    },
-  },
   amethyst_rift: {
     id: 'amethyst_rift',
     name: 'Amethyst Rift',
     ownerId: 'astephanie',
-    cup: 'cup_3',
+    cup: 'cup_4',
     laps: 3,
     theme: 'rift',
     edge: 'void',
@@ -526,7 +758,7 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
     ],
     itemRows: [1.6, 8.4, 13.5],
     coinRows: [2.5, 6.2, 11.5, 17.5],
-    scenery: { kinds: ['void_crystal'], spacing: 110 },
+    scenery: { kinds: ['crystal_cluster', 'crystal_tree', 'tarot_card', 'void_crystal'], spacing: 110 },
     palette: {
       skyTop: '#0b0420',
       skyBottom: '#3b0764',
@@ -547,8 +779,7 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
   cinder_grudge_circuit: {
     id: 'cinder_grudge_circuit',
     name: 'Cinder Grudge Circuit',
-    ownerId: 'mariana',
-    cup: 'cup_3',
+    cup: 'cup_4',
     laps: 3,
     theme: 'cinder',
     edge: 'offroad',
@@ -587,7 +818,10 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
     ],
     itemRows: [1.6, 8.5, 16.8],
     coinRows: [0.5, 4.9, 11.5, 18.9],
-    scenery: { kinds: ['lava_rock'], spacing: 90 },
+    scenery: {
+      kinds: ['magma_spire', 'flaming_barrel', 'dead_tree', 'churrasqueira', 'giant_speaker'],
+      spacing: 90,
+    },
     palette: {
       skyTop: '#1c0a05',
       skyBottom: '#7c2d12',
@@ -648,7 +882,10 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
     ],
     itemRows: [1.5, 7.6, 13.6],
     coinRows: [2.5, 5.6, 11.5, 16.5],
-    scenery: { kinds: ['void_crystal'], spacing: 140 },
+    scenery: {
+      kinds: ['arcade_cabinet', 'neon_totem', 'crt_stack', 'void_crystal', 'giant_speaker'],
+      spacing: 140,
+    },
     palette: {
       skyTop: '#000000',
       skyBottom: '#1e1b4b',
@@ -672,12 +909,13 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
 export const TRACK_IDS = Object.keys(TRACKS) as TrackId[];
 
 export const CUP_TRACKS: Record<CupId, readonly TrackId[]> = {
-  cup_1: ['bias_pitch', 'marigold_hollow', 'espresso_boulevard'],
-  cup_2: ['circuit_plaza', 'thunderboard_speedway', 'critical_roll_keep'],
-  cup_3: ['frost_ring_arena', 'amethyst_rift', 'cinder_grudge_circuit'],
+  cup_1: ['bias_pitch', 'marigold_hollow', 'coconut_boardwalk'],
+  cup_2: ['espresso_boulevard', 'morro_sprint', 'circuit_plaza'],
+  cup_3: ['sertao_dustway', 'thunderboard_speedway', 'frost_ring_arena'],
+  cup_4: ['critical_roll_keep', 'amethyst_rift', 'cinder_grudge_circuit'],
   rainbow: ['fliperama_prism'],
 };
-export const CUP_IDS: readonly CupId[] = ['cup_1', 'cup_2', 'cup_3', 'rainbow'];
+export const CUP_IDS: readonly CupId[] = ['cup_1', 'cup_2', 'cup_3', 'cup_4', 'rainbow'];
 
 // ---------------------------------------------------------------------------------------------
 // Runtime geometry
@@ -692,6 +930,9 @@ export type ResolvedFeature = {
   halfWid: number;
   surface: SurfaceType;
 };
+
+/** A flyover ramp on the main loop: take off around `from`, land at `to` (arc lengths). */
+export type ResolvedFlyover = { from: number; to: number; peak: number };
 
 export type Placed = { x: number; y: number };
 export type PlacedProp = Placed & { kind: PropKind; radius: number };
@@ -719,6 +960,7 @@ export type Track = {
   wpS: number[];
   checkpointLen: number;
   features: ResolvedFeature[];
+  flyovers: ResolvedFlyover[];
   obstacles: PlacedProp[];
   hazards: readonly HazardDef[];
   boxes: Placed[];
@@ -742,10 +984,20 @@ export type Probe = {
   /** Nearest main-loop sample among the candidates (or -1) and its edge distance. */
   mainSample: number;
   mainEdgeDist: number;
+  /** The hint kept the kart on its own road although another road is closer (a crossing). */
+  sticky: boolean;
 };
 
 export function makeProbe(): Probe {
-  return { sample: 0, edgeDist: 0, lateral: 0, surface: 'road', mainSample: 0, mainEdgeDist: 0 };
+  return {
+    sample: 0,
+    edgeDist: 0,
+    lateral: 0,
+    surface: 'road',
+    mainSample: 0,
+    mainEdgeDist: 0,
+    sticky: false,
+  };
 }
 
 type Dense = { x: number[]; y: number[]; w: number[]; seg: number[]; len: number[] };
@@ -1059,7 +1311,9 @@ function buildTrack(def: TrackDefinition): Track {
       if (best > 80) {
         list.push(bestK);
       } else {
-        for (let k = 0; k < total; k++) if (metric[k] <= best + slack) list.push(k);
+        // Every road covering the cell is a candidate too, so a narrow road crossing a wide one survives.
+        const cut = Math.max(best, 0) + slack;
+        for (let k = 0; k < total; k++) if (metric[k] <= cut) list.push(k);
       }
     }
   }
@@ -1076,6 +1330,13 @@ function buildTrack(def: TrackDefinition): Track {
       halfWid: f.width / 2,
       surface: f.surface,
     };
+  });
+
+  const flyovers: ResolvedFlyover[] = (def.flyovers ?? []).map((f) => {
+    const from = sOfAt(f.from);
+    let to = sOfAt(f.to);
+    if (to < from) to += length;
+    return { from, to, peak: f.peak };
   });
 
   const track: Track = {
@@ -1097,6 +1358,7 @@ function buildTrack(def: TrackDefinition): Track {
     wpS,
     checkpointLen: length / CHECKPOINTS,
     features,
+    flyovers,
     obstacles: [],
     hazards: def.hazards ?? [],
     boxes: [],
@@ -1173,16 +1435,51 @@ function pointAtArrays(
   return { x: sx[i], y: sy[i], tx: tx[i], ty: ty[i], hw: hw[i] };
 }
 
-/** Exact point classification: nearest road edge, lateral position and surface. */
-export function probeTrack(track: Track, x: number, y: number, out: Probe): Probe {
+/** How far along the road (in samples) a hinted sample may be from the one it continues. */
+const STICKY_SAMPLES = 16;
+
+function loopGap(track: Track, a: number, b: number): number {
+  const d = Math.abs(a - b);
+  return Math.min(d, track.count - d);
+}
+
+/** Samples along the drivable path between two samples (through a branch's fork or join), or Infinity. */
+export function chainGap(track: Track, a: number, b: number): number {
+  const ba = track.branch[a];
+  const bb = track.branch[b];
+  if (ba < 0 && bb < 0) return loopGap(track, a, b);
+  if (ba === bb) return Math.abs(a - b);
+  if (ba >= 0 && bb >= 0) return Number.POSITIVE_INFINITY;
+  const main = ba < 0 ? a : b;
+  const br = ba < 0 ? b : a;
+  const info = track.branches[track.branch[br]];
+  const local = br - info.start;
+  return Math.min(
+    local + loopGap(track, main, info.fork),
+    info.count - 1 - local + loopGap(track, main, info.join),
+  );
+}
+
+/**
+ * Exact point classification: nearest road edge, lateral position and surface. Pass the kart's last
+ * road sample as `hint` so it stays on its own road where two roads cross; without a hint, solid road
+ * wins over a void-tagged stretch (a flyover gap) where both cover the point.
+ */
+export function probeTrack(track: Track, x: number, y: number, out: Probe, hint = -1): Probe {
   const cx = Math.min(GRID_SIZE - 1, Math.max(0, Math.floor(x / CELL_SIZE)));
   const cy = Math.min(GRID_SIZE - 1, Math.max(0, Math.floor(y / CELL_SIZE)));
   const cell = cy * GRID_SIZE + cx;
-  const { sx, sy, hw, cellList, branch } = track;
+  const { sx, sy, hw, cellList, branch, tag } = track;
   let best = Number.POSITIVE_INFINITY;
   let bestK = 0;
   let bestMain = Number.POSITIVE_INFINITY;
   let bestMainK = -1;
+  let stickyM = Number.POSITIVE_INFINITY;
+  let stickyK = -1;
+  let stickyMainM = Number.POSITIVE_INFINITY;
+  let stickyMainK = -1;
+  let solidM = Number.POSITIVE_INFINITY;
+  let solidK = -1;
   for (let i = track.cellStart[cell], end = track.cellStart[cell + 1]; i < end; i++) {
     const k = cellList[i];
     const m = Math.hypot(x - sx[k], y - sy[k]) - hw[k];
@@ -1193,6 +1490,36 @@ export function probeTrack(track: Track, x: number, y: number, out: Probe): Prob
     if (branch[k] < 0 && m < bestMain) {
       bestMain = m;
       bestMainK = k;
+    }
+    if (m <= 0 && tag[k] !== VOID_TAG && m < solidM) {
+      solidM = m;
+      solidK = k;
+    }
+    if (hint >= 0 && m < stickyM && chainGap(track, k, hint) <= STICKY_SAMPLES) {
+      stickyM = m;
+      stickyK = k;
+      if (branch[k] < 0) {
+        stickyMainM = m;
+        stickyMainK = k;
+      }
+    }
+  }
+  out.sticky = false;
+  if (stickyK >= 0 && stickyK !== bestK && stickyM <= Math.max(best, 0) + 2) {
+    // Still on (or right beside) its own road: a closer crossing road doesn't take it over.
+    best = stickyM;
+    bestK = stickyK;
+    out.sticky = true;
+    if (stickyMainK >= 0) {
+      bestMain = stickyMainM;
+      bestMainK = stickyMainK;
+    }
+  } else if (best <= 0 && tag[bestK] === VOID_TAG && solidK >= 0 && (stickyK < 0 || stickyK !== bestK)) {
+    best = solidM;
+    bestK = solidK;
+    if (branch[solidK] < 0) {
+      bestMain = solidM;
+      bestMainK = solidK;
     }
   }
   out.sample = bestK;
@@ -1205,7 +1532,7 @@ export function probeTrack(track: Track, x: number, y: number, out: Probe): Prob
   if (x < 0 || y < 0 || x >= WORLD_SIZE || y >= WORLD_SIZE) {
     surface = edgeSurface(EDGES[track.edge[bestK]], Number.POSITIVE_INFINITY);
   } else if (best <= 0) {
-    surface = SURFACES[track.tag[bestK]];
+    surface = SURFACES[tag[bestK]];
     if (branch[bestK] < 0 && (track.s[bestK] < FINISH_BAND || track.s[bestK] > track.length - 2)) {
       surface = 'finish';
     }
@@ -1222,6 +1549,13 @@ export function probeTrack(track: Track, x: number, y: number, out: Probe): Prob
     surface = f.surface;
   }
   out.surface = surface;
+  return out;
+}
+
+/** Probes at a kart, keeping it on its own road through crossings, and remembers the road it is on. */
+export function probeKart(track: Track, k: KartState, out: Probe): Probe {
+  probeTrack(track, k.x, k.y, out, k.roadSample);
+  k.roadSample = out.sample;
   return out;
 }
 
