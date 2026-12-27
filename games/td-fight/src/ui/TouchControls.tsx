@@ -128,7 +128,7 @@ export function TouchControls({ controller, onPress, onPause, overlay }: Props) 
           >
             <span className="flex flex-col items-center leading-none">
               {letter}
-              <span className="text-[8px] opacity-80">{control.toUpperCase()}</span>
+              <span className="text-[0.5rem] opacity-80">{control.toUpperCase()}</span>
             </span>
           </PadButton>
         ))}
@@ -148,14 +148,14 @@ export function TouchControls({ controller, onPress, onPause, overlay }: Props) 
   if (overlay) {
     return (
       <>
-        <div className="fixed bottom-2 left-2 z-20 opacity-80">{dpad}</div>
-        <div className="fixed right-2 bottom-2 z-20 opacity-80">{buttons}</div>
-        <div className="fixed top-2 left-2 z-20">{pause}</div>
+        <div className="fixed touch-px touch-inset-bottom touch-inset-left z-20 opacity-80">{dpad}</div>
+        <div className="fixed touch-px touch-inset-right touch-inset-bottom z-20 opacity-80">{buttons}</div>
+        <div className="fixed top-2 touch-px touch-inset-left z-20">{pause}</div>
       </>
     );
   }
   return (
-    <div className="flex w-full items-end justify-between gap-2 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <div className="flex w-full items-end justify-between gap-2 touch-px touch-gutter">
       {dpad}
       <div className="self-center">{pause}</div>
       {buttons}

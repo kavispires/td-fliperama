@@ -132,7 +132,7 @@ export function TouchControls({ controller, hud, onPress, overlay }: Props) {
             onPress={onPress}
             className={clsx(
               ROUND,
-              'absolute top-1 -left-14 size-12 border-rose-400/60 bg-rose-500/35 text-[10px] active:bg-rose-500/60',
+              'absolute top-1 -left-14 size-12 border-rose-400/60 bg-rose-500/35 text-[0.625rem] active:bg-rose-500/60',
             )}
           >
             {t.detonateLabel}
@@ -144,13 +144,17 @@ export function TouchControls({ controller, hud, onPress, overlay }: Props) {
   if (overlay) {
     return (
       <>
-        <div className="pointer-events-auto fixed bottom-3 left-3 z-20 opacity-80">{pad}</div>
-        <div className="pointer-events-auto fixed right-3 bottom-3 z-20 opacity-80">{buttons}</div>
+        <div className="pointer-events-auto fixed touch-px touch-inset-bottom touch-inset-left z-20 opacity-80">
+          {pad}
+        </div>
+        <div className="pointer-events-auto fixed touch-px touch-inset-right touch-inset-bottom z-20 opacity-80">
+          {buttons}
+        </div>
       </>
     );
   }
   return (
-    <div className="flex w-full items-end justify-between px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <div className="flex w-full items-end justify-between touch-px touch-gutter">
       {pad}
       {buttons}
     </div>

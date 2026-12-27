@@ -117,7 +117,7 @@ export function TouchControls({
             setRun(controller.touchRun);
           }}
           className={clsx(
-            'flex size-12 touch-none items-center justify-center rounded-full border font-display text-[10px] font-black text-white select-none',
+            'flex size-12 touch-none items-center justify-center rounded-full border font-display text-[0.625rem] font-black text-white select-none',
             run ? 'border-amber-300 bg-amber-400/50' : 'border-white/20 bg-white/10',
           )}
         >
@@ -158,13 +158,17 @@ export function TouchControls({
   if (overlay) {
     return (
       <>
-        <div className="pointer-events-auto fixed bottom-2 left-2 z-20 opacity-85">{dpad}</div>
-        <div className="pointer-events-auto fixed right-2 bottom-2 z-20 opacity-85">{buttons}</div>
+        <div className="pointer-events-auto fixed touch-px touch-inset-bottom touch-inset-left z-20 opacity-85">
+          {dpad}
+        </div>
+        <div className="pointer-events-auto fixed touch-px touch-inset-right touch-inset-bottom z-20 opacity-85">
+          {buttons}
+        </div>
       </>
     );
   }
   return (
-    <div className="flex w-full items-end justify-between px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <div className="flex w-full items-end justify-between touch-px touch-gutter">
       {dpad}
       {buttons}
     </div>

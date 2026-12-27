@@ -92,13 +92,17 @@ export function TouchControls({ controller, onPress, overlay }: Props) {
   if (overlay) {
     return (
       <>
-        <div className="pointer-events-auto fixed bottom-3 left-3 z-20 opacity-80">{pad}</div>
-        <div className="pointer-events-auto fixed right-4 bottom-4 z-20 opacity-80">{fire}</div>
+        <div className="pointer-events-auto fixed touch-px touch-inset-bottom touch-inset-left z-20 opacity-80">
+          {pad}
+        </div>
+        <div className="pointer-events-auto fixed touch-px touch-inset-right touch-inset-bottom z-20 opacity-80">
+          {fire}
+        </div>
       </>
     );
   }
   return (
-    <div className="flex w-full items-center justify-between px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <div className="flex w-full items-center justify-between touch-px touch-gutter">
       {pad}
       {fire}
     </div>

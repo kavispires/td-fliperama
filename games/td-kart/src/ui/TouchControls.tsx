@@ -98,7 +98,7 @@ export function TouchControls({
           controller={controller}
           label={t.drift}
           onPress={onPress}
-          className="size-14 text-[11px]"
+          className="size-14 text-[0.6875rem]"
         >
           HOP
         </PadButton>
@@ -113,7 +113,7 @@ export function TouchControls({
         </PadButton>
       </div>
       <div className="flex items-center gap-2">
-        <label className="flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-[11px] text-white/85">
+        <label className="flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-[0.6875rem] text-white/85">
           <input
             type="checkbox"
             checked={autoGas}
@@ -127,7 +127,7 @@ export function TouchControls({
           controller={controller}
           label={t.brake}
           onPress={onPress}
-          className="size-14 text-[10px]"
+          className="size-14 text-[0.625rem]"
         >
           BRAKE
         </PadButton>
@@ -148,13 +148,17 @@ export function TouchControls({
   if (overlay) {
     return (
       <>
-        <div className="pointer-events-auto fixed bottom-3 left-3 z-20 opacity-85">{steer}</div>
-        <div className="pointer-events-auto fixed right-3 bottom-3 z-20 opacity-85">{buttons}</div>
+        <div className="pointer-events-auto fixed touch-px touch-inset-bottom touch-inset-left z-20 opacity-85">
+          {steer}
+        </div>
+        <div className="pointer-events-auto fixed touch-px touch-inset-right touch-inset-bottom z-20 opacity-85">
+          {buttons}
+        </div>
       </>
     );
   }
   return (
-    <div className="flex w-full items-end justify-between px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <div className="flex w-full items-end justify-between touch-px touch-gutter">
       {steer}
       {buttons}
     </div>

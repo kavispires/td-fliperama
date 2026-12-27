@@ -7,6 +7,7 @@ import { RosterGuard } from '@shared/RosterGuard';
 import { CalloutBurst } from '@shared/ui/CalloutBurst';
 import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
+import clsx from 'clsx';
 import { RotateCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/soundEngine';
@@ -596,7 +597,12 @@ function League() {
       data-paused={frozen}
       onPointerDown={() => sound.unlock()}
     >
-      <div className="flex min-h-0 w-full flex-1 items-stretch justify-center gap-2">
+      <div
+        className={clsx(
+          'flex min-h-0 w-full flex-1 items-stretch justify-center gap-2',
+          (save.touchDpad || touchScheme) && !ended && !session.demo && 'touch-gutter',
+        )}
+      >
         {save.touchDpad && !ended && !session.demo && <TouchDpad controller={controller} />}
         <GameCanvas
           controller={controller}

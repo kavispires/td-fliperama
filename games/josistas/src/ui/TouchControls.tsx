@@ -41,7 +41,7 @@ export function TouchDpad({ controller }: { controller: GameController }) {
   return (
     <fieldset
       aria-label={t.touch.dpad}
-      className="m-0 grid shrink-0 grid-cols-3 grid-rows-3 gap-1 self-center border-0 p-0"
+      className="touch-px m-0 grid shrink-0 grid-cols-3 grid-rows-3 gap-1 self-center border-0 p-0"
       style={{ gridTemplateAreas: '". up ." "left . right" ". down ."' }}
     >
       {pads.map(([dir, label, area, icon]) => (
@@ -74,7 +74,7 @@ export function TouchFaceButtons({ controller }: { controller: GameController })
   return (
     <fieldset
       aria-label={t.touch.buttons}
-      className="m-0 grid shrink-0 grid-cols-3 grid-rows-3 gap-0.5 self-center border-0 p-0"
+      className="touch-px m-0 grid shrink-0 grid-cols-3 grid-rows-3 gap-0.5 self-center border-0 p-0"
     >
       {FACE_LAYOUT.map(([move, cell]) => {
         const button = move === 'collect' ? COLLECT_BUTTON : MOVE_BUTTONS[move];
@@ -90,7 +90,7 @@ export function TouchFaceButtons({ controller }: { controller: GameController })
             <span aria-hidden="true" className="text-lg font-black" style={{ color: FACE_COLORS[button] }}>
               {button}
             </span>
-            <span aria-hidden="true" className="max-w-11 truncate text-[8px] text-white/75 uppercase">
+            <span aria-hidden="true" className="max-w-11 truncate text-[0.5rem] text-white/75 uppercase">
               {label}
             </span>
           </button>
