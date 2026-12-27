@@ -1,7 +1,7 @@
 {
   "name": "td-fliperama",
   "private": true,
-  "version": "2.0.11",
+  "version": "2.0.12",
   "description": "Solo remakes of arcade and action games, built with Copilot just for fun.",
   "type": "module",
   "packageManager": "yarn@4.18.0",
@@ -35,7 +35,8 @@
     "templates:boss-battles": "tsx games/boss-battles/scripts/generate-templates.ts",
     "midi:boss-battles": "tsx games/boss-battles/scripts/export-midi.ts",
     "templates:metralhadores": "tsx games/metralhadores/scripts/generate-templates.ts",
-    "midi:metralhadores": "tsx games/metralhadores/scripts/export-midi.ts"
+    "midi:metralhadores": "tsx games/metralhadores/scripts/export-midi.ts",
+    "bench:metralhadores": "tsx games/metralhadores/scripts/benchmark.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
