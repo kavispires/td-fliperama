@@ -20,7 +20,7 @@ Every friend's gun on one sheet, saved as `guns.png`. Missing cells use the proc
 - **flaviane:** Assault Rifle, a carbine built around a steel thermos, firing hot coffee-bean tracers.
 - **maris:** Dual SMGs, twin machine pistols.
 - **didigo:** Tri-Shotgun, with a three-prong benjamin (T-plug) muzzle.
-- **bia:** Confetti Star Cannon, a royal-blue circus cannon with red stripes and a gold bell, spraying confetti stars. (The current `guns.png` still has her old soccer launcher in this cell; redraw it.)
+- **bia:** Confetti Star Cannon, a royal-blue circus cannon with red stripes and a gold bell, spraying confetti stars.
 - **mariana:** Harpoon Sniper, firing steel spikes.
 - **marcelo:** Bazooka, firing D20 rockets.
 - **drica:** Flamethrower, with orange-purple fire.
