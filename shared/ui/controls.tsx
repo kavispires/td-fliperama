@@ -9,7 +9,7 @@ import { type ControlScheme, useControls } from '../controls';
  */
 export function Keycap({ children }: { children: string }) {
   return (
-    <kbd className="inline-flex min-h-5 min-w-5 items-center justify-center rounded border border-b-2 border-white/30 bg-white/10 px-1 font-mono text-[11px] leading-none text-white">
+    <kbd className="inline-flex min-h-5 min-w-5 items-center justify-center rounded border border-b-2 border-white/30 bg-white/10 px-1 font-mono text-[0.6875rem] leading-none text-white">
       {children}
     </kbd>
   );
@@ -48,7 +48,7 @@ export function XboxButton({ children }: { children: string }) {
   const face = FACE_COLORS[name];
   if (face)
     return (
-      <XboxShell label={name} className="size-6 rounded-full text-[12px]">
+      <XboxShell label={name} className="size-6 rounded-full text-[0.75rem]">
         <span aria-hidden="true" style={{ color: face }}>
           {name}
         </span>
@@ -56,13 +56,13 @@ export function XboxButton({ children }: { children: string }) {
     );
   if (name === 'LB' || name === 'RB')
     return (
-      <XboxShell label={name} className="h-5 rounded-t-md rounded-b-sm px-1.5 text-[10px]">
+      <XboxShell label={name} className="h-5 rounded-t-md rounded-b-sm px-1.5 text-[0.625rem]">
         <span aria-hidden="true">{name}</span>
       </XboxShell>
     );
   if (name === 'LT' || name === 'RT')
     return (
-      <XboxShell label={name} className="h-6 rounded-t-xl rounded-b-sm px-1.5 text-[10px]">
+      <XboxShell label={name} className="h-6 rounded-t-xl rounded-b-sm px-1.5 text-[0.625rem]">
         <span aria-hidden="true">{name}</span>
       </XboxShell>
     );
@@ -82,7 +82,7 @@ export function XboxButton({ children }: { children: string }) {
     return (
       <XboxShell
         label={name === 'LS' ? 'left stick' : 'right stick'}
-        className="size-6 rounded-full text-[9px]"
+        className="size-6 rounded-full text-[0.5625rem]"
       >
         <span
           aria-hidden="true"
@@ -101,7 +101,7 @@ export function XboxButton({ children }: { children: string }) {
       </XboxShell>
     );
   return (
-    <XboxShell label={name} className="h-6 min-w-6 rounded-full px-1.5 text-[10px]">
+    <XboxShell label={name} className="h-6 min-w-6 rounded-full px-1.5 text-[0.625rem]">
       <span aria-hidden="true">{name}</span>
     </XboxShell>
   );
@@ -110,7 +110,7 @@ export function XboxButton({ children }: { children: string }) {
 /** An on-screen touch button, labelled as it is on the game's touch controls. */
 export function TouchButton({ children }: { children: string }) {
   return (
-    <span className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-lg border border-white/30 bg-white/15 px-1.5 text-[10px] leading-none font-black text-white">
+    <span className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-lg border border-white/30 bg-white/15 px-1.5 text-[0.625rem] leading-none font-black text-white">
       {children}
     </span>
   );

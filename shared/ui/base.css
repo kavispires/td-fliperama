@@ -1,0 +1,102 @@
+/*
+ * Shared base rules for the hub and every game.
+ *
+ * Fluid scale: menus are sized in rem, so the root font size zooms the whole UI with the screen.
+ * - Large: past about 1280×800 it grows in proportion, so a 2560×1440 monitor shows the same layout about 1.8×
+ *   larger instead of a small island in the middle.
+ * - Tiny: below 375 px wide or 500 px tall (small phones, phones held sideways) it shrinks in proportion, down to
+ *   13 px, so menus fit instead of overflowing.
+ * - In between it keeps the browser default. Breakpoints are unaffected: media queries ignore the root size.
+ */
+html {
+  font-size: max(min(100%, max(81.25%, min(4.27vw, 3.2vh))), min(1.25vw, 2vh));
+}
+
+/*
+ * Inside these, Tailwind's sizes go back to their pixel values instead of following the fluid root:
+ * - `.stage-px`: a stage that scales itself with a CSS transform (a fixed logical size fitted to the canvas), so
+ *   its text and spacing don't grow twice.
+ * - `.touch-px`: on-screen game controls, which keep the same finger-sized hit areas on every screen.
+ */
+.stage-px,
+.touch-px {
+  --spacing: 4px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 36px;
+  --text-5xl: 48px;
+  --text-6xl: 60px;
+  --text-7xl: 72px;
+  --text-8xl: 96px;
+  --text-9xl: 128px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+  --radius-4xl: 32px;
+  --container-3xs: 256px;
+  --container-2xs: 288px;
+  --container-xs: 320px;
+  --container-sm: 384px;
+  --container-md: 448px;
+  --container-lg: 512px;
+  --container-xl: 576px;
+  --container-2xl: 672px;
+  --container-3xl: 768px;
+  --container-4xl: 896px;
+}
+
+/*
+ * On-screen game controls keep clear of the phone's edge gestures (back swipes from the sides, the home bar
+ * below): at least 28 px from the sides and 20 px from the bottom, more on devices with a larger safe area.
+ * Pixels, so the gap never shrinks with the fluid root on small phones.
+ */
+.touch-inset-left {
+  left: max(28px, calc(env(safe-area-inset-left) + 16px));
+}
+.touch-inset-right {
+  right: max(28px, calc(env(safe-area-inset-right) + 16px));
+}
+.touch-inset-bottom {
+  bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px));
+}
+.touch-gutter {
+  padding-left: max(28px, calc(env(safe-area-inset-left) + 16px));
+  padding-right: max(28px, calc(env(safe-area-inset-right) + 16px));
+  padding-bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px));
+}
+
+/* Controls never select their label on tap, double-tap or long press (and iOS skips its callout menu). */
+@layer base {
+  button,
+  a,
+  label,
+  summary,
+  select,
+  [role="button"],
+  [role="switch"],
+  [role="tab"],
+  [role="link"],
+  [role="menuitem"],
+  [role="option"],
+  [role="radio"],
+  [role="checkbox"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}

@@ -78,7 +78,7 @@ const same = (a: Snapshot, b: Snapshot) =>
 function Meter({ label, value, className }: { label: string; value: number; className: string }) {
   return (
     <div className="flex min-w-16 flex-1 flex-col gap-0.5">
-      <span className="text-[10px] tracking-wider text-white/60 uppercase">{label}</span>
+      <span className="text-[0.625rem] tracking-wider text-white/60 uppercase">{label}</span>
       <span className="sr-only">{Math.round(value * 100)}%</span>
       <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-white/10">
         <div className={clsx('h-full transition-[width]', className)} style={{ width: `${value * 100}%` }} />
@@ -119,16 +119,16 @@ export function Hud({
   return (
     <div className="flex items-center gap-3 bg-ink-soft/95 px-3 py-1.5 text-white">
       <div className="flex flex-col leading-none">
-        <span className="text-[10px] tracking-wider text-white/60 uppercase">{t.score}</span>
+        <span className="text-[0.625rem] tracking-wider text-white/60 uppercase">{t.score}</span>
         <span className="font-mono text-lg font-bold text-accent-bright tabular-nums">{hud.score}</span>
       </div>
       <div className="flex flex-col leading-none">
-        <span className="text-[10px] tracking-wider text-white/60 uppercase">{t.combo}</span>
+        <span className="text-[0.625rem] tracking-wider text-white/60 uppercase">{t.combo}</span>
         <span className="font-mono text-lg font-bold tabular-nums">{hud.streak}</span>
       </div>
       {hud.colours !== null && (
         <div className="flex flex-col gap-0.5" data-testid="colour-goal">
-          <span className="text-[10px] tracking-wider text-white/60 uppercase">{t.colours}</span>
+          <span className="text-[0.625rem] tracking-wider text-white/60 uppercase">{t.colours}</span>
           <div className="flex items-center gap-1.5">
             <ColourSlots targets={targets} collected={collected} label={t.colours} />
             <span

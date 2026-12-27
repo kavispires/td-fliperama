@@ -115,7 +115,7 @@ export function CupSelect({
                     {cupName(cup.id, language)}
                   </span>
                   {!unlocked && (
-                    <span id={`cup-lock-${cup.id}`} className="text-[11px] text-white/60">
+                    <span id={`cup-lock-${cup.id}`} className="text-[0.6875rem] text-white/60">
                       {final ? t.lockedFinal : t.lockedHint}
                     </span>
                   )}
@@ -147,7 +147,7 @@ export function CupSelect({
                     <Play className="size-5 text-accent-bright" aria-hidden="true" />
                   )}
                   {trophy && (
-                    <span className="text-[11px] font-bold text-white/70">{text.trophies[trophy]}</span>
+                    <span className="text-[0.6875rem] font-bold text-white/70">{text.trophies[trophy]}</span>
                   )}
                 </span>
               </button>
@@ -197,7 +197,10 @@ function StageLine({
         {!showName && <span className="text-xs text-white/70">{stageText(stageId, language).twist}</span>}
         {grade && (
           <span
-            className={clsx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold', GRADE_STYLE[grade])}
+            className={clsx(
+              'shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-bold',
+              GRADE_STYLE[grade],
+            )}
           >
             {grade === 'perfect' && <Star className="mr-0.5 inline size-3" aria-hidden="true" />}
             {text.grades[grade]}
@@ -205,11 +208,13 @@ function StageLine({
         )}
       </span>
       {showFeatures && featureLine && (
-        <span className="text-[11px] text-teal-200/90">
+        <span className="text-[0.6875rem] text-teal-200/90">
           {t.moves}: {featureLine}
         </span>
       )}
-      {home && roster.homeExhibitionDone && <span className="text-[11px] text-white/50">{t.homeDone}</span>}
+      {home && roster.homeExhibitionDone && (
+        <span className="text-[0.6875rem] text-white/50">{t.homeDone}</span>
+      )}
     </li>
   );
 }

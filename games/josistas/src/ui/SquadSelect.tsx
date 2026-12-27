@@ -79,14 +79,14 @@ export function SquadSelect({
             >
               <Portrait id={occupant} size={48} />
               <span className="flex min-w-0 flex-col">
-                <span className="text-[11px] tracking-wider text-white/60 uppercase">
+                <span className="text-[0.6875rem] tracking-wider text-white/60 uppercase">
                   {t.seats[seat]}
                   {seat === 0 && ` · ${t.captain}`}
                 </span>
                 <span className="truncate font-bold">
                   {occupant === 'rookie' ? `#00 ${t.rookie}` : JOSISTAS[occupant].name}
                 </span>
-                <span className="truncate text-[11px] text-white/60">
+                <span className="truncate text-[0.6875rem] text-white/60">
                   {occupant === 'rookie' ? t.rookieHint : josistaText(occupant, language).perkName}
                 </span>
               </span>
@@ -132,8 +132,8 @@ export function SquadSelect({
                     <span className="text-xs font-bold">
                       {c.perkName} <span className="font-normal text-white/60">· {c.role}</span>
                     </span>
-                    <span className="text-[11px] text-white/70">{c.perkDescription}</span>
-                    <span className="text-[11px] text-accent-edge">
+                    <span className="text-[0.6875rem] text-white/70">{c.perkDescription}</span>
+                    <span className="text-[0.6875rem] text-accent-edge">
                       {text.choose.captainBoost}: {c.captainBoost}
                     </span>
                   </>

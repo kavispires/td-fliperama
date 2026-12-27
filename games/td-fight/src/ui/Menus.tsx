@@ -46,7 +46,7 @@ export function NameSelect({ onPick }: { onPick: (id: FighterId) => void }) {
             key={id}
             type="button"
             onClick={() => onPick(id)}
-            className="rounded-2xl border border-white/10 bg-white/5 px-3 py-5 font-display text-xl font-black text-white transition hover:-translate-y-1 hover:border-yellow-300/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-yellow-300"
+            className="min-w-0 rounded-2xl border border-white/10 bg-white/5 px-2 py-5 font-display text-lg font-black sm:px-3 sm:text-xl text-white transition hover:-translate-y-1 hover:border-yellow-300/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-yellow-300"
           >
             {FIGHTERS[id].name}
           </button>
@@ -369,7 +369,7 @@ export function LadderIntro({
                 )}
               >
                 <Portrait id={id} size={52} />
-                <span className="text-[10px] font-bold text-white">{FIGHTERS[id].name}</span>
+                <span className="text-[0.625rem] font-bold text-white">{FIGHTERS[id].name}</span>
               </button>
             ))}
           </div>

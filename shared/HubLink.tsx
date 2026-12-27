@@ -45,18 +45,18 @@ export function HubLink() {
       title={language === 'pt' ? 'Voltar ao TD Fliperama' : 'Back to TD Fliperama'}
       style={{
         position: 'fixed',
-        left: 12,
-        bottom: 12,
+        left: '0.75rem',
+        bottom: '0.75rem',
         zIndex: 2000,
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 6,
-        padding: '6px 12px',
+        gap: '0.375rem',
+        padding: '0.375rem 0.75rem',
         borderRadius: 999,
         background: 'rgba(20, 17, 31, 0.85)',
         color: '#eeeaf6',
         border: '1px solid rgba(255, 255, 255, 0.2)',
-        font: '500 13px/1.2 "Avenir Next", Avenir, "Segoe UI", sans-serif',
+        font: '500 0.8125rem/1.2 "Avenir Next", Avenir, "Segoe UI", sans-serif',
         textDecoration: 'none',
         backdropFilter: 'blur(4px)',
       }}

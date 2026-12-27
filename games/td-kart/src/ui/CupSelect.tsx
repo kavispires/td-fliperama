@@ -115,7 +115,7 @@ function CupCard({
           {CC_CLASSES.map((cc) => {
             const trophy = progress.cupTrophies[`${cup}_${cc}`];
             return (
-              <span key={cc} className="flex items-center gap-0.5 text-[10px] text-white/60">
+              <span key={cc} className="flex items-center gap-0.5 text-[0.625rem] text-white/60">
                 <TrophyIcon
                   className="size-3.5"
                   aria-label={trophy ? `${cc}: ${t.trophy[trophy]}` : undefined}
@@ -171,7 +171,7 @@ function CoursePicker({
               {!open && <Lock className="size-3 shrink-0" aria-hidden="true" />}
               {open ? trackName(id, language) : '???'}
             </span>
-            <span className="text-[11px] text-white/60">{open ? owner : locked}</span>
+            <span className="text-[0.6875rem] text-white/60">{open ? owner : locked}</span>
           </button>
         );
       })}

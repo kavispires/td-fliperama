@@ -123,7 +123,7 @@ export function TitleScreen(props: TitleProps) {
                   {locked && (
                     <span
                       id={`kabum-lock-${mode}`}
-                      className="text-[11px] font-bold tracking-normal normal-case opacity-90"
+                      className="text-[0.6875rem] font-bold tracking-normal normal-case opacity-90"
                     >
                       {t.lockedHint(stage)}
                     </span>

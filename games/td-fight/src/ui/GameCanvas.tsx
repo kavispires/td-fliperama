@@ -143,7 +143,7 @@ export function GameCanvas({
           aria-label={arenaLabel}
         />
         <div
-          className="pointer-events-none absolute top-0 left-0 origin-top-left"
+          className="stage-px pointer-events-none absolute top-0 left-0 origin-top-left"
           style={{ width: VIEW_WIDTH, height: VIEW_HEIGHT, transform: `scale(${scale})` }}
         >
           {hud}

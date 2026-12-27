@@ -99,7 +99,7 @@ export function TitleScreen(props: TitleProps) {
               <InfinityIcon className="size-5" aria-hidden="true" /> {t.endless}
             </span>
             {(save.endlessBestStreak > 0 || save.endlessBestBpm > 0) && (
-              <span className="text-[11px] font-bold tracking-normal normal-case opacity-80">
+              <span className="text-[0.6875rem] font-bold tracking-normal normal-case opacity-80">
                 {t.endlessBest(save.endlessBestStreak, save.endlessBestBpm)}
               </span>
             )}

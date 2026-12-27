@@ -259,7 +259,7 @@ export function CityMap({
                 {city.kitchenSlots.length} kitchens · {city.customerSlots.length} houses ·{' '}
                 {city.policeSlot ? 'police station' : 'no police'}
               </div>
-              <div className="flex min-h-[34px] items-center gap-1">
+              <div className="flex min-h-8.5 items-center gap-1">
                 {fresh.map((a) => (
                   <span key={a} title={ARCHETYPES[a].name} className="rounded-full bg-cream/90">
                     <PortraitIcon archetype={a} size={30} />
@@ -368,7 +368,7 @@ export function KitchenSetup({
                 type="button"
                 onClick={() => setSelected(slot)}
                 className={clsx(
-                  'flex w-[136px] flex-col items-center gap-1 rounded-xl border-2 bg-cream p-3 text-wood transition',
+                  'flex w-34 flex-col items-center gap-1 rounded-xl border-2 bg-cream p-3 text-wood transition',
                   slot === selected
                     ? 'border-tomato ring-4 ring-tomato/30'
                     : 'border-transparent opacity-90 hover:opacity-100',
@@ -408,11 +408,11 @@ export function KitchenSetup({
               >
                 <ToppingIcon id={id} size={38} />
                 {used >= 0 && (
-                  <span className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-tomato text-[11px] font-black text-white">
+                  <span className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-tomato text-[0.6875rem] font-black text-white">
                     {used + 1}
                   </span>
                 )}
-                <span className="absolute bottom-0.5 right-1 text-[9px] font-black text-wood/80">
+                <span className="absolute bottom-0.5 right-1 text-[0.5625rem] font-black text-wood/80">
                   {levels[id] && levels[id] > 1 ? `L${levels[id]}` : ''}
                 </span>
               </button>

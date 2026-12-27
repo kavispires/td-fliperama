@@ -30,7 +30,7 @@ export function ScaledStage({ children, className }: { children: ReactNode; clas
         }}
       >
         <div
-          className="absolute left-0 top-0 origin-top-left"
+          className="stage-px absolute left-0 top-0 origin-top-left"
           style={{ width: STAGE_WIDTH, height: STAGE_HEIGHT, transform: `scale(${scale})` }}
         >
           {children}

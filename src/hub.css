@@ -1,4 +1,5 @@
 @import "tailwindcss" source("./");
+@import "../shared/ui/base.css";
 @source "../shared";
 
 @theme {

@@ -103,7 +103,7 @@ function FoeDetails({
             {tags.map((tag) => (
               <span
                 key={tag}
-                className="rounded-full bg-orange-500/20 px-2 py-0.5 text-[10px] font-bold text-orange-200 uppercase"
+                className="rounded-full bg-orange-500/20 px-2 py-0.5 text-[0.625rem] font-bold text-orange-200 uppercase"
               >
                 {tag}
               </span>
@@ -196,10 +196,10 @@ export function TrophyRoom({
           />
         )}
         <SheetCell art={foeArt(foe)} dim={!known} className="w-12 sm:w-14" />
-        <span className="font-display text-[11px] leading-tight font-black">
+        <span className="font-display text-[0.6875rem] leading-tight font-black">
           {known ? foeName(foe) : '???'}
         </span>
-        {count > 0 && <span className="text-[10px] text-white/65 tabular-nums">{t.count(count)}</span>}
+        {count > 0 && <span className="text-[0.625rem] text-white/65 tabular-nums">{t.count(count)}</span>}
       </button>
     );
   };

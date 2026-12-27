@@ -31,7 +31,7 @@ export function ChooseHero({ onPick }: { onPick: (id: RegularId) => void }) {
             type="button"
             onClick={() => onPick(id)}
             data-pad-default={index === 0 ? '' : undefined}
-            className="rounded-2xl border border-white/10 bg-white/5 px-3 py-5 font-display text-xl font-black text-white transition hover:-translate-y-1 hover:border-accent-bright/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-bright"
+            className="min-w-0 rounded-2xl border border-white/10 bg-white/5 px-2 py-5 font-display text-lg font-black sm:px-3 sm:text-xl text-white transition hover:-translate-y-1 hover:border-accent-bright/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-bright"
           >
             {CHARACTERS[id].name}
           </button>

@@ -237,7 +237,7 @@ export function SpriteInspector({ onClose }: { onClose: () => void }) {
         <div className="flex flex-1 flex-col gap-2">
           <canvas
             ref={sheetRef}
-            className="w-full max-w-[512px] cursor-pointer rounded-xl ring-1 ring-white/10"
+            className="w-full max-w-128 cursor-pointer rounded-xl ring-1 ring-white/10"
             onClick={(event) => {
               const rect = event.currentTarget.getBoundingClientRect();
               const col = Math.floor(((event.clientX - rect.left) / rect.width) * layout.cols);

@@ -133,7 +133,7 @@ export function GameCanvas({ controller, sound, look, onHud, onEvents, children,
       >
         <div ref={headerRef} className="relative overflow-hidden rounded-t-xl">
           <div
-            className="absolute top-0 left-0 origin-top-left"
+            className="stage-px absolute top-0 left-0 origin-top-left"
             style={{ width: VIEW_WIDTH, height: HUD_HEIGHT }}
           >
             {header}

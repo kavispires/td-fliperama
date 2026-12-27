@@ -4,7 +4,7 @@ const LABELS: Record<Language, string> = { en: 'English', pt: 'Português (Brasi
 
 function UsFlag() {
   return (
-    <svg viewBox="0 0 38 20" aria-hidden="true" className="h-5 w-[38px]">
+    <svg viewBox="0 0 38 20" aria-hidden="true" className="h-5 w-9.5">
       <rect width="38" height="20" fill="#b22234" />
       {[1, 3, 5, 7, 9, 11].map((stripe) => (
         <rect key={stripe} y={(stripe * 20) / 13} width="38" height={20 / 13} fill="#fff" />

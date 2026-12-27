@@ -25,7 +25,7 @@ function Sheet({ sheetKey, label }: { sheetKey: SheetKey; label: string }) {
   return (
     <figure className="rounded-lg border border-white/10 bg-[repeating-conic-gradient(#ffffff10_0_25%,transparent_0_50%)] bg-[length:16px_16px] p-1">
       <canvas ref={ref} className="h-16 w-auto" role="img" aria-label={label} />
-      <figcaption className="text-[10px] text-white/70">
+      <figcaption className="text-[0.625rem] text-white/70">
         {label} · {sheetPath(sheetKey)} · {sheet.custom ? t.custom : t.procedural}
       </figcaption>
     </figure>

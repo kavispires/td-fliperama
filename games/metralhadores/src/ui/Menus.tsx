@@ -226,7 +226,7 @@ export function WhoAreYou({ onPick }: { onPick: (id: CharacterId) => void }) {
             primary={i === 0}
             autoFocus={i === 0}
             onClick={() => onPick(id)}
-            className="normal-case"
+            className="min-w-0 px-2! normal-case sm:px-5!"
           >
             {CHARACTERS[id].name}
           </MenuButton>
@@ -320,7 +320,7 @@ export function CharacterSelect({
                   {unlocked ? CHARACTERS[id].name : '???'}
                 </span>
                 {!unlocked && (
-                  <span className="inline-flex items-center gap-1 text-[10px] text-white/60">
+                  <span className="inline-flex items-center gap-1 text-[0.625rem] text-white/60">
                     <Lock className="size-3" aria-hidden="true" /> {t.locked(rescueStageOf(save, id))}
                   </span>
                 )}

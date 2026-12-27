@@ -52,7 +52,7 @@ export function NameSelect({ roster, onPick }: { roster: RosterMode; onPick: (id
             // biome-ignore lint/a11y/noAutofocus: keyboard and pad players start on the first name
             autoFocus={index === 0}
             onClick={() => onPick(id)}
-            className="font-display rounded-2xl border border-white/10 bg-white/5 px-3 py-5 text-xl font-black text-white transition hover:-translate-y-1 hover:border-accent-bright/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-bright"
+            className="font-display min-w-0 rounded-2xl border border-white/10 bg-white/5 px-2 py-5 text-lg font-black sm:px-3 sm:text-xl text-white transition hover:-translate-y-1 hover:border-accent-bright/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-bright"
           >
             {CHARACTERS[id].name}
           </button>
@@ -157,7 +157,7 @@ export function CampaignMap({ player, cleared, unlockAll, onPlay, onBack }: MapP
                       {status === 'cleared' ? (
                         <Star className="size-4 fill-amber-300 text-amber-300" aria-hidden="true" />
                       ) : (
-                        <span className="rounded bg-accent px-1 text-[10px] font-black text-ink uppercase">
+                        <span className="rounded bg-accent px-1 text-[0.625rem] font-black text-ink uppercase">
                           {t.next}
                         </span>
                       )}
@@ -175,11 +175,11 @@ export function CampaignMap({ player, cleared, unlockAll, onPlay, onBack }: MapP
                       </span>
                     </span>
                     {def.layout === 'boxes' && (
-                      <span className="self-start rounded bg-amber-700/60 px-1 text-[10px] font-black tracking-wide uppercase">
+                      <span className="self-start rounded bg-amber-700/60 px-1 text-[0.625rem] font-black tracking-wide uppercase">
                         {boxesText(language).name}
                       </span>
                     )}
-                    <span className="mt-auto flex items-center gap-1 text-[11px] text-white/70">
+                    <span className="mt-auto flex items-center gap-1 text-[0.6875rem] text-white/70">
                       <ModeIcon def={def} className="size-3.5" />
                       {def.boss ? t.boss : modeText(def.mode, language).name}
                       <span className="ml-auto font-mono">{t.versus(def.rivals)}</span>
@@ -364,7 +364,7 @@ export function StageIntro({
                   <Portrait id={id} size={30} className="rounded-md bg-black/30" />
                   {CHARACTERS[id].name}
                   {id === newcomer && (
-                    <span className="rounded bg-accent px-1 text-[10px] font-black text-ink uppercase">
+                    <span className="rounded bg-accent px-1 text-[0.625rem] font-black text-ink uppercase">
                       {t.newRival}
                     </span>
                   )}

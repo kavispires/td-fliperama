@@ -14,7 +14,7 @@ export function CalloutBurst({
   side,
   color,
   className,
-  textClassName = 'text-[14px]',
+  textClassName = 'text-[0.875rem]',
   icon,
   style,
   onDone,
@@ -56,7 +56,7 @@ export function CalloutBurst({
       </svg>
       <span
         className={clsx(
-          'font-display relative flex items-center gap-[0.3em] px-[10px] py-[5px] leading-none font-black whitespace-nowrap text-white italic [-webkit-text-stroke:3px_#1a1022] [paint-order:stroke_fill]',
+          'font-display relative flex items-center gap-[0.3em] px-2.5 py-1.25 leading-none font-black whitespace-nowrap text-white italic [-webkit-text-stroke:3px_#1a1022] [paint-order:stroke_fill]',
           textClassName,
         )}
       >

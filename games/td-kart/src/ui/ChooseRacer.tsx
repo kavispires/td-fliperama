@@ -15,7 +15,9 @@ export function StatBars({ id, className }: { id: RacerId; className?: string })
   const t = useTranslation(tdKartText).setup.stats;
   const stats = racerStats(id);
   return (
-    <dl className={clsx('grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-0.5 text-[11px]', className)}>
+    <dl
+      className={clsx('grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-0.5 text-[0.6875rem]', className)}
+    >
       {STAT_KEYS.map((key) => (
         <div key={key} className="contents">
           <dt className="text-left text-white/60">{t[key]}</dt>
@@ -104,7 +106,7 @@ export function ChooseRacer({ onPick }: { onPick: (id: RacerId) => void }) {
             type="button"
             onClick={() => onPick(id)}
             data-pad-default={index === 0 ? '' : undefined}
-            className="rounded-2xl border border-white/10 bg-white/5 px-3 py-5 font-display text-xl font-black text-white transition hover:-translate-y-1 hover:border-accent-bright/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-bright"
+            className="min-w-0 rounded-2xl border border-white/10 bg-white/5 px-2 py-5 font-display text-lg font-black sm:px-3 sm:text-xl text-white transition hover:-translate-y-1 hover:border-accent-bright/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-bright"
           >
             {RACERS[id].name}
           </button>
