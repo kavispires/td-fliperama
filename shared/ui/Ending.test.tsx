@@ -17,7 +17,15 @@ describe('CreditsRoll', () => {
     const onDone = vi.fn();
     render(<CreditsRoll onDone={onDone} />);
 
+    expect(screen.getByText('Directed by')).toBeTruthy();
     expect(screen.getByText('Kavis Pires', { selector: 'p' })).toBeTruthy();
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Lola',
+      'Louis',
+      'Nicolas',
+      'Nova',
+      'Thor',
+    ]);
     expect(screen.getByText('Yves')).toBeTruthy();
     expect(screen.getByText('Beatriz')).toBeTruthy();
     expect(screen.getByText('Eric')).toBeTruthy();

@@ -1,14 +1,16 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { useDemoExit } from '../demo';
+import { ALL_DOGS } from '../dogs';
 import { type Localized, useTranslation } from '../i18n';
 import { MenuButton, Overlay } from './kit';
 
 const en = {
   congratulations: 'Congratulations!',
   rollCredits: 'Credits',
-  createdBy: 'Created by',
+  directedBy: 'Directed by',
   cast: 'Cast',
   kids: 'Kids',
+  dogs: 'Dogs',
   planning: 'Planning',
   programming: 'Programming',
   artists: 'Artists',
@@ -25,9 +27,10 @@ export const endingText: Localized<typeof en> = {
   pt: {
     congratulations: 'Parabéns!',
     rollCredits: 'Créditos',
-    createdBy: 'Criado por',
+    directedBy: 'Dirigido por',
     cast: 'Elenco',
     kids: 'Crianças',
+    dogs: 'Cachorros',
     planning: 'Planejamento',
     programming: 'Programação',
     artists: 'Artistas',
@@ -59,6 +62,11 @@ export const KIDS: readonly (readonly [string, string])[] = [
   ['Bia', 'Beatriz'],
   ['Liana', 'Liana'],
 ];
+
+/** Every dog, Nova included, in alphabetical order. */
+export const DOG_NAMES: readonly string[] = ALL_DOGS.map((dog) => dog.name).sort((a, b) =>
+  a.localeCompare(b),
+);
 
 type CrewRole = 'planning' | 'programming' | 'artists' | 'artDirection' | 'music' | 'playtester';
 export const CREW: readonly (readonly [CrewRole, string])[] = [
@@ -130,10 +138,6 @@ export function CreditsRoll({ onDone }: { onDone: () => void }) {
             style={seconds ? { animationDuration: `${seconds}s` } : { animationPlayState: 'paused' }}
             onAnimationEnd={() => setRolling(false)}
           >
-            <section className="flex flex-col items-center gap-1">
-              <p className="text-sm tracking-[0.3em] text-white/60 uppercase">{t.createdBy}</p>
-              <p className="font-display text-4xl font-black text-white">Kavis Pires</p>
-            </section>
             <Section title={t.cast}>
               {CAST.map(([role, name]) => (
                 <Credit key={role} role={role} name={name} highlight />
@@ -144,11 +148,25 @@ export function CreditsRoll({ onDone }: { onDone: () => void }) {
                 <Credit key={role} role={role} name={name} highlight />
               ))}
             </Section>
+            <section className="flex flex-col items-center gap-3">
+              <h3 className="font-display text-2xl font-black tracking-widest text-accent-bright uppercase">
+                {t.dogs}
+              </h3>
+              <ul className="flex flex-col gap-1.5 text-lg text-white">
+                {DOG_NAMES.map((name) => (
+                  <li key={name}>{name}</li>
+                ))}
+              </ul>
+            </section>
             <Section>
               {CREW.map(([role, name]) => (
                 <Credit key={role} role={t[role]} name={name} />
               ))}
             </Section>
+            <section className="flex flex-col items-center gap-1">
+              <p className="text-sm tracking-[0.3em] text-white/60 uppercase">{t.directedBy}</p>
+              <p className="font-display text-4xl font-black text-white">Kavis Pires</p>
+            </section>
           </div>
           <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-linear-to-b from-black to-transparent" />
           <p className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black from-60% to-transparent pt-8 pb-3 text-xs text-white/40">
