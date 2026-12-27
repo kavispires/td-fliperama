@@ -6,7 +6,7 @@ import { ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { MenuButton, Overlay, PauseMenu, Screen, SettingsButton, TitleBackdrop } from '@shared/ui/kit';
 import { HelpCircle, Map as MapIcon, MonitorPlay, ScanEye, Star, Swords } from 'lucide-react';
 import { useState } from 'react';
-import { CHARACTERS } from '../engine/characters';
+import { CHARACTERS, regularIds } from '../engine/characters';
 import type { ClearOutcome } from '../engine/overworld';
 import type { CharacterId, SaveData } from '../engine/types';
 import { type BossBattlesText, bossBattlesText } from '../i18n/text';
@@ -83,6 +83,7 @@ export function Title({
   const demo = useTranslation(DEMO_TEXT);
   const [confirm, setConfirm] = useState(false);
   const cleared = save.clearedBossIds.length + (save.bossDefeated ? 1 : 0);
+  const total = regularIds(save.rosterMode).length;
   return (
     <Screen className="relative isolate justify-end pb-10 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:pb-4">
       {/* The square poster's logo sits mid-image: crop low so it lands above the menu. */}
@@ -90,7 +91,7 @@ export function Title({
       <h1 className="sr-only">Boss Battles</h1>
       <p className="sr-only">{t.tagline}</p>
       <p className="text-sm text-white/85 [text-shadow:0_2px_6px_#000]">
-        {t.progress(Math.min(9, cleared), save.noHitBossIds.length)}
+        {t.progress(Math.min(total, cleared), total, save.noHitBossIds.length)}
       </p>
       {save.unlockAllPartyMode && <p className="text-xs text-amber-300">{t.party}</p>}
       <nav className="grid w-full max-w-sm gap-2">

@@ -1,5 +1,5 @@
 /**
- * The procedural backdrops of the 10 boss rooms (spec §8–§9), one per arena and per final-boss phase. No DOM
+ * The procedural backdrops of the boss rooms (spec §8–§9, plus the Extended Roster's), one per arena and per final-boss phase. No DOM
  * here, so the template script can paint them too. A drop-in image in `assets/arenas/` replaces one.
  */
 import {
@@ -70,6 +70,27 @@ const PALETTES: Record<ArenaId, Palette> = {
     wall: '#f8fafc',
   },
   cafe: { skyTop: '#422006', skyBottom: '#a16207', floor: '#7f1d1d', floorEdge: '#facc15', wall: '#713f12' },
+  circus: {
+    skyTop: '#450a0a',
+    skyBottom: '#7f1d1d',
+    floor: '#a16207',
+    floorEdge: '#facc15',
+    wall: '#1e3a8a',
+  },
+  candyland: {
+    skyTop: '#c4b5fd',
+    skyBottom: '#fbcfe8',
+    floor: '#f9a8d4',
+    floorEdge: '#fdf2f8',
+    wall: '#d8b4fe',
+  },
+  alley: {
+    skyTop: '#0f172a',
+    skyBottom: '#334155',
+    floor: '#374151',
+    floorEdge: '#9ca3af',
+    wall: '#44403c',
+  },
   chaos_castle: {
     skyTop: '#020617',
     skyBottom: '#312e81',
@@ -416,6 +437,143 @@ export function paintBackdrop(ctx: Ctx2D, arena: ArenaId, variant: number): void
       }
       break;
     }
+    case 'circus': {
+      // Striped big-top canvas with a ring of bulbs, the ring curb and the high trapeze bar.
+      for (let x = 0; x < VIEW_WIDTH; x += 30) {
+        ctx.fillStyle = (x / 30) % 2 ? '#dc2626' : '#fef3c7';
+        ctx.beginPath();
+        ctx.moveTo(VIEW_WIDTH / 2, TOP + HUD_BAND - 20);
+        ctx.lineTo(x, FLOOR_Y - 60);
+        ctx.lineTo(x + 30, FLOOR_Y - 60);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(69,10,10,0.35)';
+      ctx.fillRect(0, TOP, VIEW_WIDTH, FLOOR_Y - TOP);
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(0, FLOOR_Y - 60, VIEW_WIDTH, 60);
+      for (let x = 6; x < VIEW_WIDTH; x += 12) {
+        ctx.fillStyle = (x / 12) % 2 < 1 ? '#facc15' : '#fde68a';
+        ctx.beginPath();
+        ctx.arc(x, FLOOR_Y - 58, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = 0; i < 40; i++) {
+        ctx.fillStyle = ['#f87171', '#fde047', '#f8fafc', '#60a5fa'][Math.floor(r() * 4)];
+        ctx.beginPath();
+        ctx.arc(r() * VIEW_WIDTH, FLOOR_Y - 46 + r() * 30, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#e5e7eb';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(VIEW_WIDTH / 2 - 40, TOP + HUD_BAND);
+      ctx.lineTo(VIEW_WIDTH / 2 - 40, 70);
+      ctx.moveTo(VIEW_WIDTH / 2 + 40, TOP + HUD_BAND);
+      ctx.lineTo(VIEW_WIDTH / 2 + 40, 70);
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(VIEW_WIDTH / 2 - 42, 68, 84, 3);
+      floorBand(ctx, p);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(0, FLOOR_Y + 4, VIEW_WIDTH, 5);
+      ctx.fillStyle = '#facc15';
+      for (let x = 0; x < VIEW_WIDTH; x += 16) {
+        starPath(ctx, x + 8, FLOOR_Y + 18, 3);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'candyland': {
+      // Pastel lollipop forest over rolling frosting hills.
+      ctx.fillStyle = '#fdf2f8';
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.ellipse(r() * VIEW_WIDTH, 10 + r() * 60, 26, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (const [x, color] of [
+        [0, '#f5d0fe'],
+        [160, '#fbcfe8'],
+        [330, '#e9d5ff'],
+      ] as const) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.ellipse(x + 80, FLOOR_Y, 120, 60, 0, Math.PI, 0);
+        ctx.fill();
+      }
+      const pops = ['#f472b6', '#a78bfa', '#38bdf8', '#facc15', '#34d399'];
+      for (let x = 40; x < VIEW_WIDTH; x += 52 + Math.floor(r() * 20)) {
+        const h = 60 + r() * 70;
+        ctx.fillStyle = '#fdf2f8';
+        ctx.fillRect(x - 1.5, FLOOR_Y - h, 3, h);
+        const color = pops[Math.floor(r() * pops.length)];
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, FLOOR_Y - h, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fdf2f8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let a = 0; a < Math.PI * 5; a += 0.3) {
+          const rr = (a / (Math.PI * 5)) * 11;
+          ctx.lineTo(x + Math.cos(a) * rr, FLOOR_Y - h + Math.sin(a) * rr);
+        }
+        ctx.stroke();
+      }
+      floorBand(ctx, p);
+      for (let x = 0; x < VIEW_WIDTH; x += 10) {
+        ctx.fillStyle = pops[Math.floor(r() * pops.length)];
+        ctx.fillRect(x + r() * 6, FLOOR_Y + 6 + r() * 20, 4, 2);
+      }
+      break;
+    }
+    case 'alley': {
+      // Brick walls under a night sky, a fire escape, a dumpster and a street lamp.
+      stars(ctx, 5, 30, 30);
+      for (let y = 34; y < FLOOR_Y; y += 8)
+        for (let x = (y / 8) % 2 ? -10 : 0; x < VIEW_WIDTH; x += 20) {
+          ctx.fillStyle = shade('#7c2d12', (r() - 0.5) * 0.3);
+          ctx.fillRect(x + 1, y + 1, 18, 6);
+        }
+      ctx.fillStyle = 'rgba(15,23,42,0.4)';
+      ctx.fillRect(0, 34, VIEW_WIDTH, FLOOR_Y - 34);
+      for (const x of [60, 200, 300]) {
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(x, 60, 26, 30);
+        ctx.fillStyle = r() < 0.5 ? '#fde68a' : '#334155';
+        ctx.fillRect(x + 3, 63, 20, 24);
+      }
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(180, 100, 80, 40);
+      for (let x = 184; x < 260; x += 8) {
+        ctx.beginPath();
+        ctx.moveTo(x, 100);
+        ctx.lineTo(x, 140);
+        ctx.stroke();
+      }
+      box(ctx, 40, FLOOR_Y - 30, 56, 30, '#166534');
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(38, FLOOR_Y - 34, 60, 5);
+      ctx.fillStyle = '#4b5563';
+      ctx.fillRect(250, 120, 3, FLOOR_Y - 120);
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(251, 120, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(253,230,138,0.12)';
+      ctx.beginPath();
+      ctx.moveTo(251, 120);
+      ctx.lineTo(210, FLOOR_Y);
+      ctx.lineTo(292, FLOOR_Y);
+      ctx.closePath();
+      ctx.fill();
+      floorBand(ctx, p);
+      ctx.fillStyle = '#facc15';
+      for (let x = 0; x < VIEW_WIDTH; x += 30) ctx.fillRect(x, FLOOR_Y + 14, 16, 2);
+      break;
+    }
     case 'cafe': {
       for (let x = 0; x < VIEW_WIDTH; x += 40) {
         const g = ctx.createLinearGradient(x, 0, x + 40, 0);
@@ -449,6 +607,9 @@ export const ARENA_IDS: readonly ArenaId[] = [
   'vault',
   'studio',
   'cafe',
+  'circus',
+  'candyland',
+  'alley',
   'chaos_castle',
 ];
 

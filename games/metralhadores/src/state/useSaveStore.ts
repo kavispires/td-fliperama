@@ -1,3 +1,4 @@
+import type { RosterMode } from '@shared/rosterMode';
 import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -26,7 +27,7 @@ export interface StoredState {
 }
 
 interface SaveStore extends StoredState {
-  /** "Who are you?": `id` starts free and the other eight are shuffled into the stages' cages. */
+  /** "Who are you?": `id` starts free and the others are shuffled into the stages' cages. */
   setWho: (id: CharacterId) => void;
   selectCharacter: (id: CharacterId) => void;
   recordClear: (stage: number, score: number) => ClearOutcome;
@@ -44,6 +45,11 @@ interface SaveStore extends StoredState {
   setVolume: (channel: VolumeChannel, value: number) => void;
   /** Erases progress (back to "Who are you?"); keeps sound settings. */
   resetSave: () => void;
+  /**
+   * The hub switched rosters: back to "Who are you?" tagged with the new roster (cages, unlocks, Biotônico
+   * boosts, stories and Party Mode reset). Keeps best scores, the Trophy Room, hero stats, goo and sound.
+   */
+  resetForRoster: (mode: RosterMode) => void;
 }
 
 export const initialState: StoredState = {
@@ -75,8 +81,8 @@ export const useSaveStore = create<SaveStore>()(
     (set, get) => ({
       ...initialState,
       setWho: (id) => {
-        const { exaggeratedGoo, unlockAllPartyMode } = get().save;
-        set({ save: { ...newSave(id, freshSeed()), exaggeratedGoo, unlockAllPartyMode } });
+        const { exaggeratedGoo, unlockAllPartyMode, rosterMode } = get().save;
+        set({ save: { ...newSave(id, freshSeed(), rosterMode), exaggeratedGoo, unlockAllPartyMode } });
       },
       selectCharacter: (id) => {
         const save = get().save;
@@ -100,7 +106,11 @@ export const useSaveStore = create<SaveStore>()(
       setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),
       resetSave: () => {
         const { muted, musicVolume, effectsVolume } = get();
-        set({ save: emptySave(), muted, musicVolume, effectsVolume });
+        set({ save: emptySave(get().save.rosterMode), muted, musicVolume, effectsVolume });
+      },
+      resetForRoster: (mode) => {
+        const { bestScores, kills, heroStats, exaggeratedGoo } = get().save;
+        set({ save: { ...emptySave(mode), bestScores, kills, heroStats, exaggeratedGoo } });
       },
     }),
     {

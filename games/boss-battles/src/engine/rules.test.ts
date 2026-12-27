@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyBossDamage, createBoss, phaseFloor } from './bosses';
-import { CHARACTERS, type ProjectileKind, REGULAR_IDS } from './characters';
+import { ALL_REGULAR_IDS, CHARACTERS, type ProjectileKind } from './characters';
 import { FIRE_COOLDOWN, MAX_PLAYER_SHOTS } from './constants';
 import {
   activePlayerShots,
@@ -117,8 +117,8 @@ function heroFor(kind: ProjectileKind): CharacterId {
 
 describe('hero projectiles', () => {
   it('every regular hero has a distinct projectile and the final boss throws Chaos Shots', () => {
-    const kinds = REGULAR_IDS.map((id) => CHARACTERS[id].projectile);
-    expect(new Set(kinds).size).toBe(9);
+    const kinds = ALL_REGULAR_IDS.map((id) => CHARACTERS[id].projectile);
+    expect(new Set(kinds).size).toBe(12);
     expect(CHARACTERS.kafladidristemarmaris.projectile).toBe('chaos');
     expect(CHAOS_POOL).toHaveLength(9);
   });
@@ -141,7 +141,7 @@ describe('hero projectiles', () => {
   });
 
   it('every kind leaves the hand and expires on its own', () => {
-    for (const id of [...REGULAR_IDS, 'kafladidristemarmaris'] as const) {
+    for (const id of [...ALL_REGULAR_IDS, 'kafladidristemarmaris'] as const) {
       const s = powered(id);
       stepBattle(s, input({ firePressed: true }));
       expect(s.projectiles.length).toBeGreaterThan(0);

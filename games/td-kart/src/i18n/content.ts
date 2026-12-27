@@ -9,13 +9,13 @@ import type { CupId, ItemType, RacerId, TrackId } from '../engine/types';
  * Racer names are proper names and never translate.
  */
 const TRACK_NAMES_PT: Record<TrackId, string> = {
-  bias_pitch: 'Campinho da Bia',
+  soccer_pitch: 'Campinho',
   marigold_hollow: 'Vale das Calêndulas',
   coconut_boardwalk: 'Calçadão do Coco',
   espresso_boulevard: 'Avenida Espresso',
   morro_sprint: 'Disparada no Morro',
   circuit_plaza: 'Praça do Circuito',
-  sertao_dustway: 'Estradão do Sertão',
+  rural_lands: 'Estradão da Roça',
   thunderboard_speedway: 'Autódromo Trovão',
   frost_ring_arena: 'Arena Anel de Gelo',
   critical_roll_keep: 'Fortaleza do Acerto Crítico',

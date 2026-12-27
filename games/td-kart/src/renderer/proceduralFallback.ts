@@ -37,7 +37,10 @@ type HairStyle =
   | 'tousled_curls'
   | 'ringlets'
   | 'asym_curls'
-  | 'long_layered';
+  | 'long_layered'
+  | 'ponytail_puff'
+  | 'bob_bow'
+  | 'bald';
 
 type Look = {
   skin: string;
@@ -57,11 +60,25 @@ type Look = {
   scowl?: boolean;
   blush?: boolean;
   earrings?: string;
+  /** Hair bow colour. */
+  bow?: string;
   kart: KartStyle;
 };
 
 type KartStyle =
-  'soccer' | 'lantern' | 'cafe' | 'tech' | 'bolt' | 'chariot' | 'sled' | 'roadster' | 'spiked' | 'franken';
+  | 'soccer'
+  | 'circus'
+  | 'gumball'
+  | 'pickup'
+  | 'lantern'
+  | 'cafe'
+  | 'tech'
+  | 'bolt'
+  | 'chariot'
+  | 'sled'
+  | 'roadster'
+  | 'spiked'
+  | 'franken';
 
 /** Visual traits pulled from each racer's spec description. */
 export const LOOKS: Record<RacerId, Look> = {
@@ -69,9 +86,9 @@ export const LOOKS: Record<RacerId, Look> = {
     skin: '#e8b48a',
     hair: '#111111',
     hairStyle: 'bob_bangs',
-    shirt: '#1d4ed8',
+    shirt: '#2563eb',
     shirtDetail: 'stars',
-    kart: 'soccer',
+    kart: 'circus',
   },
   drica: {
     skin: '#f2c9a5',
@@ -94,7 +111,7 @@ export const LOOKS: Record<RacerId, Look> = {
     skin: '#f0c6a0',
     hair: '#2b1d14',
     hairStyle: 'short_wavy',
-    shirt: '#2563eb',
+    shirt: '#1e3a8a',
     glasses: true,
     beard: true,
     cables: true,
@@ -148,6 +165,31 @@ export const LOOKS: Record<RacerId, Look> = {
     scowl: true,
     earrings: '#d4d4d8',
     kart: 'spiked',
+  },
+  alessia: {
+    skin: '#9a6440',
+    hair: '#1f140d',
+    hairStyle: 'ponytail_puff',
+    shirt: '#ec4899',
+    shirtDetail: 'graphic',
+    kart: 'soccer',
+  },
+  liana: {
+    skin: '#a26a45',
+    hair: '#24170f',
+    hairStyle: 'bob_bow',
+    shirt: '#f9a8d4',
+    blush: true,
+    bow: '#d8b4fe',
+    kart: 'gumball',
+  },
+  mateus: {
+    skin: '#c08a62',
+    hair: '#2b1d14',
+    hairStyle: 'bald',
+    shirt: '#f8fafc',
+    beard: true,
+    kart: 'pickup',
   },
   kafladidristemarmaris: {
     skin: '#dba57c',
@@ -436,6 +478,7 @@ function drawHead(
       fillStroke(ctx, look.skin, '#111', 1.8);
       if (facing > -0.25) drawFace(ctx, q.x, q.y, R, look, id, facing, side, mood);
       hairFront();
+      if (look.bow) drawBow(ctx, q.x + R * 0.65, q.y - R * 0.85, R, look.bow);
       if (look.hat) drawWitchHat(ctx, q.x, q.y - R * 0.7, R, look.hat, id === 'drica' ? -0.35 : 0.25);
     },
   });
@@ -611,6 +654,18 @@ function drawHairBack(ctx: Ctx2D, x: number, y: number, R: number, look: Look, f
       circle(ctx, x, y - R * 0.12, R * 1.08);
       fillStroke(ctx, c, '#111', 1.6);
       break;
+    case 'ponytail_puff':
+      // A tall puff of curls on top, then the close-cropped curls round the head.
+      curlRing(x - side * R * 0.15, y - R * 1.45, R * 0.6, 8, R * 0.3);
+      circle(ctx, x, y - R * 0.1, R * 1.06);
+      fillStroke(ctx, c, '#111', 1.6);
+      break;
+    case 'bob_bow':
+      roundRectPath(ctx, x - R * 1.14, y - R * 1.05, R * 2.28, R * 1.75, R * 0.85);
+      fillStroke(ctx, c, '#111', 1.6);
+      break;
+    case 'bald':
+      break;
   }
   if (look.streaks && facing < 0.4) {
     look.streaks.forEach((col, i) => {
@@ -637,6 +692,13 @@ function drawHairFront(
 ) {
   const c = look.hair;
   ctx.fillStyle = c;
+  if (look.hairStyle === 'bald') {
+    // A little scalp shine instead of hair.
+    ellipse(ctx, x - R * 0.3, y - R * 0.6, R * 0.28, R * 0.14, -0.4);
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fill();
+    return;
+  }
   if (facing < -0.25) {
     // Seen from behind: the hair covers the head completely.
     circle(ctx, x, y - R * 0.05, R * 1.02);
@@ -678,6 +740,19 @@ function drawHairFront(
   }
   ctx.closePath();
   fillStroke(ctx, c, '#111', 1.4);
+}
+
+function drawBow(ctx: Ctx2D, x: number, y: number, R: number, color: string) {
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + s * R * 0.55, y - R * 0.3);
+    ctx.lineTo(x + s * R * 0.55, y + R * 0.3);
+    ctx.closePath();
+    fillStroke(ctx, color, '#111', 1.2);
+  }
+  circle(ctx, x, y, R * 0.14);
+  fillStroke(ctx, shade(color, -0.2), '#111', 1);
 }
 
 function drawWitchHat(
@@ -837,6 +912,28 @@ function drawChassis(ctx: Ctx2D, v: View, parts: Part[], id: RacerId, style: Kar
       blob(ctx, v, parts, [10.5, 0, 5], 1.4, '#111111');
       break;
     }
+    case 'circus': {
+      // Striped body and a gold cannon barrel on the back.
+      box(ctx, v, parts, -9.5, 9.5, -6.4, -5.8, 3, 6.2, '#dc2626');
+      box(ctx, v, parts, -9.5, 9.5, 5.8, 6.4, 3, 6.2, '#dc2626');
+      box(ctx, v, parts, -12.5, -9.5, -1.8, 1.8, 5.5, 8.5, '#facc15');
+      blob(ctx, v, parts, [-12.8, 0, 7], 1.6, '#111111');
+      blob(ctx, v, parts, [10.5, 0, 5], 1.2, '#facc15', '#111', -0.3);
+      break;
+    }
+    case 'gumball':
+      // Gumball dome on the nose and a lollipop spoiler.
+      blob(ctx, v, parts, [8.5, 0, 6.8], 2.4, '#f472b6', '#111', -0.4);
+      box(ctx, v, parts, -10.6, -10, -0.4, 0.4, 6.5, 11, '#f8fafc');
+      blob(ctx, v, parts, [-10.3, 0, 12], 2.2, '#c084fc', '#111', -0.3);
+      for (const r of [-4.5, 4.5]) blob(ctx, v, parts, [0, r, 7], 0.9, '#fde68a');
+      break;
+    case 'pickup':
+      // Raised truck bed with a roll bar.
+      box(ctx, v, parts, -12, -7.5, -6.8, 6.8, 2.2, 7.8, '#e2e8f0');
+      box(ctx, v, parts, -8, -7.2, -6.2, 6.2, 7.8, 11.5, '#475569');
+      box(ctx, v, parts, 10, 11.6, -6.8, 6.8, 1.6, 3.4, '#475569');
+      break;
     case 'lantern':
       blob(ctx, v, parts, [-10.5, 4.5, 10], 1.8, '#fbbf24', '#7c2d12', -0.2);
       box(ctx, v, parts, -10.6, -10.2, 4.3, 4.7, 6.5, 9, '#5b3a29');
@@ -928,6 +1025,7 @@ function drawPortrait(ctx: Ctx2D, id: RacerId, happy: boolean) {
     ctx.fill();
   }
   drawHairFront(ctx, 64, 60, R, look, 1, 0);
+  if (look.bow) drawBow(ctx, 64 + R * 0.65, 60 - R * 0.85, R, look.bow);
   if (look.hat) drawWitchHat(ctx, 64, 60 - R * 0.75, R, look.hat, id === 'drica' ? -0.3 : 0.2);
 }
 
@@ -1300,6 +1398,31 @@ function itemBox(ctx: Ctx2D, phase: number) {
   ctx.restore();
 }
 
+const BEACH_BALL_STRIPES = ['#ef4444', '#f8fafc', '#facc15', '#f8fafc', '#3b82f6', '#f8fafc'];
+
+/** Striped beach ball (Coconut Boardwalk's rolling hazard). */
+function drawBeachBall(ctx: Ctx2D, x: number, y: number, r: number, spin: number): void {
+  const n = BEACH_BALL_STRIPES.length;
+  for (let i = 0; i < n; i++) {
+    const a0 = spin + (i / n) * Math.PI * 2;
+    ctx.fillStyle = BEACH_BALL_STRIPES[i];
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, r, a0, a0 + (Math.PI * 2) / n);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = Math.max(1, r * 0.12);
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 export function drawObjectFrame(ctx: Ctx2D, frame: WorldFrame): void {
   ctx.lineJoin = 'round';
   switch (frame) {
@@ -1315,6 +1438,9 @@ export function drawObjectFrame(ctx: Ctx2D, frame: WorldFrame): void {
     case 'coin_spin_2':
       ellipse(ctx, 64, 64, 14, 40);
       fillStroke(ctx, '#eab308', '#111', 4);
+      return;
+    case 'beach_ball':
+      drawBeachBall(ctx, 64, 66, 54, -0.4);
       return;
     case 'soccer_ball':
       circle(ctx, 64, 66, 54);

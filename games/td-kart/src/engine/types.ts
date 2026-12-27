@@ -14,16 +14,19 @@ export type RacerId =
   | 'maris'
   | 'astephanie'
   | 'mariana'
+  | 'alessia'
+  | 'liana'
+  | 'mateus'
   | 'kafladidristemarmaris';
 
 export type TrackId =
-  | 'bias_pitch'
+  | 'soccer_pitch'
   | 'marigold_hollow'
   | 'coconut_boardwalk'
   | 'espresso_boulevard'
   | 'morro_sprint'
   | 'circuit_plaza'
-  | 'sertao_dustway'
+  | 'rural_lands'
   | 'thunderboard_speedway'
   | 'frost_ring_arena'
   | 'critical_roll_keep'
@@ -86,6 +89,8 @@ export type RacerSpec = {
   homeTrack: TrackId;
   cup: CupId;
   isSecretBoss?: boolean;
+  /** Extended Roster friend: only races when the hub's Extended roster switch is on. */
+  extended?: boolean;
   stats: Stats;
   bossStats?: Stats;
   kartTheme: string;
@@ -142,6 +147,8 @@ export type HazardDef = {
 export type PropKind =
   // Objects sheet (shared or long-standing).
   | 'soccer_ball'
+  // Cup 1 props sheet: Coconut Boardwalk's rolling hazard (never placed as scenery).
+  | 'beach_ball'
   | 'd20_pillar'
   | 'coffee_cup'
   | 'utility_pole'
@@ -223,7 +230,10 @@ export type FlyoverDef = { from: number; to: number; peak: number };
 export type TrackDefinition = {
   id: TrackId;
   name: string;
-  /** The friend whose course it is (and whom a top-3 GP finish recruits); none yet on some courses. */
+  /**
+   * The friend whose course it is (and whom a top-3 GP finish recruits). Extended Roster owners only
+   * count with that roster on (see `trackOwner`); in Classic their courses are ownerless.
+   */
   ownerId?: RacerId;
   cup: CupId;
   laps: number;

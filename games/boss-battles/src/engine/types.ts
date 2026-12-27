@@ -1,5 +1,7 @@
 /** Strict engine types for Boss Battles (spec §11, extended for the full fight simulation). */
 
+import type { RosterMode } from '@shared/rosterMode';
+
 export type CharacterId =
   | 'didigo'
   | 'bia'
@@ -10,6 +12,9 @@ export type CharacterId =
   | 'astephanie'
   | 'maris'
   | 'flaviane'
+  | 'alessia'
+  | 'liana'
+  | 'mateus'
   | 'kafladidristemarmaris';
 
 export type RegularId = Exclude<CharacterId, 'kafladidristemarmaris'>;
@@ -186,7 +191,8 @@ export type Projectile = {
   dead: boolean;
 };
 
-export type ZoneKind = 'electric' | 'tremor' | 'puddle' | 'spotlight' | 'band' | 'wave' | 'lava';
+/** `spotlight` and `gum` only slow the hero; every other zone hurts. */
+export type ZoneKind = 'electric' | 'tremor' | 'puddle' | 'spotlight' | 'band' | 'wave' | 'lava' | 'gum';
 
 export type Zone = {
   id: number;
@@ -245,6 +251,9 @@ export type ArenaId =
   | 'vault'
   | 'studio'
   | 'cafe'
+  | 'circus'
+  | 'candyland'
+  | 'alley'
   | 'chaos_castle';
 
 /** `boss_down` is a regular boss's knockout animation, played before `won`. */
@@ -362,4 +371,6 @@ export type SaveData = {
   bossDefeated: boolean;
   unlockAllPartyMode: boolean;
   muted: boolean;
+  /** The roster this save was started in (Extended adds Alessia, Liana and Mateus and three branch nodes). */
+  rosterMode: RosterMode;
 };

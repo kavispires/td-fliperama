@@ -81,10 +81,12 @@ export function isCupUnlocked(
 export interface CupRun {
   cup: CardId;
   accuracies: number[];
+  /** Liana's forgives spent on the stages cleared so far. */
+  forgiven: number;
 }
 
 export function startCup(cup: CardId): CupRun {
-  return { cup, accuracies: [] };
+  return { cup, accuracies: [], forgiven: 0 };
 }
 
 /** The stage the run plays next (the last one again once the run is complete). */
@@ -97,7 +99,7 @@ export function isRunComplete(run: CupRun): boolean {
   return run.accuracies.length >= cupDef(run.cup).stages.length;
 }
 
-/** Records a cleared stage; a failed stage leaves the run as it is, to be retried. */
-export function clearRunStage(run: CupRun, accuracy: number): CupRun {
-  return isRunComplete(run) ? run : { ...run, accuracies: [...run.accuracies, accuracy] };
+/** Records a cleared stage (and the forgives spent through it); a failed stage leaves the run as it is, to be retried. */
+export function clearRunStage(run: CupRun, accuracy: number, forgiven = run.forgiven): CupRun {
+  return isRunComplete(run) ? run : { ...run, accuracies: [...run.accuracies, accuracy], forgiven };
 }

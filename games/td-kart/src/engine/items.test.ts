@@ -35,7 +35,7 @@ import { getTrack, isRoadSurface, makeProbe, probeTrack } from './tracks';
 import type { GameEvent, ItemType, KartState, RaceState } from './types';
 
 /** An 8-kart race on Espresso Boulevard (walled) with everyone parked far apart. */
-function setup(trackId: 'espresso_boulevard' | 'bias_pitch' = 'espresso_boulevard') {
+function setup(trackId: 'espresso_boulevard' | 'soccer_pitch' = 'espresso_boulevard') {
   const state = racing(makeRace({ trackId }));
   const track = getTrack(trackId);
   state.karts.forEach((k, i) => {

@@ -1,4 +1,5 @@
-import { FIGHTER_IDS, FIGHTERS } from './fighters';
+import type { RosterMode } from '@shared/rosterMode';
+import { ALL_FIGHTER_IDS, FIGHTERS, rosterFighterIds } from './fighters';
 import { randomInt } from './prng';
 import type { FighterId, OpponentId, StageId } from './types';
 
@@ -26,13 +27,23 @@ const HOME_NAMES: Record<FighterId, string> = {
   drica: 'Pumpkin Hollow',
   astephanie: '$1.99 Store',
   maris: 'Sunrise Pilates Loft',
-  bia: 'Floodlit Soccer Pitch',
+  bia: 'Big Top Circus',
+  alessia: 'Floodlit Soccer Pitch',
+  liana: 'Sunny Playground',
+  mateus: "Kids' Hospital Clinic",
 };
 
-export const HOME_STAGES: StageInfo[] = FIGHTER_IDS.map((id) => ({
+/** Every friend's home stage (the Extended Roster's three included). */
+export const HOME_STAGES: StageInfo[] = ALL_FIGHTER_IDS.map((id) => ({
   id,
   name: `${HOME_NAMES[id]} · ${FIGHTERS[id].name}`,
 }));
+
+/** Home stages on offer: the Extended Roster's three are hidden in Classic. */
+export function homeStages(mode: RosterMode): StageInfo[] {
+  const ids = rosterFighterIds(mode);
+  return HOME_STAGES.filter((stage) => (ids as readonly StageId[]).includes(stage.id));
+}
 
 export const EXTRA_STAGES: StageInfo[] = [
   { id: 'canopy', name: 'Canopy Groove' },
@@ -54,11 +65,16 @@ export interface LadderMatch {
 }
 
 /** Keep earned unlocks in save order, then list future recruits in a stable order. */
-export function fighterUnlockOrder(starter: FighterId, unlocked: readonly FighterId[]): FighterId[] {
-  const earned = [...new Set([starter, ...unlocked])];
-  const holder = { rngState: ((FIGHTER_IDS.indexOf(starter) + 1) * 0x9e3779b9) >>> 0 };
+export function fighterUnlockOrder(
+  starter: FighterId,
+  unlocked: readonly FighterId[],
+  mode: RosterMode = 'classic',
+): FighterId[] {
+  const ids = rosterFighterIds(mode);
+  const earned = [...new Set([starter, ...unlocked])].filter((id) => ids.includes(id));
+  const holder = { rngState: ((ALL_FIGHTER_IDS.indexOf(starter) + 1) * 0x9e3779b9) >>> 0 };
   // Shuffle the full roster first so gaining a recruit never reorders the remaining slots.
-  const shuffled = FIGHTER_IDS.filter((id) => id !== starter);
+  const shuffled = ids.filter((id) => id !== starter);
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = randomInt(holder, i + 1);
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
@@ -66,7 +82,7 @@ export function fighterUnlockOrder(starter: FighterId, unlocked: readonly Fighte
   return [...earned, ...shuffled.filter((id) => !earned.includes(id))];
 }
 
-/** The seven other friends, the fusion rival, then the final boss. */
+/** Every other friend in `rosterOrder` (8 classic, 11 Extended), the fusion rival, then the final boss. */
 export function buildLadder(playerId: FighterId, rosterOrder: readonly FighterId[]): LadderMatch[] {
   const matches: LadderMatch[] = rosterOrder
     .filter((id) => id !== playerId)

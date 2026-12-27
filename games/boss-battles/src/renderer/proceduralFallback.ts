@@ -32,9 +32,24 @@ type HairStyle =
   | 'tousled_curls'
   | 'ringlets'
   | 'asym_curls'
-  | 'long_layered';
+  | 'long_layered'
+  | 'ponytail_puff'
+  | 'cheek_bow'
+  | 'bald';
 
-type Prop = 'cables' | 'soccer' | 'd20' | 'mic' | 'broom' | 'parasol' | 'cards' | 'ball' | 'mug';
+type Prop =
+  | 'cables'
+  | 'soccer'
+  | 'd20'
+  | 'mic'
+  | 'broom'
+  | 'parasol'
+  | 'cards'
+  | 'ball'
+  | 'mug'
+  | 'pins'
+  | 'lollipop'
+  | 'fists';
 
 export type Look = {
   skin: string;
@@ -54,7 +69,7 @@ export type Look = {
   snuggie?: string;
   sash?: string;
   belt?: string;
-  hat?: { color: string; band: string };
+  hat?: { color: string; band: string; top?: boolean };
   glasses?: boolean;
   beard?: boolean;
   scowl?: boolean;
@@ -67,6 +82,10 @@ export type Look = {
   cables?: boolean;
   /** Always in hand. */
   mug?: boolean;
+  /** Bow colour for the `cheek_bow` hair style. */
+  bow?: string;
+  /** Body scale [width, height] around the feet (Liana is small, Mateus is big). */
+  build?: [number, number];
   prop: Prop;
 };
 
@@ -89,12 +108,14 @@ export const LOOKS: Record<CharacterId, Look> = {
     skin: '#e8b48a',
     hair: '#111111',
     hairStyle: 'bob_bangs',
-    shirt: '#1d4ed8',
+    shirt: '#dc2626',
     shirtDetail: 'stars',
-    pants: '#1e293b',
-    shorts: true,
-    shoes: '#f8fafc',
-    prop: 'soccer',
+    jacket: '#2563eb',
+    belt: '#facc15',
+    pants: '#f8fafc',
+    shoes: '#111111',
+    hat: { color: '#1e3a8a', band: '#dc2626', top: true },
+    prop: 'pins',
   },
   marcelo: {
     skin: '#efc19b',
@@ -183,6 +204,44 @@ export const LOOKS: Record<CharacterId, Look> = {
     grin: true,
     mug: true,
     prop: 'mug',
+  },
+  alessia: {
+    skin: '#8d5a3b',
+    hair: '#1c120c',
+    hairStyle: 'ponytail_puff',
+    shirt: '#ec4899',
+    shirtDetail: 'stars',
+    pants: '#f8fafc',
+    shorts: true,
+    shoes: '#a3e635',
+    grin: true,
+    prop: 'soccer',
+  },
+  liana: {
+    skin: '#9a6440',
+    hair: '#2a1a10',
+    hairStyle: 'cheek_bow',
+    bow: '#d8b4fe',
+    shirt: '#f9a8d4',
+    shirtDetail: 'floral',
+    pants: '#d8b4fe',
+    shorts: true,
+    shoes: '#f472b6',
+    blush: true,
+    grin: true,
+    build: [0.92, 0.8],
+    prop: 'lollipop',
+  },
+  mateus: {
+    skin: '#c58c5c',
+    hair: '#2b1d14',
+    hairStyle: 'bald',
+    shirt: '#f8fafc',
+    pants: '#6b7280',
+    shoes: '#1f2937',
+    beard: true,
+    build: [1.22, 1.06],
+    prop: 'fists',
   },
   kafladidristemarmaris: {
     skin: '#dba57c',
@@ -398,7 +457,20 @@ function drawHairBack(ctx: Ctx2D, look: Look, hx: number, hy: number): void {
         fillStroke(ctx, look.hair);
       }
       break;
+    case 'ponytail_puff':
+      // A tall puff of curls on top, tied off above the head.
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        circle(ctx, hx - 4 + Math.cos(a) * 9, hy - r - 12 + Math.sin(a) * 8, 8);
+        fillStroke(ctx, look.hair);
+      }
+      break;
+    case 'cheek_bow':
+      roundRectPath(ctx, hx - r - 3, hy - 8, r * 2 - 4, r + 6, 8);
+      fillStroke(ctx, look.hair);
+      break;
     case 'short_wavy':
+    case 'bald':
       break;
   }
 }
@@ -406,7 +478,14 @@ function drawHairBack(ctx: Ctx2D, look: Look, hx: number, hy: number): void {
 function drawHairFront(ctx: Ctx2D, look: Look, hx: number, hy: number, back: boolean): void {
   const r = HEAD_R;
   ctx.save();
-  if (back) {
+  if (look.hairStyle === 'bald') {
+    // Just a shine on the scalp.
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(hx, hy, r - 4, Math.PI * 1.2, Math.PI * 1.45);
+    ctx.stroke();
+  } else if (back) {
     circle(ctx, hx, hy, r + 1);
     fillStroke(ctx, look.hair);
   } else {
@@ -450,6 +529,23 @@ function drawHairFront(ctx: Ctx2D, look: Look, hx: number, hy: number, back: boo
         circle(ctx, hx - 8 + i * 7, hy - r + 3, 6);
         fillStroke(ctx, look.hair, '#111', 1.5);
       }
+    } else if (look.hairStyle === 'ponytail_puff') {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(hx - 8, hy - r - 4, 8, 4);
+    } else if (look.hairStyle === 'cheek_bow') {
+      roundRectPath(ctx, hx - 2, hy - r + 2, r + 2, 9, 4);
+      fillStroke(ctx, look.hair);
+      const bow = look.bow ?? '#f472b6';
+      for (const dx of [-7, 7]) {
+        ctx.beginPath();
+        ctx.moveTo(hx - 6, hy - r - 2);
+        ctx.lineTo(hx - 6 + dx, hy - r - 8);
+        ctx.lineTo(hx - 6 + dx, hy - r + 4);
+        ctx.closePath();
+        fillStroke(ctx, bow, '#111', 1.5);
+      }
+      circle(ctx, hx - 6, hy - r - 2, 3);
+      fillStroke(ctx, shade(bow, -0.2), '#111', 1.5);
     } else if (look.hairStyle === 'short_wavy') {
       ctx.beginPath();
       ctx.moveTo(hx - 6, hy - r + 2);
@@ -620,7 +716,21 @@ function drawFace(ctx: Ctx2D, look: Look, hx: number, hy: number, pose: Pose): v
   }
 }
 
-function drawHat(ctx: Ctx2D, hat: { color: string; band: string }, hx: number, hy: number): void {
+function drawHat(ctx: Ctx2D, hat: NonNullable<Look['hat']>, hx: number, hy: number): void {
+  if (hat.top) {
+    // Bia's ringmaster top hat.
+    ctx.save();
+    ctx.translate(hx + 1, hy - 14);
+    ctx.rotate(0.1);
+    ellipse(ctx, 0, 0, 20, 4.5);
+    fillStroke(ctx, hat.color);
+    roundRectPath(ctx, -12, -24, 24, 24, 2);
+    fillStroke(ctx, hat.color);
+    ctx.fillStyle = hat.band;
+    ctx.fillRect(-12, -7, 24, 5);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.translate(hx + 2, hy - 13);
   ctx.rotate(0.18);
@@ -722,6 +832,31 @@ function drawProp(ctx: Ctx2D, look: Look, x: number, y: number, mode: Pose['prop
         fillStroke(ctx, '#111111', '#525252', 2);
       }
       break;
+    case 'pins':
+      if (mode === 'special' || mode === 'throw')
+        for (let i = 0; i < 3; i++)
+          paintItemFrame(ctx, 'proj_pin', x + 2 + (i - 1) * 9, y - 14 - (i % 2) * 8, 0.12);
+      break;
+    case 'lollipop':
+      if (mode === 'special' || mode === 'hold') {
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x, y + 2);
+        ctx.lineTo(x, y - 18);
+        ctx.stroke();
+        circle(ctx, x, y - 24, 8);
+        fillStroke(ctx, '#d8b4fe', '#111', 1.5);
+        ctx.strokeStyle = '#f9a8d4';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y - 24, 4, 0, Math.PI * 1.5);
+        ctx.stroke();
+      }
+      break;
+    case 'fists':
+      if (mode === 'special') paintItemFrame(ctx, 'proj_haymaker', x + 10, y - 2, 0.2);
+      break;
     case 'broom':
     case 'mug':
       break;
@@ -758,7 +893,7 @@ function drawBroom(ctx: Ctx2D, x: number, y: number): void {
 export function drawFigure(ctx: Ctx2D, look: Look, pose: Pose, ox = FOOT_X, oy = FOOT_Y, scale = 1): void {
   ctx.save();
   ctx.translate(ox, oy);
-  ctx.scale(scale, scale);
+  ctx.scale(scale * (look.build?.[0] ?? 1), scale * (look.build?.[1] ?? 1));
   const crouch = pose.crouch ?? 0;
   const bob = pose.bob ?? 0;
   if (pose.rot) {
@@ -1139,7 +1274,7 @@ function paintCell(ctx: Ctx2D, index: number, draw: () => void): void {
 
 const THROW_ITEMS: Record<CharacterId, ItemFrame> = {
   didigo: 'proj_bolt',
-  bia: 'proj_soccer',
+  bia: 'proj_pin',
   marcelo: 'proj_d20',
   kavis: 'proj_note',
   drica: 'proj_star',
@@ -1147,6 +1282,9 @@ const THROW_ITEMS: Record<CharacterId, ItemFrame> = {
   astephanie: 'proj_card',
   maris: 'proj_ring',
   flaviane: 'proj_mug',
+  alessia: 'proj_soccer',
+  liana: 'proj_gumball',
+  mateus: 'proj_haymaker',
   kafladidristemarmaris: 'proj_chaos',
 };
 
@@ -1748,6 +1886,109 @@ export function paintItemFrame(ctx: Ctx2D, frame: ItemFrame, x: number, y: numbe
       ctx.fillStyle = frame === 'fx_crit' ? '#facc15' : '#fde047';
       ctx.fillText(frame === 'fx_crit' ? 'CRIT!' : '+500', 0, 0);
       break;
+    case 'proj_pin':
+      ctx.rotate(Math.PI / 6);
+      ctx.beginPath();
+      ctx.moveTo(0, -36);
+      ctx.quadraticCurveTo(12, -30, 8, -16);
+      ctx.quadraticCurveTo(4, -8, 12, 12);
+      ctx.quadraticCurveTo(14, 34, 0, 36);
+      ctx.quadraticCurveTo(-14, 34, -12, 12);
+      ctx.quadraticCurveTo(-4, -8, -8, -16);
+      ctx.quadraticCurveTo(-12, -30, 0, -36);
+      ctx.closePath();
+      fillStroke(ctx, '#f8fafc', '#111', lw);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-7, -14, 14, 5);
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(-12, 14, 24, 5);
+      break;
+    case 'proj_gumball':
+      circle(ctx, 0, 0, 30);
+      fillStroke(ctx, '#f472b6', '#111', lw);
+      circle(ctx, -10, -10, 8);
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.fill();
+      break;
+    case 'proj_haymaker':
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 8;
+      for (const r of [20, 30, 40]) {
+        ctx.beginPath();
+        ctx.arc(-20, 0, r, -Math.PI / 3, Math.PI / 3);
+        ctx.stroke();
+      }
+      roundRectPath(ctx, -12, -16, 30, 32, 10);
+      fillStroke(ctx, '#c08a6a', '#111', lw);
+      ctx.strokeStyle = '#111';
+      ctx.lineWidth = 2;
+      for (const dy of [-6, 2]) {
+        ctx.beginPath();
+        ctx.moveTo(6, dy);
+        ctx.lineTo(18, dy);
+        ctx.stroke();
+      }
+      break;
+    case 'cannonball':
+      circle(ctx, 0, 0, 34);
+      fillStroke(ctx, '#1f2937', '#000', lw);
+      circle(ctx, -12, -12, 9);
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.fill();
+      break;
+    case 'balloon':
+      ctx.strokeStyle = '#e5e7eb';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 24);
+      ctx.quadraticCurveTo(8, 36, 0, 48);
+      ctx.stroke();
+      ellipse(ctx, 0, -6, 26, 30);
+      fillStroke(ctx, '#ef4444', '#111', lw);
+      ctx.fillStyle = '#111';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('!', 0, -4);
+      break;
+    case 'gum_blob':
+      ellipse(ctx, 0, 6, 30, 20);
+      fillStroke(ctx, '#f9a8d4', '#111', lw);
+      circle(ctx, 12, -8, 10);
+      fillStroke(ctx, '#fbcfe8', '#111', 3);
+      break;
+    case 'tire':
+      circle(ctx, 0, 0, 34);
+      fillStroke(ctx, '#18181b', '#000', lw);
+      circle(ctx, 0, 0, 16);
+      fillStroke(ctx, '#9ca3af', '#111', 3);
+      ctx.strokeStyle = '#3f3f46';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 24, Math.sin(a) * 24);
+        ctx.lineTo(Math.cos(a) * 32, Math.sin(a) * 32);
+        ctx.stroke();
+      }
+      break;
+    case 'brick':
+      ctx.rotate(-0.2);
+      roundRectPath(ctx, -32, -16, 64, 32, 3);
+      fillStroke(ctx, '#b45309', '#111', lw);
+      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-32, 0);
+      ctx.lineTo(32, 0);
+      ctx.moveTo(0, -16);
+      ctx.lineTo(0, 0);
+      ctx.moveTo(-16, 0);
+      ctx.lineTo(-16, 16);
+      ctx.moveTo(16, 0);
+      ctx.lineTo(16, 16);
+      ctx.stroke();
+      break;
     case 'steam_puff':
       ctx.fillStyle = 'rgba(255,255,255,0.92)';
       ctx.strokeStyle = 'rgba(148,163,184,0.8)';
@@ -1874,7 +2115,8 @@ export function paintTemplate(
 
 /** Floating platforms stand on the line a quarter of the way down; other props fill their whole cell. */
 function propGuideY(frame: string): number | null {
-  if (frame.startsWith('zone_') || ['crate', 'goal', 'speaker', 'stack'].includes(frame)) return null;
+  if (frame.startsWith('zone_') || ['crate', 'goal', 'speaker', 'stack', 'trampoline', 'car'].includes(frame))
+    return null;
   return (SHEET_LAYOUTS.props.frames as readonly string[]).includes(frame) ? CELL * 0.25 : null;
 }
 

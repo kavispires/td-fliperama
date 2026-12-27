@@ -1,7 +1,8 @@
 /** Save-data rules (spec §2, §11.5): unlocks, stage progress and best scores. Pure, so tests cover it. */
 
+import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
 import { BOSSES } from './bosses';
-import { byName, CHARACTER_IDS, STARTER } from './characters';
+import { ALL_CHARACTER_IDS, byName, charactersFor, EXTENDED_CHARACTER_IDS, STARTER } from './characters';
 import { TONIC_MAX } from './constants';
 import { ENEMIES, REGULAR_ENEMIES } from './enemies';
 import { shuffle } from './prng';
@@ -11,40 +12,60 @@ import type { BossId, CharacterId, EnemyKind, HeroStats, HordeBossId, SaveData }
 /** The stages' built-in cage order (Stages 1–8). */
 const DEFAULT_ORDER = STAGES.flatMap((stage) => (stage.rescues ? [stage.rescues] : []));
 
-/** The built-in order with `starter` swapped out for Flaviane (older saves had no shuffled order). */
-export function defaultRescueOrder(starter: CharacterId): CharacterId[] {
-  return DEFAULT_ORDER.map((id) => (id === starter ? STARTER : id));
+/**
+ * The built-in order with `starter` swapped out for Flaviane (older saves had no shuffled order); the
+ * Extended Roster appends its three friends.
+ */
+export function defaultRescueOrder(starter: CharacterId, mode: RosterMode = 'classic'): CharacterId[] {
+  const order = mode === 'extended' ? [...DEFAULT_ORDER, ...EXTENDED_CHARACTER_IDS] : DEFAULT_ORDER;
+  return order.map((id) => (id === starter ? STARTER : id));
 }
 
-/** "Who are you?": `who` starts free and alone; the other eight are shuffled into the stages' cages. */
-export function newSave(who: CharacterId, seed: number): SaveData {
+/** Stages 2, 5 and 8 cage two friends on the Extended Roster (1 starter + 11 rescued). */
+export const DOUBLE_RESCUE_STAGES: readonly number[] = [1, 4, 7];
+
+/** Where each rescue stage's friends sit in `rescueOrder`: `[start, count]`, or null for the tower. */
+function rescueSlot(mode: RosterMode, stage: number): [number, number] | null {
+  if (!STAGES[stage]?.rescues) return null;
+  const doubles = mode === 'extended' ? DOUBLE_RESCUE_STAGES : [];
+  const start = stage + doubles.filter((d) => d < stage).length;
+  return [start, doubles.includes(stage) ? 2 : 1];
+}
+
+/** "Who are you?": `who` starts free and alone; the others are shuffled into the stages' cages. */
+export function newSave(who: CharacterId, seed: number, mode: RosterMode = 'classic'): SaveData {
   const holder = { rngState: seed | 0 };
   return {
-    ...emptySave(),
+    ...emptySave(mode),
     who,
     rescueOrder: shuffle(
       holder,
-      CHARACTER_IDS.filter((id) => id !== who),
+      charactersFor(mode).filter((id) => id !== who),
     ),
     unlockedCharacters: [who],
     selectedCharacter: who,
   };
 }
 
-/** The friend caged at the end of `stage` on this save, or null for the tower. */
-export function stageRescue(save: SaveData, stage: number): CharacterId | null {
-  return STAGES[stage]?.rescues ? (save.rescueOrder[stage] ?? null) : null;
+/** The friends caged at the end of `stage` on this save (one, or two on a double stage); none for the tower. */
+export function stageRescue(
+  save: Pick<SaveData, 'rescueOrder' | 'rosterMode'>,
+  stage: number,
+): CharacterId[] {
+  const slot = rescueSlot(save.rosterMode, stage);
+  return slot ? save.rescueOrder.slice(slot[0], slot[0] + slot[1]) : [];
 }
 
 /** The stage (1-based) whose cage holds `id` on this save, or 0 for the starter. */
 export function rescueStageOf(save: SaveData, id: CharacterId): number {
-  return save.rescueOrder.indexOf(id) + 1;
+  return STAGES.findIndex((_, stage) => stageRescue(save, stage).includes(id)) + 1;
 }
 
-export function emptySave(): SaveData {
+export function emptySave(mode: RosterMode = 'classic'): SaveData {
   return {
     who: null,
-    rescueOrder: defaultRescueOrder(STARTER),
+    rosterMode: mode,
+    rescueOrder: defaultRescueOrder(STARTER, mode),
     unlockedCharacters: [STARTER],
     selectedCharacter: STARTER,
     highestUnlockedStage: 0,
@@ -60,31 +81,31 @@ export function emptySave(): SaveData {
 }
 
 const isCharacter = (value: unknown): value is CharacterId =>
-  typeof value === 'string' && (CHARACTER_IDS as readonly string[]).includes(value);
+  typeof value === 'string' && (ALL_CHARACTER_IDS as readonly string[]).includes(value);
 
 const isStage = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= FINAL_STAGE;
 
 /** Repairs an older, partial or hand-edited save (every field gets a safe default). */
 export function sanitizeSave(raw: unknown): SaveData {
-  const base = emptySave();
-  if (!raw || typeof raw !== 'object') return base;
+  if (!raw || typeof raw !== 'object') return emptySave();
   const data = raw as Partial<Record<keyof SaveData, unknown>>;
-  const who = isCharacter(data.who) ? data.who : null;
+  const rosterMode = savedRosterMode(data.rosterMode);
+  const roster = charactersFor(rosterMode);
+  const who = isCharacter(data.who) && roster.includes(data.who) ? data.who : null;
   const starter = who ?? STARTER;
-  const others = CHARACTER_IDS.filter((id) => id !== starter);
+  const others = roster.filter((id) => id !== starter);
   const order = Array.isArray(data.rescueOrder) ? data.rescueOrder : [];
   const rescueOrder =
     order.length === others.length && others.every((id) => order.includes(id))
       ? (order as CharacterId[])
-      : defaultRescueOrder(starter);
+      : defaultRescueOrder(starter, rosterMode);
   const cleared = Array.isArray(data.clearedStages)
     ? [...new Set(data.clearedStages.filter(isStage))].sort()
     : [];
   // Friends are unlocked by their own cage: the starter plus whoever the cleared stages freed.
-  const unlockedCharacters = CHARACTER_IDS.filter(
-    (id) => id === starter || cleared.some((stage) => rescueOrder[stage] === id),
-  );
+  const freed = cleared.flatMap((stage) => stageRescue({ rescueOrder, rosterMode }, stage));
+  const unlockedCharacters = roster.filter((id) => id === starter || freed.includes(id));
   const scores: Record<number, number> = {};
   if (data.bestScores && typeof data.bestScores === 'object') {
     for (const [key, value] of Object.entries(data.bestScores)) {
@@ -96,6 +117,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   const selected = isCharacter(data.selectedCharacter) ? data.selectedCharacter : starter;
   return {
     who,
+    rosterMode,
     rescueOrder,
     unlockedCharacters,
     selectedCharacter: unlockedCharacters.includes(selected) ? selected : starter,
@@ -142,15 +164,14 @@ export function addHeroStats(save: SaveData, id: CharacterId, run: HeroStats): S
 
 /** Party Mode plays with every friend and stage unlocked without touching the real progress. */
 export function playableCharacters(save: SaveData): CharacterId[] {
-  return save.unlockAllPartyMode
-    ? [...CHARACTER_IDS]
-    : CHARACTER_IDS.filter((id) => save.unlockedCharacters.includes(id));
+  const roster = charactersFor(save.rosterMode);
+  return save.unlockAllPartyMode ? [...roster] : roster.filter((id) => save.unlockedCharacters.includes(id));
 }
 
 /** The character-select grid: playable friends by name, then locked ones in the order their cages come. */
 export function rosterOrder(save: SaveData): CharacterId[] {
   const open = playableCharacters(save);
-  const locked = CHARACTER_IDS.filter((id) => !open.includes(id));
+  const locked = charactersFor(save.rosterMode).filter((id) => !open.includes(id));
   return [
     ...[...open].sort(byName),
     ...locked.sort((a, b) => rescueStageOf(save, a) - rescueStageOf(save, b)),
@@ -163,8 +184,8 @@ export function isStageUnlocked(save: SaveData, stage: number): boolean {
 
 export type ClearOutcome = {
   save: SaveData;
-  /** The friend whose cage was smashed, and whether they joined just now. */
-  rescued: CharacterId | null;
+  /** The friends whose cage was smashed (none for the tower), and whether any joined just now. */
+  rescued: CharacterId[];
   newlyUnlocked: boolean;
   newBest: boolean;
   /** The last stage was cleared for the first time. */
@@ -177,15 +198,14 @@ export type ClearOutcome = {
  */
 export function applyStageClear(save: SaveData, stage: number, score: number): ClearOutcome {
   const rescued = stageRescue(save, stage);
-  const newlyUnlocked = !!rescued && !save.unlockedCharacters.includes(rescued);
+  const newlyUnlocked = rescued.some((id) => !save.unlockedCharacters.includes(id));
   const prevBest = save.bestScores[stage] ?? 0;
   const firstClear = !save.clearedStages.includes(stage);
   const next: SaveData = {
     ...save,
-    unlockedCharacters:
-      newlyUnlocked && rescued
-        ? CHARACTER_IDS.filter((id) => id === rescued || save.unlockedCharacters.includes(id))
-        : save.unlockedCharacters,
+    unlockedCharacters: newlyUnlocked
+      ? ALL_CHARACTER_IDS.filter((id) => rescued.includes(id) || save.unlockedCharacters.includes(id))
+      : save.unlockedCharacters,
     clearedStages: firstClear ? [...save.clearedStages, stage].sort((a, b) => a - b) : save.clearedStages,
     highestUnlockedStage: Math.max(save.highestUnlockedStage, Math.min(FINAL_STAGE, stage + 1)),
     bestScores: score > prevBest ? { ...save.bestScores, [stage]: score } : save.bestScores,

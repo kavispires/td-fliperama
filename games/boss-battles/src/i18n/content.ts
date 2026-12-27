@@ -9,7 +9,7 @@ import type { ArenaId, CharacterId } from '../engine/types';
  */
 const THEMES_PT: Record<CharacterId, string> = {
   didigo: 'Eletricidade / Cabos',
-  bia: 'Bolas de futebol',
+  bia: 'Circo / Mestre de Picadeiro',
   marcelo: 'D&D / Fantasia',
   kavis: 'Voz & Canto',
   drica: 'Bruxa',
@@ -17,12 +17,15 @@ const THEMES_PT: Record<CharacterId, string> = {
   astephanie: 'Cartas & Colecionáveis',
   maris: 'Pilates',
   flaviane: 'Glamour + Caneca',
+  alessia: 'Bolas de futebol',
+  liana: 'Doces & Pirulitos',
+  mateus: 'Peso-pesado brigão',
   kafladidristemarmaris: 'Caos (todos os 9)',
 };
 
 const PROJECTILES_PT: Record<CharacterId, string> = {
   didigo: 'Faísca de Tomada',
-  bia: 'Bola de Futebol',
+  bia: 'Pino de Malabares',
   marcelo: 'd20 Rolante',
   kavis: 'Nota Crescendo',
   drica: 'Estrela Enfeitiçada',
@@ -30,6 +33,9 @@ const PROJECTILES_PT: Record<CharacterId, string> = {
   astephanie: 'Carta Holográfica',
   maris: 'Anel de Pilates',
   flaviane: 'Caneca Fumegante',
+  alessia: 'Bola de Futebol',
+  liana: 'Chiclete Saltitante',
+  mateus: 'Onda de Soco',
   kafladidristemarmaris: 'Tiro do Caos',
 };
 
@@ -44,6 +50,9 @@ const ARENAS: Record<Language, Record<ArenaId, string>> = {
     vault: 'The Hoard Vault',
     studio: 'Pilates Studio',
     cafe: 'Velvet Glam Café',
+    circus: 'The Big Top',
+    candyland: 'Lollipop Candy Land',
+    alley: 'Back Alley',
     chaos_castle: 'The Chaos Castle',
   },
   pt: {
@@ -56,6 +65,9 @@ const ARENAS: Record<Language, Record<ArenaId, string>> = {
     vault: 'Cofre do Acervo',
     studio: 'Estúdio de Pilates',
     cafe: 'Café Glamour de Veludo',
+    circus: 'A Lona do Circo',
+    candyland: 'Terra dos Pirulitos',
+    alley: 'Beco dos Fundos',
     chaos_castle: 'O Castelo do Caos',
   },
 };

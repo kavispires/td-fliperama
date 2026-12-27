@@ -14,7 +14,18 @@ export type Motion = readonly [MotionDir, MotionDir] | readonly [MotionDir, Moti
 export type Dir = MotionDir | 'U';
 
 export type FighterId =
-  'kavis' | 'flaviane' | 'marcelo' | 'mariana' | 'didigo' | 'drica' | 'astephanie' | 'maris' | 'bia';
+  | 'kavis'
+  | 'flaviane'
+  | 'marcelo'
+  | 'mariana'
+  | 'didigo'
+  | 'drica'
+  | 'astephanie'
+  | 'maris'
+  | 'bia'
+  | 'alessia'
+  | 'liana'
+  | 'mateus';
 
 export type CombatantId = FighterId | 'fusion';
 export type OpponentId = CombatantId | 'boss';
@@ -86,7 +97,9 @@ export type ProjectileStyle =
   | 'shockwave'
   | 'beam'
   | 'sneeze'
-  | 'ball';
+  | 'ball'
+  | 'club'
+  | 'gumball';
 
 export type SpecialEffect =
   | {
@@ -171,7 +184,17 @@ export interface SpecialInput {
 }
 
 export type HairStyle =
-  'afro' | 'long_straight' | 'med_curly' | 'long_wavy' | 'short' | 'shoulder' | 'strands' | 'tight_curly';
+  | 'afro'
+  | 'long_straight'
+  | 'med_curly'
+  | 'long_wavy'
+  | 'short'
+  | 'shoulder'
+  | 'strands'
+  | 'tight_curly'
+  | 'ponytail'
+  | 'bob'
+  | 'bald';
 
 export interface FighterAppearance {
   skin: string;
@@ -182,6 +205,9 @@ export interface FighterAppearance {
   outfitSecondary: string;
   expression: 'neutral' | 'mad' | 'smile';
   hasGlasses?: boolean;
+  hasBeard?: boolean;
+  /** Hair-bow colour (Liana). */
+  bow?: string;
   build?: 'normal' | 'broad' | 'slim';
 }
 

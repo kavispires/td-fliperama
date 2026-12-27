@@ -37,7 +37,7 @@ describe('Hub', () => {
   it('distinguishes the remakes from their inspirations', () => {
     render(<Hub />);
 
-    const biaPop = screen.getByRole('link', { name: /^Bia Pop!/ });
+    const biaPop = screen.getByRole('link', { name: /^Girls Pop!/ });
     expect(within(biaPop).getByText('Inspired by Super Pang')).toBeVisible();
     expect(biaPop).toHaveAttribute('href', '/games/bia-pop/');
   });
@@ -55,9 +55,9 @@ describe('Hub', () => {
 
   it('lists every visible game in a random order on each visit', () => {
     const visible = [
-      'Bia Pop!',
       'Boss Battles',
       'Escravos de Jó National League',
+      'Girls Pop!',
       'Kabum!',
       'Metralhadores',
       'TD Fight',

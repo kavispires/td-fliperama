@@ -1,6 +1,6 @@
 # Hero sheets
 
-One sheet per playable hero, saved as `<id>/sheet.png`: `bia`, `drica`, `flaviane`, `didigo`, `kavis`, `marcelo`, `maris`, `astephanie`, `mariana`, plus `kafladidristemarmaris` (unlocked after beating the final boss). For example: `kavis/sheet.png`.
+One sheet per playable hero, saved as `<id>/sheet.png`: `bia`, `drica`, `flaviane`, `didigo`, `kavis`, `marcelo`, `maris`, `astephanie`, `mariana`, the Extended Roster's `alessia`, `liana` and `mateus` (no art yet: they use the procedural fallback), plus `kafladidristemarmaris` (unlocked after beating the final boss). Bia is now the circus Ringmaster (royal blue `#2563EB` with red/gold, throwing juggling pins); her current sheet predates that and can be redrawn. For example: `kavis/sheet.png`.
 
 - **Size:** 512×512 px, a 4×4 grid of 128×128 cells.
 - **Background:** transparent, or solid `#FF00FF` magenta (keyed out when the top-left pixel is magenta).

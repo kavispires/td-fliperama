@@ -7,12 +7,15 @@ import { loadedImage, loadImage } from '@shared/preload';
 import { CHARACTERS } from '../engine/characters';
 import { VIEW_WIDTH, WORLD_HEIGHT } from '../engine/constants';
 import {
+  BRANCH_TWINS,
   FINAL_NODE,
   isNodeCleared,
   isNodeUnlocked,
-  NODE_COUNT,
   NODE_POSITIONS,
   nodeBoss,
+  nodeCount,
+  nodeLabel,
+  nodeLinks,
 } from '../engine/overworld';
 import type { CharacterId, SaveData } from '../engine/types';
 import { MAP_HEIGHT, MAP_PATHS, MAP_SCALE, MAP_WIDTH, paintIsland } from './overworldArt';
@@ -79,6 +82,51 @@ function drawMarker(ctx: Ctx2D, id: CharacterId, x: number, y: number): void {
       ctx.stroke();
       break;
     case 'bia':
+      // A striped big-top tent.
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(-9, 6);
+      ctx.lineTo(0, -8);
+      ctx.lineTo(9, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-1.5, -4, 3, 10);
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(-0.5, -12, 1, 4);
+      break;
+    case 'liana':
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 9);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#111';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, -3, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#d8b4fe';
+      ctx.beginPath();
+      ctx.arc(0, -3, 3, 0, Math.PI * 1.5);
+      ctx.stroke();
+      break;
+    case 'mateus':
+      // A boxing glove.
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 7, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-5, 4, 10, 4);
+      ctx.strokeRect(-5, 4, 10, 4);
+      break;
+    case 'alessia':
       ctx.fillStyle = '#16a34a';
       ctx.fillRect(-9, -5, 18, 10);
       ctx.strokeStyle = '#fff';
@@ -200,14 +248,29 @@ export function drawOverworld(ctx: Ctx2D, v: OverworldView): void {
   ctx.drawImage(island(), 0, 0, VIEW_WIDTH, WORLD_HEIGHT);
   const { save } = v;
   const anim = v.reducedMotion ? 0 : v.t;
-  // A drop-in map paints its own paths and castle, so only the procedural island gets dotted lines.
+  // A drop-in map paints its own main path and castle, so the procedural island gets every dotted line; the
+  // Extended Roster's fork links are always drawn since the map art has no branches.
   const customMap = hasCustomMap();
-  // Dotted paths; the segment into the next open node is highlighted.
-  for (let i = 0; !customMap && i < NODE_COUNT - 1; i++) {
-    const a = NODE_POSITIONS[i];
-    const b = NODE_POSITIONS[i + 1];
-    const open = isNodeUnlocked(save, i + 1);
-    const next = open && !isNodeCleared(save, i + 1) && isNodeCleared(save, i);
+  const count = nodeCount(save);
+  // Dotted paths (bright when the far node is open, faint when locked); the way to the next open node is highlighted.
+  for (const [from, to] of nodeLinks(save)) {
+    const fork = BRANCH_TWINS[from] !== undefined || BRANCH_TWINS[to] !== undefined;
+    if (customMap && !fork) continue;
+    const a = NODE_POSITIONS[from];
+    const b = NODE_POSITIONS[to];
+    const open = isNodeUnlocked(save, to);
+    const next = open && !isNodeCleared(save, to) && isNodeCleared(save, from);
+    if (fork) {
+      // The fork's trail: a solid sandy road once open, a dashed one while locked.
+      ctx.strokeStyle = open ? 'rgba(254,243,199,0.75)' : 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = open ? 3 : 2;
+      ctx.setLineDash(open ? [] : [4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     const steps = Math.max(3, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 8));
     for (let k = 1; k < steps; k++) {
       const x = a.x + ((b.x - a.x) * k) / steps;
@@ -226,7 +289,7 @@ export function drawOverworld(ctx: Ctx2D, v: OverworldView): void {
   }
   if (customMap) {
     // Pulse a ring on the next node to beat (the dotted highlight's job on the procedural island).
-    const next = Array.from({ length: NODE_COUNT }, (_, i) => i).find(
+    const next = Array.from({ length: count }, (_, i) => i).find(
       (i) => isNodeUnlocked(save, i) && !isNodeCleared(save, i),
     );
     if (next !== undefined) {
@@ -239,7 +302,7 @@ export function drawOverworld(ctx: Ctx2D, v: OverworldView): void {
       ctx.stroke();
     }
   }
-  for (let i = 0; i < NODE_COUNT; i++) {
+  for (let i = 0; i < count; i++) {
     const { x, y } = NODE_POSITIONS[i];
     const boss = nodeBoss(save, i);
     const unlocked = isNodeUnlocked(save, i);
@@ -280,7 +343,7 @@ export function drawOverworld(ctx: Ctx2D, v: OverworldView): void {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.font = 'bold 7px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(String(i + 1), x, y + 2.5);
+    ctx.fillText(nodeLabel(save, i), x, y + 2.5);
   }
   // The chibi hero.
   const bank = getSpriteBank();

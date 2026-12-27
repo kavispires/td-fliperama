@@ -7,7 +7,7 @@ import type { InputState, KartState, RaceConfig, RaceState, SurfaceType, TrackId
 export function makeRace(overrides: Partial<RaceConfig> = {}): RaceState {
   return createRace({
     mode: 'single_race',
-    trackId: 'bias_pitch',
+    trackId: 'soccer_pitch',
     cc: '100cc',
     playerRacer: 'kavis',
     cpuRacers: ['bia', 'drica', 'flaviane', 'didigo', 'marcelo', 'maris', 'astephanie'],

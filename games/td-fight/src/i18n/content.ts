@@ -42,10 +42,22 @@ const MOVE_NAMES_PT: Record<SpecialMoveId, string> = {
   maris_reformer_slide: 'Deslize do Pilates',
   maris_the_hundred: 'Vibração Pilatística',
   maris_jackknife: 'Canivete',
-  bia_power_shot: 'Chute Potente',
-  bia_hyper_sprint: 'Arrancada Turbo',
-  bia_flying_header: 'Cabeçada Voadora',
-  bia_lightning_dribble: 'Drible Relâmpago',
+  alessia_power_shot: 'Chute Potente',
+  alessia_hyper_sprint: 'Arrancada Turbo',
+  alessia_flying_header: 'Cabeçada Voadora',
+  alessia_lightning_dribble: 'Drible Relâmpago',
+  bia_juggle_toss: 'Malabares',
+  bia_cartwheel_rush: 'Estrelinha Turbo',
+  bia_trapeze_flip: 'Salto do Trapézio',
+  bia_confetti_cannon: 'Canhão de Confete',
+  liana_gumball_pop: 'Chiclete Saltitante',
+  liana_lollipop_bonk: 'Pirulitada',
+  liana_cotton_candy_spin: 'Giro de Algodão-Doce',
+  liana_bubblegum_float: 'Bolha de Chiclete',
+  mateus_shoulder_ram: 'Ombrada',
+  mateus_earthquake_stomp: 'Pisão Terremoto',
+  mateus_bear_clap: 'Palmada de Urso',
+  mateus_sky_uppercut: 'Gancho ao Céu',
 };
 
 interface FighterText {
@@ -84,9 +96,24 @@ const FIGHTER_TEXT_PT: Record<CombatantId, FighterText> = {
   },
   maris: { archetype: 'Acrobata', powerName: 'Pilates Poderoso', victoryQuip: 'Inspira... e tá fora!' },
   bia: {
+    archetype: 'Acrobata / Trapaceira',
+    powerName: 'Grande Picadeiro',
+    victoryQuip: 'Senhoras e senhores... a atração principal!',
+  },
+  alessia: {
     archetype: 'Velocista',
     powerName: 'Artilheira Turbo',
     victoryQuip: 'Rápido demais? Eu tava só aquecendo!',
+  },
+  liana: {
+    archetype: 'Zoneadora Saltitante',
+    powerName: 'Pico de Açúcar',
+    victoryQuip: 'Ganhei! Agora posso tomar sorvete?',
+  },
+  mateus: {
+    archetype: 'Rolo Compressor',
+    powerName: 'Peso-Pesado',
+    victoryQuip: 'Fica no chão. O médico mandou descansar.',
   },
   fusion: { archetype: 'Fusão', powerName: 'Convergência Óctupla', victoryQuip: 'Oito vozes. Uma vitória.' },
 };
@@ -100,7 +127,10 @@ const HOME_STAGE_NAMES_PT: Record<FighterId, string> = {
   drica: 'Vale das Abóboras',
   astephanie: 'Loja de R$ 1,99',
   maris: 'Estúdio de Pilates ao Amanhecer',
-  bia: 'Campinho Iluminado',
+  bia: 'Circo sob a Lona',
+  alessia: 'Campinho Iluminado',
+  liana: 'Parquinho Ensolarado',
+  mateus: 'Clínica Infantil',
 };
 
 const STAGE_NAMES_PT: Record<Exclude<StageId, FighterId>, string> = {

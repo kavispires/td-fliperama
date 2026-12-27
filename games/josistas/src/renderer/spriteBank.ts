@@ -132,6 +132,14 @@ export class SpriteBank {
       canvas.getContext('2d')?.drawImage(keyedCanvas(img, w, h), 0, 0, width, rows * CHAR_CELL);
       return { canvas, custom: true, views, raw: img };
     }
+    if (h < height) {
+      // A 4 × 4 sheet from before the Extended Roster: its rows go on top, row 5 stays procedural.
+      const canvas = mockSheet(key);
+      const ctx = canvas.getContext('2d');
+      ctx?.clearRect(0, 0, width, h);
+      ctx?.drawImage(keyedCanvas(img, w, h), 0, 0);
+      return { canvas, custom: true, views: ALL_VIEWS, raw: img };
+    }
     return { canvas: keyedCanvas(img, width, height), custom: true, views: ALL_VIEWS, raw: img };
   }
 

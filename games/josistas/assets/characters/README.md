@@ -1,6 +1,6 @@
 # Seated Josista sheets
 
-One sheet per seat occupant, saved as `<id>/sheet.png`: `bia`, `drica`, `flaviane`, `didigo`, `kavis`, `marcelo`, `maris`, `astephanie`, `mariana`, the secret boss `kafladidristemarmaris`, and `rookie` (the `#00` LNEJ Rookie Stand-in). The game picks them up automatically; a missing sheet falls back to the procedural chibi.
+One sheet per seat occupant, saved as `<id>/sheet.png`: `bia`, `drica`, `flaviane`, `didigo`, `kavis`, `marcelo`, `maris`, `astephanie`, `mariana`, the Extended Roster's `alessia`, `liana` and `mateus` (only in the League when the hub's Extended roster is on; their Endless balls are painted in their colour, since `objects/balls_fx.png` is full), the secret boss `kafladidristemarmaris`, and `rookie` (the `#00` LNEJ Rookie Stand-in). The game picks them up automatically; a missing sheet falls back to the procedural chibi.
 
 - **Size:** 1024×1536 px, a 4×6 grid of 256×256 cells.
 - **Background:** transparent, or solid `#FF00FF` magenta (keyed out automatically).

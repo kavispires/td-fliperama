@@ -1,7 +1,19 @@
 /** Engine types for Metralhadores (spec §10). Pure data: no React, DOM or canvas. */
+import type { RosterMode } from '@shared/rosterMode';
 
 export type CharacterId =
-  'flaviane' | 'maris' | 'didigo' | 'bia' | 'mariana' | 'marcelo' | 'drica' | 'astephanie' | 'kavis';
+  | 'flaviane'
+  | 'maris'
+  | 'didigo'
+  | 'bia'
+  | 'mariana'
+  | 'marcelo'
+  | 'drica'
+  | 'astephanie'
+  | 'kavis'
+  | 'alessia'
+  | 'liana'
+  | 'mateus';
 
 /**
  * The 16 regular mutants (7 core + 9 stage-exclusive), plus the cheese puffs a Capiqueijo pops into and the
@@ -91,7 +103,18 @@ export type WeaponSpec = {
 };
 
 export type ShotKind =
-  'tracer' | 'smg' | 'pellet' | 'soccer' | 'harpoon' | 'd20' | 'flame' | 'card' | 'sonic';
+  | 'tracer'
+  | 'smg'
+  | 'pellet'
+  | 'soccer'
+  | 'harpoon'
+  | 'd20'
+  | 'flame'
+  | 'card'
+  | 'sonic'
+  | 'confetti'
+  | 'gumball'
+  | 'minigun';
 
 export type EnemyShotKind =
   | 'spark'
@@ -291,7 +314,15 @@ export type Pickup = {
   life: number;
 };
 
-export type Cage = { active: boolean; x: number; hp: number; hitFlash: number; characterId: CharacterId };
+/** `partnerId`: the Extended Roster's double cages hold a second friend. */
+export type Cage = {
+  active: boolean;
+  x: number;
+  hp: number;
+  hitFlash: number;
+  characterId: CharacterId;
+  partnerId: CharacterId | null;
+};
 
 export type Player = {
   characterId: CharacterId;
@@ -361,6 +392,8 @@ export type StageSpec = {
   core: readonly EnemyKind[];
   bossId: BossId;
   rescues: CharacterId | null;
+  /** A second caged friend (the Extended Roster's double stages). */
+  partner?: CharacterId | null;
   segments: readonly Segment[];
   /**
    * A Trophy Room horde run: only the picked mutants, then the picked mini-bosses one after another (no
@@ -375,8 +408,11 @@ export type GameConfig = {
   characterId: CharacterId;
   stageIndex: number;
   seed: number;
-  /** The friend in this stage's cage (from the save's `rescueOrder`); the stage's default when omitted. */
-  rescues?: CharacterId | null;
+  /**
+   * The friends in this stage's cage (from the save's `rescueOrder`: one, or two on the Extended Roster's
+   * double stages); the stage's default when omitted.
+   */
+  rescues?: readonly CharacterId[] | null;
   /** The friend's saved Biotônico level. */
   tonicLevel?: number;
   /** A Biotônico bottle waits in this stage (this friend hasn't drunk this stage's yet). */
@@ -427,8 +463,8 @@ export type GameEvent =
   | { type: 'boss_intro'; bossId: BossId }
   | { type: 'boss_phase'; phase: number }
   | { type: 'boss_defeated'; bossId: BossId; x: number; y: number }
-  | { type: 'cage_break'; characterId: CharacterId; x: number }
-  | { type: 'rescue'; characterId: CharacterId }
+  | { type: 'cage_break'; characterId: CharacterId; partnerId: CharacterId | null; x: number }
+  | { type: 'rescue'; characterId: CharacterId; partnerId: CharacterId | null }
   | { type: 'finale'; x: number; y: number }
   | { type: 'player_down' }
   | { type: 'stage_clear'; stageIndex: number; score: number; time: number; rescued: CharacterId | null }
@@ -507,6 +543,8 @@ export type SaveData = {
   /** "Who are you?" pick; null until chosen. */
   who: CharacterId | null;
   /** The friend caged at the end of Stages 1–8 (index = stage), shuffled when `who` is picked. */
+  /** The hub roster this save was played under (switching it asks to restart). */
+  rosterMode: RosterMode;
   rescueOrder: CharacterId[];
   unlockedCharacters: CharacterId[];
   selectedCharacter: CharacterId;

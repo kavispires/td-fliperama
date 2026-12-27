@@ -1,3 +1,4 @@
+import type { RosterMode } from '@shared/rosterMode';
 import type { CombatantId, FighterDefinition, FighterId } from './types';
 
 export const FIGHTERS: Record<FighterId, FighterDefinition<FighterId>> = {
@@ -114,7 +115,7 @@ export const FIGHTERS: Record<FighterId, FighterDefinition<FighterId>> = {
       skin: '#f0c8a4',
       hair: '#111014',
       hairStyle: 'short',
-      outfitPrimary: '#2563eb',
+      outfitPrimary: '#1e3a8a',
       outfitSecondary: '#e2e8f0',
       expression: 'neutral',
       hasGlasses: true,
@@ -209,31 +210,128 @@ export const FIGHTERS: Record<FighterId, FighterDefinition<FighterId>> = {
     id: 'bia',
     name: 'Bia',
     skeletonType: 'humanoid',
+    archetype: 'Acrobat / Trickster',
+    powerName: 'Big Top',
+    maxHp: 90,
+    speedMult: 1.22,
+    appearance: {
+      skin: '#f2c9a6',
+      hair: '#4a2e1c',
+      hairStyle: 'shoulder',
+      outfitPrimary: '#2563eb',
+      outfitSecondary: '#dc2626',
+      expression: 'smile',
+      build: 'slim',
+    },
+    specials: [
+      { moveId: 'bia_juggle_toss', motion: ['D', 'F'], button: 'lp' },
+      { moveId: 'bia_cartwheel_rush', motion: ['F', 'F'], button: 'lk' },
+      { moveId: 'bia_trapeze_flip', motion: ['F', 'D'], button: 'hp' },
+      { moveId: 'bia_confetti_cannon', motion: ['B', 'F', 'F'], button: 'hk' },
+    ],
+    signatureCombo: { inputs: ['lk', 'lp', 'hk', 'lk'], totalDamage: 26 },
+    victoryQuip: 'Ladies and gentlemen... the main event!',
+  },
+  alessia: {
+    id: 'alessia',
+    name: 'Alessia',
+    skeletonType: 'humanoid',
     archetype: 'Speedster',
     powerName: 'Hyper Striker',
     maxHp: 90,
     speedMult: 1.25,
     appearance: {
-      skin: '#f2c9a6',
-      hair: '#4a2e1c',
-      hairStyle: 'shoulder',
+      skin: '#8d5a3b',
+      hair: '#1c120c',
+      hairStyle: 'ponytail',
       outfitPrimary: '#ec4899',
-      outfitSecondary: '#1e3a8a',
+      outfitSecondary: '#f8fafc',
       expression: 'smile',
       build: 'slim',
     },
     specials: [
-      { moveId: 'bia_hyper_sprint', motion: ['F', 'F'], button: 'lp' },
-      { moveId: 'bia_power_shot', motion: ['D', 'F'], button: 'lk' },
-      { moveId: 'bia_flying_header', motion: ['F', 'D'], button: 'hp' },
-      { moveId: 'bia_lightning_dribble', motion: ['B', 'F', 'F'], button: 'hk' },
+      { moveId: 'alessia_hyper_sprint', motion: ['F', 'F'], button: 'lp' },
+      { moveId: 'alessia_power_shot', motion: ['D', 'F'], button: 'lk' },
+      { moveId: 'alessia_flying_header', motion: ['F', 'D'], button: 'hp' },
+      { moveId: 'alessia_lightning_dribble', motion: ['B', 'F', 'F'], button: 'hk' },
     ],
     signatureCombo: { inputs: ['lk', 'lk', 'hk', 'lk'], totalDamage: 26 },
     victoryQuip: 'Too fast? I was just warming up!',
   },
+  liana: {
+    id: 'liana',
+    name: 'Liana',
+    skeletonType: 'humanoid',
+    archetype: 'Bouncy Zoner',
+    powerName: 'Sugar Rush',
+    maxHp: 85,
+    speedMult: 1.18,
+    appearance: {
+      skin: '#9a6644',
+      hair: '#24170f',
+      hairStyle: 'bob',
+      bow: '#d8b4fe',
+      outfitPrimary: '#f9a8d4',
+      outfitSecondary: '#d8b4fe',
+      expression: 'smile',
+      build: 'slim',
+    },
+    specials: [
+      { moveId: 'liana_gumball_pop', motion: ['D', 'F'], button: 'lp' },
+      { moveId: 'liana_lollipop_bonk', motion: ['F', 'D'], button: 'hp' },
+      { moveId: 'liana_cotton_candy_spin', motion: ['D', 'D'], button: 'lk' },
+      { moveId: 'liana_bubblegum_float', motion: ['B', 'F'], button: 'hk' },
+    ],
+    signatureCombo: { inputs: ['lp', 'lp', 'lk', 'hp'], totalDamage: 24 },
+    victoryQuip: 'I win! Can I have ice cream now?',
+  },
+  mateus: {
+    id: 'mateus',
+    name: 'Mateus',
+    skeletonType: 'humanoid',
+    archetype: 'Juggernaut',
+    powerName: 'Heavyweight',
+    maxHp: 120,
+    speedMult: 0.86,
+    appearance: {
+      skin: '#c48a62',
+      hair: '#2b1d14',
+      hairStyle: 'bald',
+      hasBeard: true,
+      outfitPrimary: '#f8fafc',
+      outfitSecondary: '#475569',
+      expression: 'neutral',
+      build: 'broad',
+    },
+    specials: [
+      { moveId: 'mateus_shoulder_ram', motion: ['F', 'F'], button: 'lp' },
+      { moveId: 'mateus_earthquake_stomp', motion: ['D', 'D'], button: 'hk' },
+      { moveId: 'mateus_bear_clap', motion: ['B', 'F'], button: 'hp' },
+      { moveId: 'mateus_sky_uppercut', motion: ['F', 'D'], button: 'lk' },
+    ],
+    signatureCombo: { inputs: ['hp', 'lp', 'hp', 'hk'], totalDamage: 30 },
+    victoryQuip: 'Stay down. Doctor says rest.',
+  },
 };
 
-export const FIGHTER_IDS = Object.keys(FIGHTERS) as FighterId[];
+/** The 9 classic fighters (the Extended Roster's Alessia, Liana and Mateus sit outside it). */
+export const FIGHTER_IDS: readonly FighterId[] = [
+  'kavis',
+  'flaviane',
+  'marcelo',
+  'mariana',
+  'didigo',
+  'drica',
+  'astephanie',
+  'maris',
+  'bia',
+];
+export const ALL_FIGHTER_IDS: readonly FighterId[] = [...FIGHTER_IDS, 'alessia', 'liana', 'mateus'];
+
+/** The fighters on offer: the classic 9, or all 12 with the hub's Extended Roster on. */
+export function rosterFighterIds(mode: RosterMode): readonly FighterId[] {
+  return mode === 'extended' ? ALL_FIGHTER_IDS : FIGHTER_IDS;
+}
 
 export const FUSION_FIGHTER: FighterDefinition<'fusion'> = {
   id: 'fusion',

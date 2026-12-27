@@ -1,10 +1,12 @@
 /**
- * The nine regular bosses (spec §8): each has a themed arena and three escalating phases. Projectile
- * speeds scale with the rank curve; hop and jump targets stay anchored to arena coordinates.
+ * The regular bosses (spec §8): each has a themed arena and three escalating phases. Projectile speeds
+ * scale with the rank curve; hop and jump targets stay anchored to arena coordinates. Bia's circus
+ * fight and the Extended Roster's Liana and Mateus live in `extendedBosses.ts`.
  */
 import { ARENA_LEFT, ARENA_RIGHT, ARENA_TOP, FLOOR_Y } from '../constants';
 import { random, randomInt, randomRange } from '../prng';
 import type { RegularId } from '../types';
+import { EXTENDED_BOSSES } from './extendedBosses';
 import {
   aimVy,
   type BossScript,
@@ -138,7 +140,7 @@ const didigo: BossScript = {
   ],
 };
 
-// --- Bia: Stadium Pitch ------------------------------------------------------------------------
+// --- Alessia: Stadium Pitch (Bia's former soccer fight) ---------------------------------------
 
 const GOALS = [56, 424];
 
@@ -160,7 +162,7 @@ function soccerBall(c: Ctx, vx: number, vy: number, radius = 7): void {
   });
 }
 
-const bia: BossScript = {
+const alessia: BossScript = {
   arena: 'stadium',
   rest: 0.65,
   home: { x: 310, y: FLOOR_Y },
@@ -1124,7 +1126,7 @@ const flaviane: BossScript = {
 
 export const REGULAR_BOSSES: Record<RegularId, BossScript> = {
   didigo,
-  bia,
+  bia: EXTENDED_BOSSES.bia,
   marcelo,
   kavis,
   drica,
@@ -1132,6 +1134,9 @@ export const REGULAR_BOSSES: Record<RegularId, BossScript> = {
   astephanie,
   maris,
   flaviane,
+  alessia,
+  liana: EXTENDED_BOSSES.liana,
+  mateus: EXTENDED_BOSSES.mateus,
 };
 
 /** Every move id a regular boss can use, per phase (for tests and the Sprite Inspector). */

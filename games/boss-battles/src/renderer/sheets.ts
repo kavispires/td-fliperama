@@ -50,7 +50,7 @@ export const BOSS_FRAMES = [
 export type BossFrame = (typeof BOSS_FRAMES)[number];
 
 /**
- * Items & FX: 4 columns, 12 rows (512 x 1536). The first four rows are the original 512 x 512 sheet, so an
+ * Items & FX: 4 columns, 14 rows (512 x 1792). The first four rows are the original 512 x 512 sheet, so an
  * older, shorter PNG still works: rows it doesn't cover fall back to the procedural art.
  */
 export const ITEM_FRAMES = [
@@ -105,10 +105,19 @@ export const ITEM_FRAMES = [
   'fx_twinkle',
   'fx_crit',
   'fx_bonus',
+  // Extended Roster: Bia's pin, Liana's gumball, Mateus's haymaker and their bosses' hazards.
+  'proj_pin',
+  'proj_gumball',
+  'proj_haymaker',
+  'cannonball',
+  'balloon',
+  'gum_blob',
+  'tire',
+  'brick',
 ] as const;
 export type ItemFrame = (typeof ITEM_FRAMES)[number];
 
-/** Props: platforms and hazard zones, 4 x 5 cells (512 x 640), drawn by `propsArt.ts` when a cell is empty. */
+/** Props: platforms and hazard zones, 4 x 6 cells (512 x 768), drawn by `propsArt.ts` when a cell is empty. */
 export const PROP_FRAMES = [
   'ledge',
   'crate',
@@ -130,6 +139,11 @@ export const PROP_FRAMES = [
   'zone_band',
   'zone_wave',
   'zone_lava',
+  // Extended Roster: the circus trampolines, candy-land waffles, the alley's parked car and bubblegum puddles.
+  'trampoline',
+  'waffle',
+  'car',
+  'zone_gum',
 ] as const;
 export type PropFrame = (typeof PROP_FRAMES)[number];
 
@@ -169,7 +183,7 @@ export function sheetPath(key: SheetKey): string {
 }
 
 export function templatePath(kind: SheetKind): string {
-  if (kind === 'items') return 'items_fx/_template/items_fx_4x12.png';
-  if (kind === 'props') return 'props/_template/props_4x5.png';
+  if (kind === 'items') return 'items_fx/_template/items_fx_4x14.png';
+  if (kind === 'props') return 'props/_template/props_4x6.png';
   return kind === 'hero' ? 'heroes/_template/hero_4x4.png' : 'bosses/_template/boss_4x4.png';
 }

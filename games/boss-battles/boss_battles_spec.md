@@ -47,10 +47,10 @@
 >   `PowerUpSplash` in `ui/BattleHud.tsx`) with the item's icon, its name and a one-line tip of what it does. The
 >   Paçoquinha tip shows the current controller's Fire button (`FIRE_BINDING` in `ui/Menus.tsx`) and the hero's
 >   projectile name. Coins and +500 bonuses keep their floating score only.
-> - **Everything is art:** every pickup, projectile and boss hazard comes from the items sheet, now 4×12 cells
->   (512×1536; see `assets/items_fx/README.md`). Drica throws a star (`proj_star`), Flaviane a **Steaming Mug**
+> - **Everything is art:** every pickup, projectile and boss hazard comes from the items sheet, now 4×14 cells
+>   (512×1792; see `assets/items_fx/README.md`). Drica throws a star (`proj_star`), Flaviane a **Steaming Mug**
 >   (`proj_mug`, same flutter) instead of the Kiss-Heart (her boss still blows `proj_heart` kisses), and
->   Kafladidristemarmaris holds `proj_chaos`. Platforms and zones use a new 4×5 props sheet
+>   Kafladidristemarmaris holds `proj_chaos`. Platforms and zones use a new 4×6 props sheet
 >   (`assets/props/props.png`), and each arena can take a 960×720 (4:3) backdrop (`assets/arenas/<arena>.png`, the final
 >   boss one per phase). A cell left empty (or rows missing from an older, shorter sheet) keeps the procedural
 >   art; templates for all of them come from `yarn templates:boss-battles`. Hit effects are cells too: sparks,
@@ -68,6 +68,27 @@
 >   briefly return to the map to show it) and a "back to normal" slide after **every** win (joining the team the
 >   first time, freed "again" on rematches). The Chaos Castle gets its build-up before every attempt and the ending
 >   after every win. Every slide can be skipped.
+> - **Extended Roster (hub toggle):** Bia is permanently the circus **Ringmaster** (royal blue `#2563EB` with
+>   red/gold; hero shot **Juggling Pin**, an arc; arena `circus` with trampoline platforms; boss moves: lobbed pins,
+>   slow rolling cannonballs, a trampoline bounce and a high trapeze swing dropping balloon bombs that pop into
+>   short shockwaves). Her old soccer kit (stadium, goals, soccer script, Soccer Ball shot) now belongs to
+>   **Alessia** (hot pink). With the hub's Extended roster on, three friends join: **Alessia**, **Liana** (Sugar
+>   Queen: `candyland` with waffle platforms, wall-to-wall gumballs, a lollipop slam with short shockwaves, gum blobs
+>   that leave slowing `gum` puddles, and a cotton-candy cloud hover; shot **Bouncy Gumball**) and **Mateus** (The
+>   Heavyweight: `alley` with a parked car as a standing platform, a slow telegraphed Bull Charge that ends in a long
+>   stun at the wall or bumper, Shockwave Stomp, a Car-Hood Slam that shakes loose a bouncing tire, and a phase-3
+>   Jump-Slam with falling bricks; shot **Haymaker Wave**). Their scripts live in `engine/bosses/extendedBosses.ts`.
+>   The map gains three fork nodes (labelled 3B, 5B, 7B; save nodes 9–11 = `bossOrder[8..10]`), each an alternative
+>   to node 3, 5 or 7: a fork node opens with its twin, the next node opens when either side is cleared, the castle
+>   needs one side of each fork, and the other side stays open to clear later. The renderer draws the fork trails
+>   (solid once open, dashed while locked) over `map.jpg` until it's redrawn. The save is tagged with
+>   `save.rosterMode` (missing = classic); after the hub switches rosters the game asks to restart the campaign
+>   (`resetForRoster`: sound settings kept, Party Mode cleared). Party Mode, Who are you?, Free Battle and the title's
+>   progress count follow the active roster. Art still to supply: hero and boss sheets for `alessia`, `liana` and
+>   `mateus` (procedural until then), optionally a circus redraw of Bia's sheets, `arenas/circus.jpg`,
+>   `candyland.jpg` and `alley.jpg`, the new item cells (row 12–14: `proj_pin`, `proj_gumball`, `proj_haymaker`,
+>   `cannonball`, `balloon`, `gum_blob`, `tire`, `brick`), the new props row (`trampoline`, `waffle`, `car`,
+>   `zone_gum`) and a map redraw with the forks.
 > - **Hub:** listed in `src/games.ts` as `hidden: true` until release.
 
 > **How to use this file:** Drop this file into your repository (e.g., `games/boss-battles/boss_battles_spec.md`). Review the **Product Defaults** table in Section 2, adjust any checkbox you want to change, and then feed the **Phased Copilot Prompts** in Section 12 to GitHub Copilot one phase at a time.

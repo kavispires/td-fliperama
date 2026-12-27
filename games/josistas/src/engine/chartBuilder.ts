@@ -17,7 +17,7 @@ import {
   VARIANT_IDS,
   verseActions,
 } from './moves';
-import { resolvePerks, softenBpm, wildcardCandidates } from './perks';
+import { perksForVerse, resolvePerks, softenBpm, wildcardCandidates } from './perks';
 import { mulberry32, pick, randInt, rollD20 } from './prng';
 import { ENDLESS_STYLES, type StageDef, TAVERN_BPM, tavernOutcome, type VersePlan } from './stages';
 import { TempoMap } from './tempoMap';
@@ -194,8 +194,11 @@ function resolveVerse(chart: Chart, index: number, plan: VersePlan): ResolvedVer
   const candidates = wildcardCandidates(seats);
   const hasWildcard = seats.includes('kafladidristemarmaris');
   const wildcardCopy = hasWildcard && candidates.length > 0 ? pick(rng, candidates) : undefined;
-  const perks = resolvePerks(seats, wildcardCopy);
+  const table = resolvePerks(seats, wildcardCopy);
   const baseBpm = chart.verses[0]?.bpm ?? plan.bpm;
+  const verseBpm =
+    index === 0 ? bpm : Math.round(softenBpm(bpm, baseBpm, table.tempoSoftenFactor) * 100) / 100;
+  const perks = perksForVerse(table, verseBpm > baseBpm, modifier === 'reverse' || !!plan.bossFoul);
   return {
     index,
     startBeat: verseStartBeat(index),
@@ -212,7 +215,7 @@ function resolveVerse(chart: Chart, index: number, plan: VersePlan): ResolvedVer
     variants,
     bossFoul: plan.bossFoul,
     wildcardCopy,
-    bpm: index === 0 ? bpm : Math.round(softenBpm(bpm, baseBpm, perks.tempoSoftenFactor) * 100) / 100,
+    bpm: verseBpm,
     change: plan.change,
     perks,
     dim: plan.dim ?? false,

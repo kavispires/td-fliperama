@@ -1,6 +1,6 @@
 /**
  * Platforms and hazard zones (spec §8–§9). Each kind has a cell in the drop-in props sheet
- * (`assets/props/props.png`, 4 x 5 cells of 128 px); a cell left empty keeps the code drawing below.
+ * (`assets/props/props.png`, 4 x 6 cells of 128 px); a cell left empty keeps the code drawing below.
  * No DOM here, so the template script can paint the sheet too.
  */
 import { FLOOR_Y } from '../engine/constants';
@@ -12,7 +12,14 @@ type PlatformShape = Pick<Platform, 'kind' | 'x' | 'y' | 'w'>;
 type ZoneShape = Pick<Zone, 'kind' | 'x' | 'y' | 'w' | 'h' | 'age' | 'warn'>;
 
 /** Platforms that stand on the floor: their cell is stretched from the top surface down to the floor. */
-export const STANDING_PLATFORMS: ReadonlySet<string> = new Set(['crate', 'goal', 'speaker', 'stack']);
+export const STANDING_PLATFORMS: ReadonlySet<string> = new Set([
+  'crate',
+  'goal',
+  'speaker',
+  'stack',
+  'trampoline',
+  'car',
+]);
 
 /**
  * Floating platforms: the cell is drawn as a square as wide as the platform, with the walkable surface on
@@ -34,6 +41,8 @@ export function zoneRect(z: ZoneShape, floor = FLOOR_Y): { x: number; y: number;
       return { x: z.x, y: floor - 5, w: z.w, h: 8 };
     case 'tremor':
       return { x: z.x, y: floor - 4, w: z.w, h: 4 };
+    case 'gum':
+      return { x: z.x, y: floor - 6, w: z.w, h: 8 };
     case 'lava':
       return { x: z.x, y: z.y, w: z.w, h: floor + 20 - z.y };
     default:
@@ -60,6 +69,9 @@ const PLATFORM_COLORS: Record<string, [string, string]> = {
   reformer: ['#e5e7eb', '#ef4444'],
   stage: ['#7f1d1d', '#facc15'],
   chandelier: ['#facc15', '#fef9c3'],
+  trampoline: ['#2563eb', '#dc2626'],
+  waffle: ['#d97706', '#fde68a'],
+  car: ['#0891b2', '#e0f2fe'],
 };
 
 /** The code drawing of a platform whose top surface spans (x .. x + w, y); standing ones reach `bottom`. */
@@ -93,6 +105,79 @@ export function paintPlatformCode(ctx: Ctx2D, pl: PlatformShape, bottom = FLOOR_
       ctx.lineTo(gx, bottom);
       ctx.stroke();
     }
+    return;
+  }
+  if (pl.kind === 'trampoline') {
+    // A round ringside trampoline: legs to the floor, a springy blue mat with a red rim.
+    ctx.strokeStyle = '#9ca3af';
+    ctx.lineWidth = 2;
+    for (const lx of [x + 6, x + pl.w / 2, x + pl.w - 6]) {
+      ctx.beginPath();
+      ctx.moveTo(lx, y + 3);
+      ctx.lineTo(lx, bottom);
+      ctx.stroke();
+    }
+    roundRectPath(ctx, x, y, pl.w, 6, 3);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = fill;
+    ctx.fillRect(x + 4, y + 1, pl.w - 8, 3);
+    return;
+  }
+  if (pl.kind === 'car') {
+    // A parked hatchback: the roof is the walkable top, the bumper reaches the floor.
+    const h = bottom - y;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(x + pl.w * 0.22, y);
+    ctx.lineTo(x + pl.w * 0.72, y);
+    ctx.lineTo(x + pl.w * 0.86, y + h * 0.4);
+    ctx.lineTo(x + pl.w, y + h * 0.45);
+    ctx.lineTo(x + pl.w, bottom - h * 0.2);
+    ctx.lineTo(x, bottom - h * 0.2);
+    ctx.lineTo(x, y + h * 0.42);
+    ctx.lineTo(x + pl.w * 0.1, y + h * 0.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = accent;
+    ctx.fillRect(x + pl.w * 0.26, y + 3, pl.w * 0.2, h * 0.3);
+    ctx.fillRect(x + pl.w * 0.5, y + 3, pl.w * 0.2, h * 0.3);
+    ctx.fillStyle = '#111';
+    for (const wx of [x + pl.w * 0.2, x + pl.w * 0.8]) {
+      ctx.beginPath();
+      ctx.arc(wx, bottom - h * 0.18, h * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(x + pl.w - 4, y + h * 0.5, 3, 3);
+    return;
+  }
+  if (pl.kind === 'waffle') {
+    roundRectPath(ctx, x, y, pl.w, 8, 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    for (let gx = x + 6; gx < x + pl.w - 2; gx += 6) {
+      ctx.beginPath();
+      ctx.moveTo(gx, y);
+      ctx.lineTo(gx, y + 8);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(x, y + 4);
+    ctx.lineTo(x + pl.w, y + 4);
+    ctx.stroke();
+    ctx.fillStyle = '#fdf2f8';
+    roundRectPath(ctx, x + 2, y - 2, pl.w - 4, 3, 1.5);
+    ctx.fill();
     return;
   }
   if (pl.kind === 'crate' || pl.kind === 'speaker' || pl.kind === 'stack') {
@@ -161,6 +246,20 @@ export function paintZoneCode(
     case 'tremor':
       ctx.fillStyle = 'rgba(255,255,255,0.25)';
       ctx.fillRect(z.x, floor - 2, z.w, 2);
+      break;
+    case 'gum':
+      ctx.fillStyle = warning ? 'rgba(249,168,212,0.4)' : 'rgba(244,114,182,0.9)';
+      ctx.beginPath();
+      ctx.ellipse(z.x + z.w / 2, floor - 1, z.w / 2, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (!warning) {
+        ctx.fillStyle = 'rgba(253,242,248,0.85)';
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(z.x + z.w * (0.25 + i * 0.25), floor - 3 - (i % 2) * 2, 2 + (i % 2), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       break;
     case 'puddle':
       ctx.fillStyle = warning ? 'rgba(120,53,15,0.4)' : 'rgba(161,98,7,0.85)';

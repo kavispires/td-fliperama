@@ -1,6 +1,6 @@
 # Character sheets
 
-One sheet per bomber, saved as `<id>/sheet.png`: `kavis`, `flaviane`, `marcelo`, `mariana`, `didigo`, `drica`, `astephanie`, `maris`, `bia`, plus `kafladidristemarmaris` for the Campaign boss (for example `kavis/sheet.png`; the game draws the boss 1.5× larger). The game picks them up automatically; a missing sheet falls back to the procedural chibi.
+One sheet per bomber, saved as `<id>/sheet.png`: `kavis`, `flaviane`, `marcelo`, `mariana`, `didigo`, `drica`, `astephanie`, `maris`, `bia`, the Extended Roster's `alessia`, `liana` and `mateus` (only on offer when the hub's Extended roster is on), plus `kafladidristemarmaris` for the Campaign boss (for example `kavis/sheet.png`; the game draws the boss 1.5× larger). The game picks them up automatically; a missing sheet falls back to the procedural chibi.
 
 - **Size:** 512×512 px, a 4×4 grid of 128×128 cells.
 - **Background:** transparent, or solid `#FF00FF` magenta (keyed out automatically).

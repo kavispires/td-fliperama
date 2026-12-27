@@ -854,10 +854,11 @@ export function renderFrame(ctx: Ctx2D, bank: SpriteBank, view: RenderView): voi
     }
     const skin = rainbow ? 'kafladidristemarmaris' : ball.skin;
     const sheet = bank.get({ kind: 'balls_fx' }).canvas;
+    const index = ballFxIndex(ballFrame(skin));
     ctx.drawImage(
       sheet,
-      (ballFxIndex(ballFrame(skin)) % 4) * CELL,
-      Math.floor(ballFxIndex(ballFrame(skin)) / 4) * CELL,
+      (index % 4) * CELL,
+      Math.floor(index / 4) * CELL,
       CELL,
       CELL,
       ball.x - w / 2,

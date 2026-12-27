@@ -2,6 +2,7 @@ import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
 import { useLanguage, useTranslation } from '@shared/i18n';
+import { RosterGuard } from '@shared/RosterGuard';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { Pause } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -20,7 +21,7 @@ import {
   type Standing,
   type Trophy,
 } from './engine/progression';
-import { BOSS_ID, PLAYABLE_IDS, RACERS } from './engine/racers';
+import { BOSS_ID, playableIds, RACERS } from './engine/racers';
 import { debugFireItem, humanKart, type RaceResult, raceResults } from './engine/simulation';
 import { CUP_TRACKS, TRACK_IDS, TRACKS } from './engine/tracks';
 import type { CupId, GameEvent, GameMode, HudSnapshot, ItemType, RaceConfig, RacerId } from './engine/types';
@@ -83,6 +84,24 @@ function currentItems(enabledItems = useSaveStore.getState().enabledItems): Race
   return enabledItems.length < ITEM_TYPES.length ? [...enabledItems] : undefined;
 }
 
+const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+
+function shuffled<T>(list: readonly T[]): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** 7 CPU rivals: the cup's owners, then the rest of the active roster (random in Extended). */
+function rivals(cup: CupId, player: RacerId): RacerId[] {
+  const mode = useSaveStore.getState().progress.rosterMode;
+  const pool = playableIds(mode);
+  return cupField(cup, player, mode, mode === 'extended' ? shuffled(pool) : pool);
+}
+
 function raceConfig(mode: GameMode, setup: RaceSetup, player: RacerId, gp: GpRun | null): RaceConfig {
   const seed = Date.now();
   const { progress } = useSaveStore.getState();
@@ -94,7 +113,7 @@ function raceConfig(mode: GameMode, setup: RaceSetup, player: RacerId, gp: GpRun
       trackId: CUP_TRACKS[gp.cup][gp.race],
       cc,
       playerRacer: player,
-      cpuRacers: cupField(gp.cup, player),
+      cpuRacers: rivals(gp.cup, player),
       equalStats: false,
       seed,
       items,
@@ -107,7 +126,7 @@ function raceConfig(mode: GameMode, setup: RaceSetup, player: RacerId, gp: GpRun
         trackId: 'fliperama_prism',
         cc,
         playerRacer: player,
-        cpuRacers: cupField('rainbow', player),
+        cpuRacers: rivals('rainbow', player),
         equalStats: false,
         seed,
         items,
@@ -142,26 +161,24 @@ function raceConfig(mode: GameMode, setup: RaceSetup, player: RacerId, gp: GpRun
     trackId: setup.trackId,
     cc,
     playerRacer: player,
-    cpuRacers: cupField(TRACKS[setup.trackId].cup, player),
+    cpuRacers: rivals(TRACKS[setup.trackId].cup, player),
     equalStats: setup.equalStats,
     seed,
     items,
   };
 }
 
-const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
-
 /** A single race on a random unlocked track with a random unlocked racer, driven by the CPU. */
 function demoConfig(): RaceConfig {
   const { progress } = useSaveStore.getState();
   const trackId = pick(TRACK_IDS.filter((id) => isTrackUnlocked(progress, id)));
-  const player = pick(PLAYABLE_IDS.filter((id) => isRacerUnlocked(progress, id)));
+  const player = pick(playableIds(progress.rosterMode).filter((id) => isRacerUnlocked(progress, id)));
   return {
     mode: 'single_race',
     trackId,
     cc: playableCc(progress, '150cc'),
     playerRacer: player,
-    cpuRacers: cupField(TRACKS[trackId].cup, player),
+    cpuRacers: rivals(TRACKS[trackId].cup, player),
     equalStats: false,
     seed: Date.now(),
     items: currentItems(),
@@ -176,6 +193,17 @@ function songFor(config: RaceConfig | undefined): SongId {
 }
 
 export function App() {
+  const rosterMode = useSaveStore((state) => state.progress.rosterMode);
+  const hasProgress = useSaveStore((state) => state.progress.starterId !== null);
+  const resetForRoster = useSaveStore((state) => state.resetForRoster);
+  return (
+    <RosterGuard savedMode={rosterMode} hasProgress={hasProgress} onReset={resetForRoster}>
+      <TdKart />
+    </RosterGuard>
+  );
+}
+
+function TdKart() {
   const save = useSaveStore();
   const language = useLanguage();
   const text = useTranslation(tdKartText);

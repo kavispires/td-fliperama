@@ -2,6 +2,7 @@ import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
 import { useLanguage } from '@shared/i18n';
+import { RosterGuard } from '@shared/RosterGuard';
 import { ButtonPrompt } from '@shared/ui/controls';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { Pause, RotateCcw, Smartphone } from 'lucide-react';
@@ -80,14 +81,28 @@ type Outcome = { kind: 'none' } | { kind: 'won' } | { kind: 'lost' } | { kind: '
 
 const DUMMY_MODES: DummyMode[] = ['stand', 'crouch', 'block', 'crouch_block', 'cpu'];
 
+/** TD Fight behind the hub's roster check: a ladder started with the other roster must restart first. */
 export function App() {
+  const rosterMode = useSaveStore((state) => state.rosterMode);
+  const hasProgress = useSaveStore((state) => state.playerId !== null);
+  const resetForRoster = useSaveStore((state) => state.resetForRoster);
+  return (
+    <RosterGuard savedMode={rosterMode} hasProgress={hasProgress} onReset={resetForRoster}>
+      <TdFight />
+    </RosterGuard>
+  );
+}
+
+function TdFight() {
   const save = useSaveStore();
   const language = useLanguage();
   const text = tdFightText[language];
   const debugTools = isDebugMode();
   const unlockAllPartyMode = debugTools && save.unlockAllPartyMode;
-  const rosterOrder = save.playerId ? fighterUnlockOrder(save.playerId, save.unlockedIds) : [];
-  const unlocked = availableFighters({ unlockedIds: save.unlockedIds, unlockAllPartyMode });
+  const rosterOrder = save.playerId
+    ? fighterUnlockOrder(save.playerId, save.unlockedIds, save.rosterMode)
+    : [];
+  const unlocked = availableFighters({ unlockedIds: save.unlockedIds, unlockAllPartyMode }, save.rosterMode);
   const available = rosterOrder.filter((id) => unlocked.includes(id));
   const sideModesUnlocked = available.length > 1;
   const [screen, setScreen] = useState<Screen>({ kind: 'title' });

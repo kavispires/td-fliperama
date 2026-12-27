@@ -128,8 +128,8 @@ function posterPlaceholder(): Buffer {
   ctx.lineWidth = 14;
   ctx.lineJoin = 'round';
   ctx.font = 'italic 900 180px sans-serif';
-  ctx.strokeText('Bia Pop!', size / 2, 430);
-  ctx.fillText('Bia Pop!', size / 2, 430);
+  ctx.strokeText('Girls Pop!', size / 2, 430);
+  ctx.fillText('Girls Pop!', size / 2, 430);
   ctx.font = 'bold 40px sans-serif';
   ctx.fillStyle = '#0c4a6e';
   ctx.fillText('poster coming soon', size / 2, 520);

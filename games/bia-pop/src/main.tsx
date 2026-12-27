@@ -18,7 +18,7 @@ const root = document.getElementById('root');
 if (!root) throw new Error('Application root is missing.');
 createRoot(root).render(
   <StrictMode>
-    <GamePreloader title="Bia Pop!" urls={ASSET_URLS}>
+    <GamePreloader title="Girls Pop!" urls={ASSET_URLS}>
       <App />
     </GamePreloader>
   </StrictMode>,

@@ -5,6 +5,13 @@
 >   (`yarn midi:josistas`) use `josistas`, never `td-josistas`. Players see **"Escravos de Jó National League"**
 >   (EN) / **"Liga Nacional de Escravos de Jó"** (PT), never "TD Josistas". The hub card's title is EN-only (the
 >   hub's `title` field is a plain string); its tagline and tags are EN/PT. The card shows `public/josistas/poster.jpg`.
+> - **Extended Roster (hub toggle):** adds Alessia #11 (Fast Break: +12 ms Perfect, +18 as Captain, on verses
+>   faster than the opening tempo), Liana #12 (Sweet Forgiveness: 1 miss per cup run forgiven as a Good, 2 as
+>   Captain; `CupRun.forgiven` carries it across the cup's stages) and Mateus #13 (Iron Wall: on Reverse and
+>   boss-foul verses +25% score, +40% as Captain, and a miss keeps half the combo). Cup finales (stages 3, 6, 9)
+>   recruit Alessia, Liana and Mateus alongside the host (`FINALE_RECRUITS`); the recruit banners play one after
+>   the other. The save is tagged with `rosterMode`; opening the League after the hub switched rosters asks to
+>   start a fresh League roster (trophies, Endless records, calibration and sound kept). Didigo is navy `#1e3a8a`.
 > - **UI language:** the whole UI is English + Brazilian Portuguese via `shared/i18n` (`src/i18n/text.ts`,
 >   `src/i18n/content.ts`); the karaoke lyrics stay Portuguese in both.
 > - **Purity:** `tempoMap.ts` and `melody.ts` live in `src/engine/` (not `src/audio/`) so the engine stays free
@@ -240,7 +247,7 @@ games/td-josistas/
 │   │   ├── _template/seated_4x6.png
 │   │   └── <id>/sheet.png              # 9 playable + kafladidristemarmaris + rookie
 │   └── objects/
-│       ├── _template/balls_fx_4x4.png
+│       ├── _template/balls_fx_4x5.png
 │       └── balls_fx.png                # 10 league balls, rookie ball, shadow, puffs, sparks, flag
 ├── scripts/
 │   ├── generate-templates.ts           # Writes labeled #FF00FF templates
@@ -277,7 +284,7 @@ games/td-josistas/
 │   │   ├── LeagueMap.tsx               # 10-stage LNEJ bracket + Endless mode entry
 │   │   ├── Hud.tsx                     # Karaoke bar, BPM speedometer, Hype/Composure bars, combo
 │   │   ├── CalibrationModal.tsx        # Tap-to-sync +/- ms audio offset tool
-│   │   ├── SpriteInspector.tsx         # Preview & verify replaceable 4x6 / 4x4 PNG sheets
+│   │   ├── SpriteInspector.tsx         # Preview & verify replaceable 4x6 / 4x5 PNG sheets
 │   │   ├── TouchControls.tsx           # Swipe overlay + optional compact D-pad buttons
 │   │   └── Menus.tsx                   # Title, Pause, Recruit Modal, Stage Grade, Trophy Victory
 │   ├── App.tsx
@@ -469,7 +476,7 @@ _(9 playable + Kafladidristemarmaris + 1 LNEJ Rookie Stand-in)_
 | **0** | `bob_1` _(idle beat 1 / portrait)_ | `bob_2` _(idle beat 2)_    | `pass_right` _(reaching right)_ | `pass_left` _(reaching left)_ |
 | **1** | `lift` _(holding ball up)_         | `hands_up` _(Deixa ficar)_ | `oops` _(fumble / surprised)_   | `cheer` _(victory / zá!)_     |
 
-### B. Balls & FX Sheet — `512x512` (`4x4`)
+### B. Balls & FX Sheet — `512x640` (`4x5`)
 
 |  Row  | Col 0          | Col 1                | Col 2           | Col 3             |
 | :---: | :------------- | :------------------- | :-------------- | :---------------- |
@@ -477,6 +484,7 @@ _(9 playable + Kafladidristemarmaris + 1 LNEJ Rookie Stand-in)_
 | **1** | `ball_kavis`   | `ball_marcelo`       | `ball_maris`    | `ball_astephanie` |
 | **2** | `ball_mariana` | `ball_kafla_rainbow` | `ball_rookie`   | `shadow_circle`   |
 | **3** | `chalk_puff`   | `impact_spark`       | `ref_flag`      | `whistle_star`    |
+| **4** | `ball_alessia` | `ball_liana`         | `ball_mateus`   | _(empty)_         |
 
 ---
 

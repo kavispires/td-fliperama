@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { aiInput, createAi, ladderDifficulty } from './ai';
-import { FIGHTER_IDS } from './fighters';
+import { ALL_FIGHTER_IDS, FIGHTER_IDS } from './fighters';
 import {
   BOSS_STAGE,
   buildLadder,
   EXTRA_STAGES,
   fighterUnlockOrder,
   GENERIC_STAGES,
+  homeStages,
   STAGES,
 } from './progression';
 import { createMatch, stepMatch } from './simulation';
@@ -77,15 +78,27 @@ describe('arcade ladder', () => {
     }
   });
 
+  it('Extended Roster: 13 fights (11 friends, the fusion, the boss); Classic keeps 10', () => {
+    const roster = fighterUnlockOrder('mateus', ['mateus', 'bia'], 'extended');
+    expect(new Set(roster)).toEqual(new Set(ALL_FIGHTER_IDS));
+    const ladder = buildLadder('mateus', roster);
+    expect(ladder).toHaveLength(13);
+    expect(ladder.slice(11).map((m) => m.opponent)).toEqual(['fusion', 'boss']);
+    expect(buildLadder('kavis', fighterUnlockOrder('kavis', ['kavis']))).toHaveLength(10);
+    expect(fighterUnlockOrder('kavis', ['kavis', 'liana'])).not.toContain('liana');
+    expect(homeStages('classic').map((stage) => stage.id)).not.toContain('alessia');
+    expect(homeStages('extended').map((stage) => stage.id)).toContain('alessia');
+  });
+
   it('offers each fighter home, four generic and four extra arenas, and the separate boss arena', () => {
     expect(GENERIC_STAGES).toHaveLength(4);
     expect(EXTRA_STAGES).toHaveLength(4);
     const ids = STAGES.map((stage) => stage.id);
-    expect(ids).toHaveLength(18);
+    expect(ids).toHaveLength(21);
     expect(new Set(ids)).toEqual(
       new Set([
         ...GENERIC_STAGES.map((stage) => stage.id),
-        ...FIGHTER_IDS,
+        ...ALL_FIGHTER_IDS,
         ...EXTRA_STAGES.map((stage) => stage.id),
         BOSS_STAGE,
       ]),

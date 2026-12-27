@@ -7,7 +7,18 @@ export type BombKind = 'standard' | 'pierce' | 'remote';
 export type ArenaTheme = 'courtyard' | 'factory' | 'frost' | 'temple';
 
 export type FriendId =
-  'kavis' | 'flaviane' | 'marcelo' | 'mariana' | 'didigo' | 'drica' | 'astephanie' | 'maris' | 'bia';
+  | 'kavis'
+  | 'flaviane'
+  | 'marcelo'
+  | 'mariana'
+  | 'didigo'
+  | 'drica'
+  | 'astephanie'
+  | 'maris'
+  | 'bia'
+  | 'alessia'
+  | 'liana'
+  | 'mateus';
 /** The 9 playable friends plus the campaign boss, Kafladidristemarmaris (a fusion of all of them). */
 export type CharacterId = FriendId | 'kafladidristemarmaris';
 

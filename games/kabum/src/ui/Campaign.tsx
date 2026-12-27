@@ -1,8 +1,10 @@
 import { useLanguage, useTranslation } from '@shared/i18n';
+import type { RosterMode } from '@shared/rosterMode';
 import { MenuButton, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { ArrowLeft, Bomb, Coins, Crown, Play, Star } from 'lucide-react';
 import {
+  type CampaignRoster,
   firstArenaStage,
   GENTLE_CURSES,
   type NewUnlocks,
@@ -13,7 +15,7 @@ import {
   stageNewcomer,
   stageStatus,
 } from '../engine/campaign';
-import { CHARACTER_IDS, CHARACTERS } from '../engine/characters';
+import { CHARACTERS, rosterIds } from '../engine/characters';
 import { CURSE_TYPES } from '../engine/powerups';
 import type { CurseType, FriendId, MatchConfig } from '../engine/types';
 import {
@@ -31,7 +33,7 @@ import { Portrait, PowerUpIcon, SpriteFrame } from './SpriteFrame';
 const HEADING = 'font-display text-3xl font-black text-accent-bright italic sm:text-4xl';
 
 /** First launch: "Who are you?" picks the player, by name, as in TD Fight. */
-export function NameSelect({ onPick }: { onPick: (id: FriendId) => void }) {
+export function NameSelect({ roster, onPick }: { roster: RosterMode; onPick: (id: FriendId) => void }) {
   const t = useTranslation(kabumText).nameSelect;
   return (
     <Screen className="justify-center">
@@ -39,8 +41,10 @@ export function NameSelect({ onPick }: { onPick: (id: FriendId) => void }) {
         <h2 className="font-display text-3xl font-black text-white">{t.heading}</h2>
         <p className="mt-1 text-white/70">{t.intro}</p>
       </div>
-      <div className="grid w-full max-w-3xl grid-cols-3 gap-3">
-        {[...CHARACTER_IDS]
+      <div
+        className={clsx('grid w-full max-w-3xl grid-cols-3 gap-3', roster === 'extended' && 'sm:grid-cols-4')}
+      >
+        {[...rosterIds(roster)]
           .sort((a, b) =>
             CHARACTERS[a].name.localeCompare(CHARACTERS[b].name, undefined, { sensitivity: 'base' }),
           )
@@ -207,6 +211,7 @@ function curseIntro(def: StageDef): readonly CurseType[] {
 
 interface IntroProps {
   stage: number;
+  roster: CampaignRoster;
   config: MatchConfig;
   player: FriendId;
   /** True until the stage is first cleared (the newcomer is still a rival, not a recruit). */
@@ -276,6 +281,7 @@ function FighterPick({
 /** The card before a stage: goal, rivals, NEW! power-ups and curses, arena trick or the boss's taunt. */
 export function StageIntro({
   stage,
+  roster,
   config,
   player,
   firstTime,
@@ -287,7 +293,7 @@ export function StageIntro({
   const t = useTranslation(kabumText).campaign;
   const language = useLanguage();
   const def = stageDef(stage);
-  const newcomer = firstTime ? stageNewcomer(stage, player) : null;
+  const newcomer = firstTime ? stageNewcomer(stage, player, roster) : null;
   const curses = curseIntro(def);
   const showTrick = !def.boss && def.arena !== 'courtyard' && firstArenaStage(def.arena) === stage;
   const section = 'flex flex-col gap-1.5 rounded-xl bg-black/25 p-2.5';

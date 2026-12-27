@@ -12,7 +12,7 @@ import {
   drainEvents,
   inputMatch,
 } from './match';
-import { applyPerk, NO_PERKS, resolvePerks, softenBpm, streakMultiplier } from './perks';
+import { applyPerk, NO_PERKS, perksForVerse, resolvePerks, softenBpm, streakMultiplier } from './perks';
 import { mulberry32 } from './prng';
 import {
   canStartMatch,
@@ -178,9 +178,43 @@ describe('judge', () => {
     });
     expect(judgeInput(chart, state, 'left', c.timeSec, r)[0]).toMatchObject({ judgment: 'miss' });
   });
+
+  it("spends Liana's cup forgive once across the cup: earlier stages' use carries over", () => {
+    const chart = chartFor(1, ['bia', 'liana', 'rookie', 'rookie']);
+    const [a, b] = chart.events;
+    const fresh = createJudgeState();
+    expect(judgeInput(chart, fresh, 'left', a.timeSec, rng())[0]).toMatchObject({
+      judgment: 'good',
+      saved: 'candy',
+    });
+    expect(fresh.candyUsed).toBe(1);
+    expect(judgeInput(chart, fresh, 'left', b.timeSec, rng())[0]).toMatchObject({ judgment: 'miss' });
+    const again = chartFor(1, ['bia', 'liana', 'rookie', 'rookie']);
+    const spent = createJudgeState(1);
+    expect(judgeInput(again, spent, 'left', again.events[0].timeSec, rng())[0]).toMatchObject({
+      judgment: 'miss',
+    });
+  });
 });
 
 describe('perks', () => {
+  it('Extended Roster: Alessia only helps on fast verses, Mateus only on Reverse or boss-foul verses', () => {
+    const table = resolvePerks(['alessia', 'mateus', 'flaviane', 'rookie']);
+    expect(table.fastWindowBonusMs).toBe(18);
+    expect(perksForVerse(table, false, false)).toMatchObject({
+      perfectWindowBonusMs: 15,
+      chaosScoreBonus: 0,
+      keepHalfComboOnMiss: false,
+    });
+    expect(perksForVerse(table, true, true)).toMatchObject({
+      perfectWindowBonusMs: 33,
+      chaosScoreBonus: 0.25,
+      keepHalfComboOnMiss: true,
+    });
+    expect(resolvePerks(['liana', 'rookie', 'rookie', 'rookie']).cupMissForgives).toBe(2);
+    expect(resolvePerks(['bia', 'liana', 'rookie', 'rookie']).cupMissForgives).toBe(1);
+  });
+
   it('boosts the Captain and gives Rookies nothing', () => {
     const team = resolvePerks(['marcelo', 'flaviane', 'astephanie', 'rookie']);
     expect(team.d20SaveThreshold).toBe(12);
@@ -211,6 +245,20 @@ describe('perks', () => {
 });
 
 describe('roster rules', () => {
+  it('Extended Roster: cup finales recruit Alessia, Liana and Mateus with the host', () => {
+    let roster = chooseStarter(emptyRoster(), 'kavis');
+    for (const id of [1, 2]) roster = recordStage(roster, id, 'ok', 'extended').roster;
+    const municipal = recordStage(roster, 3, 'ok', 'extended');
+    expect(municipal.recruited).toBe(stageDef(3).host);
+    expect(municipal.bonusRecruit).toBe('alessia');
+    expect(municipal.roster.unlockedIds).toContain('alessia');
+    expect(recordStage(municipal.roster, 3, 'superb', 'extended').bonusRecruit).toBeNull();
+    expect(recordStage(roster, 3, 'ok').bonusRecruit).toBeNull();
+    expect(recordStage(roster, 3, 'try_again', 'extended').bonusRecruit).toBeNull();
+    expect(recordStage(roster, 6, 'ok', 'extended').bonusRecruit).toBe('liana');
+    expect(recordStage(roster, 9, 'ok', 'extended').bonusRecruit).toBe('mateus');
+  });
+
   it('starts alone as Captain and auto-seats recruits until the roster passes 4', () => {
     let roster = chooseStarter(emptyRoster(), 'kavis');
     expect(tableSeats(roster)).toEqual(['kavis', 'rookie', 'rookie', 'rookie']);

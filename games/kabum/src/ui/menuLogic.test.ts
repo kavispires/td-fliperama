@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { campaignUnlocks } from '../engine/campaign';
 import { CHARACTER_IDS } from '../engine/characters';
 import type { GameEvent } from '../engine/types';
-import { DEFAULT_SETUP, initialCampaign, sanitizeCampaign } from '../state/useSaveStore';
+import { DEFAULT_SETUP, initialCampaign, sanitizeCampaign, useSaveStore } from '../state/useSaveStore';
 import { CAMEO_COOLDOWN_MS, DogCameos } from './dogCameos';
 import { buildMatchConfig, fitSetup } from './matchConfig';
 
@@ -86,10 +86,29 @@ describe('campaign save', () => {
       cleared: 16,
       playedArenas: ['courtyard', 'frost'],
       unlockAll: false,
+      recruitSeed: '',
     });
     expect(sanitizeCampaign({ playerId: 'maris', cleared: 4 })).toMatchObject({
       playerId: 'maris',
       cleared: 4,
     });
+  });
+});
+
+describe('roster switch', () => {
+  it('restarts the campaign and picks under the new roster, keeping stats and sound', () => {
+    const store = useSaveStore.getState();
+    store.setPlayer('maris');
+    store.clearStage(1);
+    store.setSetup({ ...DEFAULT_SETUP, cpuPicks: ['kavis', null, null], trophiesToWin: 5 });
+    store.recordMatch({ mode: 'battle', arena: 'courtyard', won: true, coins: 0 });
+    store.toggleMute();
+    useSaveStore.getState().resetForRoster('extended');
+    const after = useSaveStore.getState();
+    expect(after.rosterMode).toBe('extended');
+    expect(after.campaign).toEqual(initialCampaign);
+    expect(after.setup).toMatchObject({ cpuPicks: [null, null, null], trophiesToWin: 5 });
+    expect(after.stats.battleWins).toBe(1);
+    expect(after.muted).toBe(true);
   });
 });

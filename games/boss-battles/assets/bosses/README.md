@@ -1,6 +1,6 @@
 # Boss sheets
 
-One sheet per boss, saved as `<id>/sheet.png`: the nine regular bosses (`bia`, `drica`, `flaviane`, `didigo`, `kavis`, `marcelo`, `maris`, `astephanie`, `mariana`) and the final boss `kafladidristemarmaris`.
+One sheet per boss, saved as `<id>/sheet.png`: the nine regular bosses (`bia`, `drica`, `flaviane`, `didigo`, `kavis`, `marcelo`, `maris`, `astephanie`, `mariana`), the Extended Roster's `alessia`, `liana` and `mateus` (no art yet: they use the procedural fallback), and the final boss `kafladidristemarmaris`. Bia is now the circus Ringmaster (royal blue `#2563EB` with red/gold); her current sheet predates that and can be redrawn.
 
 - **Size:** 512×512 px, a 4×4 grid of 128×128 cells.
 - **Background:** transparent, or solid `#FF00FF` magenta (keyed out when the top-left pixel is magenta).

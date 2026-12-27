@@ -649,7 +649,7 @@ function buildStage(id: StageId): StageArt {
           ctx.strokeRect(x - 32, 181, 21, 10);
         },
       );
-    case 'bia':
+    case 'alessia':
       return homeStage(
         ['#38bdf8', '#1d4ed8', '#0f172a'],
         ['#16a34a', '#15803d'],
@@ -673,6 +673,129 @@ function buildStage(id: StageId): StageArt {
           ctx.fillRect(x + 70, 84, 4, 130);
           ctx.fillStyle = frame % 240 < 200 ? '#fef9c3' : '#fde68a';
           ctx.fillRect(x + 60, 76, 24, 10);
+        },
+      );
+    case 'bia':
+      return homeStage(
+        ['#7f1d1d', '#1e3a8a', '#0b1020'],
+        ['#b91c1c', '#991b1b'],
+        '#1e1b4b',
+        '#facc15',
+        (ctx, x, frame) => {
+          // Big-top stripes, a swinging trapeze, a sweeping spotlight and cheering crowd heads.
+          for (let i = 0; i < 6; i++) {
+            ctx.fillStyle = i % 2 ? '#dc2626' : '#2563eb';
+            ctx.beginPath();
+            ctx.moveTo(x - 6 + i * 2, 20);
+            ctx.lineTo(x - 52 + i * 18, 150);
+            ctx.lineTo(x - 34 + i * 18, 150);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(x - 52, 148, 108, 4);
+          const swing = Math.sin(frame / 40) * 0.35;
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x + 22, 20);
+          ctx.lineTo(x + 22 + Math.sin(swing) * 56, 20 + Math.cos(swing) * 56);
+          ctx.moveTo(x + 42, 20);
+          ctx.lineTo(x + 42 + Math.sin(swing) * 56, 20 + Math.cos(swing) * 56);
+          ctx.stroke();
+          ctx.fillRect(x + 20 + Math.sin(swing) * 56, 18 + Math.cos(swing) * 56, 24, 3);
+          ctx.fillStyle = 'rgba(254,249,195,0.12)';
+          const beam = Math.sin(frame / 70) * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x + Math.sin(beam - 0.15) * 230, 220);
+          ctx.lineTo(x + Math.sin(beam + 0.15) * 230, 220);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#1e1b4b';
+          for (let i = 0; i < 6; i++) {
+            const hop = Math.abs(Math.sin(frame / 14 + i * 1.3)) * 3;
+            oval(ctx, x - 44 + i * 17, 192 - hop, 7, 8);
+          }
+        },
+      );
+    case 'liana':
+      return homeStage(
+        ['#bae6fd', '#7dd3fc', '#f0abfc'],
+        ['#f9a8d4', '#d8b4fe'],
+        '#a78bfa',
+        '#fde047',
+        (ctx, x, frame) => {
+          // A slide, a swing set and a seesaw on soft rubber mats.
+          ctx.fillStyle = '#f472b6';
+          ctx.beginPath();
+          ctx.moveTo(x - 50, 120);
+          ctx.lineTo(x - 42, 120);
+          ctx.lineTo(x - 6, 210);
+          ctx.lineTo(x - 18, 210);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(x - 54, 120, 4, 92);
+          ctx.fillRect(x - 60, 118, 22, 4);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(x + 6, 132, 4, 80);
+          ctx.fillRect(x + 50, 132, 4, 80);
+          ctx.fillRect(x + 6, 130, 48, 4);
+          const swing = Math.sin(frame / 30) * 0.4;
+          ctx.strokeStyle = '#7c3aed';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x + 24, 134);
+          ctx.lineTo(x + 24 + Math.sin(swing) * 46, 134 + Math.cos(swing) * 46);
+          ctx.moveTo(x + 36, 134);
+          ctx.lineTo(x + 36 + Math.sin(swing) * 46, 134 + Math.cos(swing) * 46);
+          ctx.stroke();
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(x + 22 + Math.sin(swing) * 46, 132 + Math.cos(swing) * 46, 16, 4);
+          const tilt = Math.sin(frame / 45) * 0.18;
+          ctx.save();
+          ctx.translate(x + 82, 204);
+          ctx.rotate(tilt);
+          ctx.fillStyle = '#22c55e';
+          ctx.fillRect(-26, -3, 52, 5);
+          ctx.restore();
+          ctx.fillStyle = '#16a34a';
+          ctx.fillRect(x + 79, 204, 6, 10);
+        },
+      );
+    case 'mateus':
+      return homeStage(
+        ['#f8fafc', '#e2e8f0', '#cbd5e1'],
+        ['#e2e8f0', '#cbd5e1'],
+        '#94a3b8',
+        '#38bdf8',
+        (ctx, x, frame) => {
+          // White clinic walls with playful lettering, an animal decal, a toy corner and waiting chairs.
+          const letters = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'];
+          letters.forEach((color, i) => {
+            ctx.fillStyle = color;
+            oval(ctx, x - 40 + i * 14, 70 + Math.sin(frame / 50 + i) * 2, 6, 7);
+          });
+          ctx.fillStyle = '#fbbf24';
+          oval(ctx, x + 40, 112, 14, 11);
+          oval(ctx, x + 30, 100, 5, 5);
+          oval(ctx, x + 50, 100, 5, 5);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(x - 50, 150, 100, 2);
+          ctx.fillStyle = '#60a5fa';
+          for (let i = 0; i < 3; i++) {
+            ctx.fillRect(x - 46 + i * 22, 176, 18, 6);
+            ctx.fillRect(x - 46 + i * 22, 162, 4, 20);
+            ctx.fillRect(x - 46 + i * 22, 182, 3, 26);
+            ctx.fillRect(x - 31 + i * 22, 182, 3, 26);
+          }
+          ctx.fillStyle = '#f472b6';
+          ctx.fillRect(x + 26, 196, 12, 12);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(x + 40, 200, 10, 8);
+          ctx.fillStyle = '#ef4444';
+          oval(ctx, x + 58, 204, 5, 5);
         },
       );
     case 'backyard': {

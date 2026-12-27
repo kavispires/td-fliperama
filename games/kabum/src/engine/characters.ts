@@ -1,3 +1,4 @@
+import type { RosterMode } from '@shared/rosterMode';
 import {
   BASE_BOMBS,
   BASE_FUSE,
@@ -9,7 +10,7 @@ import {
 } from './constants';
 import type { CharacterId, CharacterSpec, FriendId } from './types';
 
-/** The friends from TD Fight plus Bia (from Bia Pop!), each with asymmetric stats, caps and a signature perk. */
+/** The friends from TD Fight plus Bia (from Girls Pop!), each with asymmetric stats, caps and a signature perk. */
 export const CHARACTERS: Record<CharacterId, CharacterSpec> = {
   kavis: {
     id: 'kavis',
@@ -94,7 +95,7 @@ export const CHARACTERS: Record<CharacterId, CharacterSpec> = {
   didigo: {
     id: 'didigo',
     name: 'Didigo',
-    color: '#2563EB',
+    color: '#1E3A8A',
     perkName: 'Dual Charge',
     perkSummary: 'Starts with 2 bombs for early traps.',
     tradeOff: 'Starts at 1 blast range.',
@@ -174,7 +175,7 @@ export const CHARACTERS: Record<CharacterId, CharacterSpec> = {
   bia: {
     id: 'bia',
     name: 'Bia',
-    color: '#EC4899',
+    color: '#2563EB',
     perkName: 'Turbo Sneakers',
     perkSummary: 'The fastest bomber: base speed 4.5, speed cap 6.0.',
     tradeOff: 'Small bag: 5 bombs and 5 range at most.',
@@ -190,6 +191,66 @@ export const CHARACTERS: Record<CharacterId, CharacterSpec> = {
     startRange: 2,
     maxRange: 5,
     startingPowers: [],
+  },
+  alessia: {
+    id: 'alessia',
+    name: 'Alessia',
+    color: '#EC4899',
+    perkName: 'Striker',
+    perkSummary: 'Quick feet and starts with Bomb Kick unlocked.',
+    tradeOff: 'Lower caps: 6 bombs and 6 range.',
+    baseSpeed: 3.9,
+    maxSpeed: BASE_MAX_SPEED,
+    fuseSec: 2.0,
+    flameLingerMult: 1,
+    curseDurationMult: 1,
+    dropRateBonus: 0,
+    coinMagnetRadius: 0,
+    startBombs: 1,
+    maxBombs: 6,
+    startRange: 2,
+    maxRange: 6,
+    startingPowers: ['bomb_kick'],
+  },
+  liana: {
+    id: 'liana',
+    name: 'Liana',
+    color: '#F9A8D4',
+    perkName: 'Sugar Rush',
+    perkSummary: 'Shrugs off Skull curses twice as fast; 1.5-tile coin magnet.',
+    tradeOff: 'Starts at 1 blast range; 6 max range.',
+    baseSpeed: 3.8,
+    maxSpeed: BASE_MAX_SPEED,
+    fuseSec: 2.0,
+    flameLingerMult: 1,
+    curseDurationMult: 0.5,
+    dropRateBonus: 0,
+    coinMagnetRadius: 1.5,
+    startBombs: 1,
+    maxBombs: 7,
+    startRange: 1,
+    maxRange: 6,
+    startingPowers: [],
+  },
+  mateus: {
+    id: 'mateus',
+    name: 'Mateus',
+    color: '#E2E8F0',
+    perkName: 'Heavyweight',
+    perkSummary: 'Starts with Power Glove and 3 blast range.',
+    tradeOff: 'Slow mover; speed cap 5.0.',
+    baseSpeed: 3.1,
+    maxSpeed: 5.0,
+    fuseSec: 2.2,
+    flameLingerMult: 1,
+    curseDurationMult: 1,
+    dropRateBonus: 0,
+    coinMagnetRadius: 0,
+    startBombs: 1,
+    maxBombs: 8,
+    startRange: 3,
+    maxRange: 8,
+    startingPowers: ['power_glove'],
   },
   kafladidristemarmaris: {
     id: 'kafladidristemarmaris',
@@ -213,7 +274,7 @@ export const CHARACTERS: Record<CharacterId, CharacterSpec> = {
   },
 };
 
-/** The 9 playable friends (the boss is Campaign-only). */
+/** The 9 classic playable friends (the boss is Campaign-only). */
 export const CHARACTER_IDS: readonly FriendId[] = [
   'kavis',
   'flaviane',
@@ -226,7 +287,15 @@ export const CHARACTER_IDS: readonly FriendId[] = [
   'bia',
 ];
 
-/** Kafladidristemarmaris is the original eight friends fused (Bia joined the crew later). */
+/** Every friend, including the Extended Roster's Alessia, Liana and Mateus. */
+export const ALL_CHARACTER_IDS: readonly FriendId[] = [...CHARACTER_IDS, 'alessia', 'liana', 'mateus'];
+
+/** The friends on offer: the classic 9, or all 12 with the hub's Extended Roster on. */
+export function rosterIds(mode: RosterMode): readonly FriendId[] {
+  return mode === 'extended' ? ALL_CHARACTER_IDS : CHARACTER_IDS;
+}
+
+/** Kafladidristemarmaris is the original eight friends fused (Bia and the Extended Roster joined later). */
 export const FUSION_MEMBERS: readonly FriendId[] = CHARACTER_IDS.filter((id) => id !== 'bia');
 
 export function getCharacter(id: CharacterId): CharacterSpec {

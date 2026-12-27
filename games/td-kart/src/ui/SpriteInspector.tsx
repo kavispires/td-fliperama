@@ -1,7 +1,7 @@
 import { useTranslation } from '@shared/i18n';
 import { MenuButton, Overlay } from '@shared/ui/kit';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { RACER_IDS, RACERS } from '../engine/racers';
+import { ALL_RACER_IDS, RACERS } from '../engine/racers';
 import { TRACK_IDS } from '../engine/tracks';
 import type { TrackId } from '../engine/types';
 import { trackName } from '../i18n/content';
@@ -21,7 +21,7 @@ import { floorTexture } from '../renderer/trackTexture';
 type Entry = { label: string; sheet: SheetKey } | { label: string; track: TrackId };
 
 const ENTRIES: Entry[] = [
-  ...RACER_IDS.map((id) => ({ label: RACERS[id].name, sheet: { kind: 'racer', id } as SheetKey })),
+  ...ALL_RACER_IDS.map((id) => ({ label: RACERS[id].name, sheet: { kind: 'racer', id } as SheetKey })),
   { label: 'Items', sheet: { kind: 'items' } },
   { label: 'Objects', sheet: { kind: 'objects' } },
   { label: 'Effects', sheet: { kind: 'effects' } },

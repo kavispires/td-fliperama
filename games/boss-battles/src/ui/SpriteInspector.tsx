@@ -1,17 +1,17 @@
 import { useTranslation } from '@shared/i18n';
 import { MenuButton, Overlay } from '@shared/ui/kit';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { CHARACTER_IDS, CHARACTERS } from '../engine/characters';
+import { ALL_CHARACTER_IDS, CHARACTERS } from '../engine/characters';
 import { bossBattlesText } from '../i18n/text';
 import { SHEET_LAYOUTS, type SheetKey, sheetPath, sheetSize } from '../renderer/sheets';
 import { getSpriteBank } from '../renderer/spriteBank';
 
 const ENTRIES: { label: string; sheet: SheetKey }[] = [
-  ...CHARACTER_IDS.map((id) => ({
+  ...ALL_CHARACTER_IDS.map((id) => ({
     label: `Hero · ${CHARACTERS[id].name}`,
     sheet: { kind: 'hero', id } as SheetKey,
   })),
-  ...CHARACTER_IDS.map((id) => ({
+  ...ALL_CHARACTER_IDS.map((id) => ({
     label: `Boss · ${CHARACTERS[id].name}`,
     sheet: { kind: 'boss', id } as SheetKey,
   })),

@@ -1,9 +1,10 @@
+import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
 import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { ARENA_IDS } from '../engine/arenas';
 import { STAGE_COUNT } from '../engine/campaign';
-import { CHARACTER_IDS } from '../engine/characters';
+import { ALL_CHARACTER_IDS as CHARACTER_IDS } from '../engine/characters';
 import type { ArenaLayoutKind, ArenaTheme, CpuDifficulty, FriendId, GameMode } from '../engine/types';
 
 export const STORAGE_KEY = 'kabum:v1';
@@ -41,9 +42,13 @@ export interface CampaignSave {
   playedArenas: ArenaTheme[];
   /** Debug builds only: treat everything as unlocked. */
   unlockAll: boolean;
+  /** Fixes when each Extended Roster recruit joins; rolled when the player is chosen. */
+  recruitSeed: string;
 }
 
 export interface SaveData {
+  /** The hub roster this save was played with (missing = classic). */
+  rosterMode: RosterMode;
   campaign: CampaignSave;
   preferredCharacter: FriendId;
   setup: MatchSetup;
@@ -69,6 +74,8 @@ interface SaveStore extends SaveData {
   setVolume: (channel: VolumeChannel, value: number) => void;
   /** Erases campaign progress, stats, picks and setup; keeps sound settings. */
   resetSave: () => void;
+  /** The hub's roster changed: restart the campaign and picks under `mode`; keeps stats, setup and sound. */
+  resetForRoster: (mode: RosterMode) => void;
 }
 
 export const DEFAULT_SETUP: MatchSetup = {
@@ -92,9 +99,11 @@ export const initialCampaign: CampaignSave = {
   cleared: 0,
   playedArenas: [],
   unlockAll: false,
+  recruitSeed: '',
 };
 
 export const initialSave: SaveData = {
+  rosterMode: 'classic',
   campaign: initialCampaign,
   preferredCharacter: 'kavis',
   setup: DEFAULT_SETUP,
@@ -148,6 +157,7 @@ export function sanitizeCampaign(raw: unknown): CampaignSave {
     cleared: Math.min(count(saved.cleared), STAGE_COUNT),
     playedArenas: ARENA_IDS.filter((id) => arenas.includes(id)),
     unlockAll: saved.unlockAll === true,
+    recruitSeed: typeof saved.recruitSeed === 'string' ? saved.recruitSeed : '',
   };
 }
 
@@ -168,7 +178,17 @@ export const useSaveStore = create<SaveStore>()(
     (set, get) => ({
       ...initialSave,
       setPlayer: (playerId) =>
-        set({ campaign: { ...get().campaign, playerId, fighter: null }, preferredCharacter: playerId }),
+        set({
+          campaign: {
+            ...get().campaign,
+            playerId,
+            fighter: null,
+            recruitSeed:
+              get().campaign.recruitSeed ||
+              `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+          },
+          preferredCharacter: playerId,
+        }),
       setFighter: (fighter) => set({ campaign: { ...get().campaign, fighter } }),
       clearStage: (stage) => {
         const { campaign } = get();
@@ -201,15 +221,32 @@ export const useSaveStore = create<SaveStore>()(
       toggleMute: () => set((state) => ({ muted: !state.muted })),
       setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),
       resetSave: () => {
-        const { muted, musicVolume, effectsVolume } = get();
-        set({ ...initialSave, muted, musicVolume, effectsVolume });
+        const { muted, musicVolume, effectsVolume, rosterMode } = get();
+        set({ ...initialSave, muted, musicVolume, effectsVolume, rosterMode });
       },
+      resetForRoster: (rosterMode) =>
+        set({
+          rosterMode,
+          campaign: initialCampaign,
+          preferredCharacter: initialSave.preferredCharacter,
+          setup: { ...get().setup, cpuPicks: [null, null, null] },
+        }),
     }),
     {
       name: STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ campaign, preferredCharacter, setup, stats, muted, musicVolume, effectsVolume }) => ({
+      partialize: ({
+        rosterMode,
+        campaign,
+        preferredCharacter,
+        setup,
+        stats,
+        muted,
+        musicVolume,
+        effectsVolume,
+      }) => ({
+        rosterMode,
         campaign,
         preferredCharacter,
         setup,
@@ -222,6 +259,7 @@ export const useSaveStore = create<SaveStore>()(
         const saved = (persisted ?? {}) as Partial<SaveData>;
         return {
           ...current,
+          rosterMode: savedRosterMode(saved.rosterMode),
           campaign: sanitizeCampaign(saved.campaign),
           preferredCharacter: oneOf(saved.preferredCharacter, CHARACTER_IDS, initialSave.preferredCharacter),
           setup: sanitizeSetup(saved.setup),

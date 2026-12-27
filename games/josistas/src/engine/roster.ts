@@ -1,4 +1,5 @@
-import { BOSS_ID, PLAYABLE_IDS } from './josistas';
+import type { RosterMode } from '@shared/rosterMode';
+import { BOSS_ID, EXTENDED_JOSISTAS, playableIds } from './josistas';
 import { BOSS_STAGE, stageDef } from './stages';
 import type { JosistaId, SeatOccupant, StageGrade } from './types';
 
@@ -57,18 +58,35 @@ export interface StageOutcome {
   roster: Roster;
   /** A newly recruited Josista (the stage host, or the boss after the Grand Final). */
   recruited: JosistaId | null;
+  /** Extended Roster: the friend a cup finale recruits alongside its host (Alessia, Liana, Mateus). */
+  bonusRecruit: JosistaId | null;
   /** Cleared the starter's own stage for the first time: the Home Exhibition bonus stamp. */
   homeExhibition: boolean;
   /** First time the Grand Final was won. */
   leagueWon: boolean;
 }
 
-/** Records a League result: best grade kept, OK or better clears the stage and recruits its host. */
-export function recordStage(roster: Roster, stageId: number, grade: StageGrade): StageOutcome {
+/** Extended Roster: cup finales (stages 3, 6, 9) also recruit Alessia, Liana and Mateus, in order. */
+export const FINALE_RECRUITS: Readonly<Record<number, JosistaId>> = {
+  3: EXTENDED_JOSISTAS[0],
+  6: EXTENDED_JOSISTAS[1],
+  9: EXTENDED_JOSISTAS[2],
+};
+
+/**
+ * Records a League result: best grade kept, OK or better clears the stage and recruits its host (and, with
+ * the Extended Roster, a cup finale's bonus friend).
+ */
+export function recordStage(
+  roster: Roster,
+  stageId: number,
+  grade: StageGrade,
+  mode: RosterMode = 'classic',
+): StageOutcome {
   const stageGrades = { ...roster.stageGrades, [stageId]: betterGrade(roster.stageGrades[stageId], grade) };
   let next: Roster = { ...roster, stageGrades };
   if (!isClearingGrade(grade))
-    return { roster: next, recruited: null, homeExhibition: false, leagueWon: false };
+    return { roster: next, recruited: null, bonusRecruit: null, homeExhibition: false, leagueWon: false };
   const firstClear = !roster.clearedStages.includes(stageId);
   if (firstClear) next.clearedStages = [...roster.clearedStages, stageId].sort((a, b) => a - b);
   const host = stageDef(stageId).host;
@@ -81,7 +99,19 @@ export function recordStage(roster: Roster, stageId: number, grade: StageGrade):
     next.homeExhibitionDone = true;
     homeExhibition = true;
   }
-  return { roster: next, recruited, homeExhibition, leagueWon: stageId === BOSS_STAGE && firstClear };
+  const bonus = mode === 'extended' ? FINALE_RECRUITS[stageId] : undefined;
+  let bonusRecruit: JosistaId | null = null;
+  if (bonus && !next.unlockedIds.includes(bonus)) {
+    next = recruit(next, bonus);
+    bonusRecruit = bonus;
+  }
+  return {
+    roster: next,
+    recruited,
+    bonusRecruit,
+    homeExhibition,
+    leagueWon: stageId === BOSS_STAGE && firstClear,
+  };
 }
 
 /** The next stage to play: the first uncleared one, in order (all cleared → the Final again). */
@@ -134,9 +164,9 @@ export function tableSeats(roster: Roster): SeatOccupant[] {
   return ordered.slice(0, SQUAD_SIZE);
 }
 
-/** Party Mode: every Josista (the boss included) recruited at once. */
-export function unlockEveryone(roster: Roster): Roster {
+/** Party Mode: every Josista of the active roster (the boss included) recruited at once. */
+export function unlockEveryone(roster: Roster, mode: RosterMode = 'classic'): Roster {
   let next = roster;
-  for (const id of [...PLAYABLE_IDS, BOSS_ID]) next = recruit(next, id);
+  for (const id of [...playableIds(mode), BOSS_ID]) next = recruit(next, id);
   return next;
 }

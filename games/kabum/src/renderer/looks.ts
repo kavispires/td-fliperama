@@ -3,7 +3,17 @@ import { CHARACTERS } from '../engine/characters';
 import type { CharacterId } from '../engine/types';
 
 export type HairStyle =
-  'afro' | 'long_straight' | 'side_swept' | 'med_curly' | 'short' | 'shoulder' | 'strands' | 'tight_curly';
+  | 'afro'
+  | 'long_straight'
+  | 'side_swept'
+  | 'med_curly'
+  | 'short'
+  | 'shoulder'
+  | 'strands'
+  | 'tight_curly'
+  | 'ponytail'
+  | 'bob'
+  | 'bald';
 
 export interface ChibiLook {
   skin: string;
@@ -16,6 +26,9 @@ export interface ChibiLook {
   /** Belt, boots and trim. */
   trim: string;
   glasses?: boolean;
+  beard?: boolean;
+  /** A hair bow (Liana). */
+  bow?: string;
   expression?: 'mad' | 'smile';
   /** Patchwork suit bands (the boss is stitched together from every friend's colour). */
   fusion?: readonly string[];
@@ -82,14 +95,42 @@ export const CHIBI_LOOKS: Record<CharacterId, ChibiLook> = {
     outfit: CHARACTERS.maris.color,
     trim: '#ef4444',
   },
-  // Bia from Bia Pop!: brown bob, blue star T-shirt, pink sneakers.
+  // Bia from Girls Pop!: brown bob, royal-blue top with circus red and gold.
   bia: {
     skin: '#f2c9a6',
     hair: '#4a2e1c',
     hairStyle: 'shoulder',
-    outfit: '#2f55d4',
-    trim: '#f472b6',
+    outfit: CHARACTERS.bia.color,
+    trim: '#dc2626',
     expression: 'smile',
+  },
+  // Extended Roster: Alessia's tall curly ponytail and hot-pink kit.
+  alessia: {
+    skin: '#8d5a3b',
+    hair: '#1c120c',
+    hairStyle: 'ponytail',
+    outfit: CHARACTERS.alessia.color,
+    trim: '#a3e635',
+    expression: 'smile',
+  },
+  // Liana: cheek-length bob, a pastel bow and lilac trim.
+  liana: {
+    skin: '#9a6644',
+    hair: '#24170f',
+    hairStyle: 'bob',
+    bow: '#d8b4fe',
+    outfit: CHARACTERS.liana.color,
+    trim: '#d8b4fe',
+    expression: 'smile',
+  },
+  // Mateus: bald and bearded, white shirt with charcoal trim.
+  mateus: {
+    skin: '#c48a62',
+    hair: '#2b1d14',
+    hairStyle: 'bald',
+    beard: true,
+    outfit: CHARACTERS.mateus.color,
+    trim: '#475569',
   },
   // Kafladidristemarmaris: Kavis's afro, AStephanie's purple streak, Didigo's glasses, Mariana's frown and
   // a suit patched from all eight friends.

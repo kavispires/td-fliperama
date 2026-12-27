@@ -1,11 +1,25 @@
 /**
- * The nine playable friends plus the secret tenth (spec §7, §8, §9). Names, colours, themes and visual
- * descriptions come straight from the spec; the descriptions drive the procedural art.
+ * The nine playable friends plus the secret tenth (spec §7, §8, §9), and the Extended Roster's three
+ * (Alessia, Liana, Mateus). Names, colours, themes and visual descriptions come straight from the specs;
+ * the descriptions drive the procedural art.
  */
+import type { RosterMode } from '@shared/rosterMode';
 import type { ArenaId, CharacterId, RegularId } from './types';
 
 export type ProjectileKind =
-  'bolt' | 'soccer' | 'd20' | 'note' | 'star' | 'splash' | 'card' | 'ring' | 'mug' | 'chaos';
+  | 'bolt'
+  | 'soccer'
+  | 'd20'
+  | 'note'
+  | 'star'
+  | 'splash'
+  | 'card'
+  | 'ring'
+  | 'mug'
+  | 'pin'
+  | 'gumball'
+  | 'haymaker'
+  | 'chaos';
 
 export interface CharacterDef {
   id: CharacterId;
@@ -33,9 +47,24 @@ export const REGULAR_IDS: readonly RegularId[] = [
   'flaviane',
 ];
 
+/** The classic 9 plus the Extended Roster's Alessia, Liana and Mateus. */
+export const ALL_REGULAR_IDS: readonly RegularId[] = [...REGULAR_IDS, 'alessia', 'liana', 'mateus'];
+
+/** The regular friends a roster mode plays with. */
+export function regularIds(mode: RosterMode): readonly RegularId[] {
+  return mode === 'extended' ? ALL_REGULAR_IDS : REGULAR_IDS;
+}
+
 export const FINAL_BOSS_ID = 'kafladidristemarmaris' as const;
 
 export const CHARACTER_IDS: readonly CharacterId[] = [...REGULAR_IDS, FINAL_BOSS_ID];
+
+export const ALL_CHARACTER_IDS: readonly CharacterId[] = [...ALL_REGULAR_IDS, FINAL_BOSS_ID];
+
+/** Every character a roster mode plays with (its regular friends plus the final boss). */
+export function characterIds(mode: RosterMode): readonly CharacterId[] {
+  return [...regularIds(mode), FINAL_BOSS_ID];
+}
 
 export const CHARACTERS: Record<CharacterId, CharacterDef> = {
   didigo: {
@@ -53,12 +82,12 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     id: 'bia',
     name: 'Bia',
     color: '#2563EB',
-    theme: 'Soccer Balls',
-    projectile: 'soccer',
-    projectileName: 'Soccer Ball',
-    arena: 'stadium',
+    theme: 'Circus / Ringmaster',
+    projectile: 'pin',
+    projectileName: 'Juggling Pin',
+    arena: 'circus',
     description:
-      '10-year-old girl, shoulder-length black hair with bangs, shorts, royal blue t-shirt with tiny stars on it.',
+      '10-year-old girl, shoulder-length black hair with bangs, shorts, royal blue ringmaster jacket with red trim and gold buttons and tiny gold stars.',
   },
   marcelo: {
     id: 'marcelo',
@@ -137,6 +166,39 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     description:
       'Light brown skin, long straight dark brown-black hair, cheerful confident smile, glamorous yellow outfit, always holding her white ceramic coffee mug (navy rim).',
   },
+  alessia: {
+    id: 'alessia',
+    name: 'Alessia',
+    color: '#EC4899',
+    theme: 'Soccer Balls',
+    projectile: 'soccer',
+    projectileName: 'Soccer Ball',
+    arena: 'stadium',
+    description:
+      'Brown skin, puffy curly hair pulled up in a tall ponytail, hot pink soccer jersey with white and lime trim, shorts, soccer cleats.',
+  },
+  liana: {
+    id: 'liana',
+    name: 'Liana',
+    color: '#F9A8D4',
+    theme: 'Candy & Lollipops',
+    projectile: 'gumball',
+    projectileName: 'Bouncy Gumball',
+    arena: 'candyland',
+    description:
+      '6-year-old girl, brown skin, cheek-length dark hair with a big bow, pastel pink and lilac dress, sweets everywhere.',
+  },
+  mateus: {
+    id: 'mateus',
+    name: 'Mateus',
+    color: '#CBD5E1',
+    theme: 'Heavyweight Brawler',
+    projectile: 'haymaker',
+    projectileName: 'Haymaker Wave',
+    arena: 'alley',
+    description:
+      'Bald, light brown skin, full dark beard, big broad build, white t-shirt, grey pants, taped fists, charcoal outlines.',
+  },
   kafladidristemarmaris: {
     id: 'kafladidristemarmaris',
     name: 'Kafladidristemarmaris',
@@ -151,7 +213,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
 };
 
 export function isRegularId(id: string): id is RegularId {
-  return (REGULAR_IDS as readonly string[]).includes(id);
+  return (ALL_REGULAR_IDS as readonly string[]).includes(id);
 }
 
 /** Case-insensitive alphabetical order by display name. */

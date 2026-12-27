@@ -60,16 +60,18 @@ export interface MatchOptions {
   stage: StageDef | null;
   seats: readonly SeatOccupant[];
   seed?: number | string;
+  /** Liana's cup forgives already spent earlier in this cup run. */
+  forgiven?: number;
 }
 
-export function createMatch({ stage, seats, seed = Date.now() }: MatchOptions): Match {
+export function createMatch({ stage, seats, seed = Date.now(), forgiven = 0 }: MatchOptions): Match {
   const chart = buildChart({ stage, seats, seed });
   return {
     mode: stage ? 'league' : 'endless',
     stage,
     seats: [...seats],
     chart,
-    judge: createJudgeState(),
+    judge: createJudgeState(forgiven),
     rng: mulberry32(`${seed}:d20`),
     songSec: chart.tempo.beatToSec(0),
     beat: 0,
@@ -249,6 +251,7 @@ export function matchResult(match: Match): MatchResult {
     cheated: match.cheated,
     targetColours: colours ? [...colours.targets] : [],
     colours: colours ? [...colours.collected] : [],
+    forgiven: judge.candyUsed,
   };
 }
 

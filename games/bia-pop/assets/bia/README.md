@@ -5,7 +5,9 @@ Bia has two outfits, picked on the title screen. Each one is a sheet in this fol
 - **`sheet-dress.png`**: her dress (the default).
 - **`sheet-shorts.png`**: shorts and a blue shirt.
 
-The game picks them up automatically. A missing outfit falls back to the other sheet; with no sheets at all, Bia is drawn as the vector placeholder character. To add another outfit, save `sheet-<name>.png` and add `<name>` to `BIA_SKINS` in `src/renderer/biaSprite.ts` (plus its label in `src/i18n/text.ts`).
+The game picks them up automatically. A missing outfit falls back to the other sheet; with no sheets at all, Bia is drawn as the vector placeholder character. To add another outfit, save `sheet-<name>.png` and add `<name>` to her list in `GIRL_OUTFITS` (`src/engine/girls.ts`) and `BIA_SKINS` (`src/renderer/biaSprite.ts`), plus its label in `src/i18n/text.ts`.
+
+With the hub's **Extended roster** on, Alessia and Liana can play too (`../alessia/`, `../liana/`); their sheets use this exact layout and template.
 
 - **Size:** 512×384 px, a 4×3 grid of 128×128 cells, transparent background.
 - **Facing:** every frame faces **right**. The game mirrors her when she runs left.

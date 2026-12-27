@@ -40,19 +40,20 @@
 >   Rolls are gated: no Pão de Queijo before 20 s of race time, while one is in flight, or for 12 s after one lands (blocked or not); the roulette picks something else. 1st place never gets a Pão de Queijo or a Rojão: not from the Settings fallback (any enabled item when none of the rank's are), and a kart that takes the lead while the roulette spins on one gets a 1st-place item instead. The boss showdown player can roll both (2nd of 2 maps to rank 8); Kafla's chaos items are unchanged. Items sheet is now 4×3; an older, shorter custom PNG keeps working, with the missing rows procedural. Effects (`dust_puff`, `drift_spark`, `boost_flame`, `hit_burst`, `flying_pao_1`, `flying_pao_2`, `rojao_rocket`, `pao_blast`) have their own 4×2 `effects/effects.png`, so `objects/objects.png` holds only item boxes, coins and the shared roadside props. Debug mode: `1`–`9`, `0` give the player each item.
 > - **4 cups, 13 courses:** the spec's 3 cups of 3 became 4 cups of 3 plus Rainbow, ordered Sunny → Urban → Wild & Weather → Fantasy/Extreme (from `td-kart---tracks-props-plan.md`):
 >
->   | Cup     | Courses (owner)                                                                     |
->   | ------- | ----------------------------------------------------------------------------------- |
->   | Cup 1   | Bia's Pitch (Bia), Marigold Hollow (Drica), **Coconut Boardwalk** (Mariana)         |
->   | Cup 2   | Espresso Boulevard (Flaviane), **Morro Sprint** (—), Circuit Plaza (Didigo)         |
->   | Cup 3   | **Sertão Dustway** (—), Thunderboard Speedway (Kavis), Frost Ring Arena (Maris)     |
->   | Cup 4   | Critical Roll Keep (Marcelo), Amethyst Rift (AStephanie), Cinder Grudge Circuit (—) |
->   | Rainbow | Fliperama Prism (Kafladidristemarmaris)                                             |
->   - **New courses:** _Coconut Boardwalk_ (beach boardwalk, a "P" whose outer and inner routes cross flat in an X; sand edges, shallow-water slow strips, 2 rolling beach balls). _Morro Sprint_ (favela hillside, a figure 8 whose top loop ends on a flyover ramp over the middle road; painted-brick walls, lombada jump strips, oil, boosts). _Sertão Dustway_ (dry backlands oval with two ravines cleared by jump strips; red-dirt edges, dirt strips, hay-bale obstacles). Each has its own theme (palette, horizon, song).
->   - **Ownerless courses:** Morro Sprint, Sertão Dustway and Cinder Grudge Circuit have no owner until new racers arrive (`ownerId` is optional): they recruit nobody and open for Single Race / Time Trial once cleared top-3 in a Grand Prix. Mariana moved to Coconut Boardwalk (Cup 1). Existing trophies keep their cup keys even though cups 2 and 3 now hold other courses.
+>   | Cup     | Courses (owner; _Extended Roster only_)                                                 |
+>   | ------- | --------------------------------------------------------------------------------------- |
+>   | Cup 1   | Soccer Pitch (_Alessia_), Marigold Hollow (Drica), **Coconut Boardwalk** (Mariana)      |
+>   | Cup 2   | Espresso Boulevard (Flaviane), **Morro Sprint** (_Mateus_), Circuit Plaza (Didigo)      |
+>   | Cup 3   | **Rural Lands** (Bia), Thunderboard Speedway (Kavis), Frost Ring Arena (_Liana_)        |
+>   | Cup 4   | Critical Roll Keep (Marcelo), Amethyst Rift (AStephanie), Cinder Grudge Circuit (Maris) |
+>   | Rainbow | Fliperama Prism (Kafladidristemarmaris)                                                 |
+>   - **New courses:** _Coconut Boardwalk_ (beach boardwalk, a "P" whose outer and inner routes cross flat in an X; sand edges, shallow-water slow strips, 2 rolling beach balls). _Morro Sprint_ (favela hillside, a figure 8 whose top loop ends on a flyover ramp over the middle road; painted-brick walls, lombada jump strips, oil, boosts). _Rural Lands_ (dry backlands oval with two ravines cleared by jump strips; red-dirt edges, dirt strips, hay-bale obstacles). Each has its own theme (palette, horizon, song).
+>   - **Ownerless courses:** in Classic, the Extended friends' courses (Soccer Pitch, Morro Sprint, Frost Ring Arena) have no owner (`trackOwner(track, mode)`): they recruit nobody and open for Single Race / Time Trial once cleared top-3 in a Grand Prix. Mariana moved to Coconut Boardwalk (Cup 1). Existing trophies keep their cup keys even though cups 2 and 3 now hold other courses.
 >   - **Crossings:** a kart remembers the road sample it is on (`KartState.roadSample`), and `probeTrack` prefers the road continuing from it where two roads overlap, so laps, rank, wrong-way, the off-track check and the CPU line stay on the road you're driving through an X.
 >   - **Flyover ramps:** `TrackDefinition.flyovers` (`{ from, to, peak }` in waypoint units). A jump strip at `from` launches a guided flight straight to the landing point at `to` (input ignored, can't fall short); the spline under it is tagged void with wall edges, and where it crosses another road that road wins (driving and floor bake).
 >   - **Props:** every course has 2–3 exclusive props plus 1–2 shared ones. `objects/objects.png` grew to 4×5 (new shared `traffic_cone`, `lamp_post`, `plastic_chair`, `broad_tree`, `giant_speaker`; an older 4×3 file keeps working). Each cup's exclusives live on `props/cup_1.png` … `cup_4.png` (4×3) and `props/rainbow.png` (4×1); `flaviane_banner` and `sponsor_barrier` span two cells and draw at 2:1. All new props are procedural placeholders until art lands (see `assets/props/README.md`).
 >
+> - **Extended Roster (hub toggle):** Bia's soccer pitch was renamed **Soccer Pitch** (PT "Campinho"; id `soccer_pitch`, formerly `bias_pitch`; saves migrate) and Bia now owns Rural Lands with a royal-blue striped circus-cannon kart (3/4/5/1), while Maris moved to Cinder Grudge Circuit. With the hub's Extended roster on, three more racers join and own the courses Classic leaves ownerless: **Alessia** (Soccer Pitch; 3/4/4/1, soccer-panel kart with hot-pink trim), **Mateus** (Morro Sprint; 5/2/2/5, heavy white pickup kart) and **Liana** (Frost Ring Arena; 2/5/5/1, pastel gumball kart with a lollipop spoiler). Races stay at 8 karts: the cup's owners plus random friends from the 12, and the Rainbow Showdown opens with all 12 recruited. Party Mode only opens the active roster. The save is tagged with `progress.rosterMode`; after the hub switches rosters, TD Kart asks to restart (starter, recruits, cleared courses, boss win and Party Mode reset; best times, trophies and settings kept). Didigo's kart and polo are navy. The three new racers use procedural art until `assets/racers/{alessia,liana,mateus}/sheet.png` exist.
 > - **Progression:** cups 1–4 are always open in Grand Prix; a course is selectable in Single Race and Time Trial once its owner is on your roster (or cleared); Fliperama Prism opens after the boss win. Top 4 advance, 5th–8th retry the race (standings revert); top 3 on a friend's course recruits them. The Rainbow Showdown is the fifth cup card and opens with all 9 friends. Beating Kafladidristemarmaris unlocks him and adds a "Full 8-kart race" toggle to the Showdown screen (a Single Race on Fliperama Prism). "Unlock everything" is a checkbox on the title screen in debug mode only (localhost or `?debug=true`).
 > - **Music:** original loops via `shared/music/`: a menu theme, one song per course theme, a boss song and a podium song (`yarn midi:td-kart <dir>` exports them as MIDI). The final lap speeds the course song up instead of switching songs.
 > - **Art:** racers, items, objects and effects are procedural (`renderer/proceduralFallback.ts`) until a PNG lands in `assets/` (see each folder's README; `yarn templates:td-kart` writes labeled `#FF00FF` guides and each course's floor guide).
@@ -343,7 +344,7 @@ export type RacerId =
   | 'kafladidristemarmaris';
 
 export type TrackId =
-  | 'bias_pitch'
+  | 'soccer_pitch'
   | 'marigold_hollow'
   | 'espresso_boulevard'
   | 'circuit_plaza'
@@ -516,7 +517,7 @@ Feed Copilot **one phase at a time**, verify tests pass, and keep the diff small
 
 > Read `games/td-kart/td_kart_spec.md` (Sections 3, 7, 9, and 10). Create the headless Mode 7 kart racing engine under `games/td-kart/src/engine/` (`constants.ts`, `types.ts`, `prng.ts`, `physics.ts`, `tracks.ts`, `simulation.ts`) using strict TypeScript with zero React or DOM imports, plain English only. Run at `FIXED_DT = 1 / 60`. Implement:
 >
-> 1. Closed-loop spline rasterizer in `tracks.ts` converting waypoints `(x, y, width, surfaceTag)` into a `1024x1024` `Uint32Array` visual texture, a `128x128` surface grid (`8x8 px` cells), `16` sequential lap checkpoints, and smooth AI waypoints. Include `bias_pitch` (Bia's soccer pitch) as the starter course.
+> 1. Closed-loop spline rasterizer in `tracks.ts` converting waypoints `(x, y, width, surfaceTag)` into a `1024x1024` `Uint32Array` visual texture, a `128x128` surface grid (`8x8 px` cells), `16` sequential lap checkpoints, and smooth AI waypoints. Include `soccer_pitch` (the soccer pitch) as the starter course.
 > 2. Kart physics: acceleration, braking, steering, hop/drift (`R`/`L`), drift mini-turbo (`1.2s` -> `0.45s` burst), coins (`0..10`, `+1.2%` top speed each), surface speed/grip modifiers (`road`, `offroad_light`, `offroad_heavy`, `ice`, `boost`, `oil`, `jump`, `wall`, `void`), weight-based bumps, and `0`-coin spin-out.
 > 3. Checkpoint-gated lap counting, continuous `raceProgress` for live ranking, `wrongWayTimer`, and `lastSafe` caching for void rescue. Write Vitest unit tests verifying reverse-lap rejection, surface modifiers, drift mini-turbo, and `0`-coin spin-out.
 

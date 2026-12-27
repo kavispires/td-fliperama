@@ -64,7 +64,7 @@ function SheetView({
       const totalRows =
         sheetKey.kind === 'character'
           ? characterFormatInfo(characterSheetFormat(raw.naturalWidth, raw.naturalHeight)).rows
-          : SHEET_LAYOUTS[sheetKey.kind].rows;
+          : Math.round(raw.naturalHeight / (raw.naturalWidth / cols));
       const h = raw.naturalHeight / totalRows;
       const shown = Math.min(rows, totalRows - firstRow);
       if (shown > 0)
@@ -84,7 +84,7 @@ function SheetView({
       ctx.lineWidth = 2;
       ctx.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
       ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.fillText(names[index], x + cell / 2, y + cell - 4);
+      ctx.fillText(names[index] ?? '', x + cell / 2, y + cell - 4);
       if (sheetKey.kind === 'character' && index === poseIndex('cheer')) {
         // Where the game draws a colour ball South just collected.
         ctx.strokeStyle = 'rgba(253,224,71,0.9)';
@@ -181,7 +181,7 @@ export function SpriteInspector({ onClose }: { onClose: () => void }) {
                   loaded={loaded}
                   chroma={chroma}
                   firstRow={0}
-                  rows={4}
+                  rows={SHEET_LAYOUTS.balls_fx.rows}
                   label={sheetName(key)}
                 />
               )}

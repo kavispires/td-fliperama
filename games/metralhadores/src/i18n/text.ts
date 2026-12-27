@@ -7,8 +7,8 @@ import type { Localized } from '@shared/i18n';
 const en = {
   title: {
     tagline: 'Run · Gun · Goo',
-    progress: (cleared: number, friends: number) =>
-      `Stages cleared ${cleared} / 9 · Friends rescued ${friends} / 8`,
+    progress: (cleared: number, friends: number, total: number) =>
+      `Stages cleared ${cleared} / 9 · Friends rescued ${friends} / ${total}`,
     hello: (name: string) => `Welcome back, ${name}!`,
     party: 'Party mode: every friend and stage unlocked',
     campaign: 'Campaign',
@@ -103,6 +103,7 @@ const en = {
     phase3: 'PHASE 3 — MELTDOWN!',
     smash: 'BREAK THE CAGE!',
     rescued: (name: string) => `${name} RESCUED!`,
+    rescuedPair: (a: string, b: string) => `${a} & ${b} RESCUED!`,
     clear: 'STAGE CLEAR!',
     horde: 'HORDE!',
     down: 'DOWN!',
@@ -124,6 +125,8 @@ const en = {
     clear: 'Stage clear!',
     joined: (name: string) => `${name} joined the gang!`,
     again: (name: string) => `${name} is safe (again).`,
+    joinedPair: (a: string, b: string) => `${a} and ${b} joined the gang!`,
+    againPair: (a: string, b: string) => `${a} and ${b} are safe (again).`,
     time: 'Time',
     kills: 'Mutants',
     combo: 'Best combo',
@@ -241,6 +244,10 @@ const en = {
       },
     ],
     freedTitle: (name: string) => `${name} is free!`,
+    freedPairTitle: (a: string, b: string) => `${a} and ${b} are free!`,
+    /** Double cages (Extended Roster): added after the stage intro / the freed line. */
+    alsoCaged: (name: string) => `And ${name} is locked in the same cage!`,
+    alsoFreed: (name: string) => `${name} tumbles out right behind!`,
     freed: {
       street: (name: string, boss: string) =>
         `With ${boss} flattened, ${name} kicks out of the broken cage, picks up a pair of machine pistols and says "Took you long enough."`,
@@ -279,7 +286,8 @@ export type MetralhadoresText = typeof en;
 const pt: MetralhadoresText = {
   title: {
     tagline: 'Corre · Atira · Gosma',
-    progress: (cleared, friends) => `Fases concluídas ${cleared} / 9 · Amigos resgatados ${friends} / 8`,
+    progress: (cleared, friends, total) =>
+      `Fases concluídas ${cleared} / 9 · Amigos resgatados ${friends} / ${total}`,
     hello: (name) => `Que bom te ver de novo, ${name}!`,
     party: 'Modo festa: todos os amigos e fases liberados',
     campaign: 'Campanha',
@@ -373,6 +381,7 @@ const pt: MetralhadoresText = {
     phase3: 'FASE 3 — DERRETIMENTO!',
     smash: 'QUEBRA A GAIOLA!',
     rescued: (name) => `${name} ESTÁ LIVRE!`,
+    rescuedPair: (a, b) => `${a} E ${b} ESTÃO LIVRES!`,
     clear: 'FASE CONCLUÍDA!',
     horde: 'HORDA!',
     down: 'CAIU!',
@@ -393,6 +402,8 @@ const pt: MetralhadoresText = {
     clear: 'Fase concluída!',
     joined: (name) => `${name} entrou pra turma!`,
     again: (name) => `${name} está a salvo (de novo).`,
+    joinedPair: (a, b) => `${a} e ${b} entraram pra turma!`,
+    againPair: (a, b) => `${a} e ${b} estão a salvo (de novo).`,
     time: 'Tempo',
     kills: 'Mutantes',
     combo: 'Maior combo',
@@ -510,6 +521,9 @@ const pt: MetralhadoresText = {
       },
     ],
     freedTitle: (name) => `${name} está livre!`,
+    freedPairTitle: (a, b) => `${a} e ${b} estão livres!`,
+    alsoCaged: (name) => `E ${name} está na mesma gaiola!`,
+    alsoFreed: (name) => `${name} sai logo atrás!`,
     freed: {
       street: (name, boss) =>
         `Com ${boss} achatado, ${name} chuta a gaiola quebrada, pega duas pistolas automáticas e diz "Demorou, hein."`,

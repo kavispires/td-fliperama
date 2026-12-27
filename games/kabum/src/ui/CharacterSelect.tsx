@@ -1,14 +1,17 @@
 import { useLanguage, useTranslation } from '@shared/i18n';
+import type { RosterMode } from '@shared/rosterMode';
 import { MenuButton, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
-import { CHARACTER_IDS, CHARACTERS } from '../engine/characters';
+import { CHARACTERS, rosterIds } from '../engine/characters';
 import type { FriendId } from '../engine/types';
 import { perkText, powerUpText } from '../i18n/content';
 import { kabumText } from '../i18n/text';
 import { Portrait, PowerUpIcon, SpriteFrame } from './SpriteFrame';
 
 interface Props {
+  /** Extended shows all 12 friends in a 4-wide grid. */
+  roster: RosterMode;
   selected: FriendId;
   /** Friends recruited in the Campaign; the rest show as locked. */
   unlocked: readonly FriendId[];
@@ -43,7 +46,7 @@ function StatBar({
   );
 }
 
-export function CharacterSelect({ selected, unlocked, onSelect, onNext, onBack }: Props) {
+export function CharacterSelect({ roster, selected, unlocked, onSelect, onNext, onBack }: Props) {
   const t = useTranslation(kabumText).select;
   const language = useLanguage();
   const spec = CHARACTERS[selected];
@@ -57,8 +60,8 @@ export function CharacterSelect({ selected, unlocked, onSelect, onNext, onBack }
     <Screen className="justify-center">
       <h2 className="font-display text-3xl font-black text-accent-bright italic sm:text-4xl">{t.title}</h2>
       <div className="grid w-full max-w-3xl gap-4 md:grid-cols-[1fr_1.1fr]">
-        <div className="grid grid-cols-3 gap-2 self-start">
-          {CHARACTER_IDS.map((id) =>
+        <div className={clsx('grid gap-2 self-start', roster === 'extended' ? 'grid-cols-4' : 'grid-cols-3')}>
+          {rosterIds(roster).map((id) =>
             !unlocked.includes(id) ? (
               <span
                 key={id}

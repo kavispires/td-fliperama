@@ -1,5 +1,6 @@
 import { DEMO_TEXT } from '@shared/demo';
 import { useLanguage, useTranslation } from '@shared/i18n';
+import { useRosterMode } from '@shared/rosterMode';
 import { type Binding, ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { MenuButton, Overlay, PauseMenu, Screen, SettingsButton, TitleBackdrop } from '@shared/ui/kit';
 import clsx from 'clsx';
@@ -12,12 +13,21 @@ import {
   RotateCcw,
   Trophy,
 } from 'lucide-react';
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  activeLook,
+  availableGirls,
+  GIRL_OUTFITS,
+  type GirlId,
+  type GirlOutfit,
+  type Look,
+} from '../engine/girls';
 import { STAGES } from '../engine/stages';
 import type { GameMode, GameSpeed, HudSnapshot } from '../engine/types';
 import { PRIZE_HELP, PRIZE_ORDER, stageText } from '../i18n/content';
 import { biaPopText } from '../i18n/text';
-import { BIA_SKINS, type BiaSkin, biaSheetUrl } from '../renderer/biaSprite';
+import { girlSheetUrl } from '../renderer/biaSprite';
+import { drawGirlPortrait } from '../renderer/girlFallback';
 import type { SaveData } from '../state/useSaveStore';
 import { PickupIcon } from './GameHud';
 
@@ -35,69 +45,139 @@ interface TitleProps {
   onDemo: () => void;
   onSettings: () => void;
   onReset: () => void;
-  onSkin: (skin: BiaSkin) => void;
+  onGirl: (girl: GirlId) => void;
+  onOutfit: (girl: GirlId, outfit: GirlOutfit) => void;
 }
 
-/** Bia's first idle frame cropped from an outfit's 4×3 sheet. */
-function SkinPortrait({ skin }: { skin: BiaSkin }) {
-  const url = biaSheetUrl(skin);
+/** The girl's first idle frame cropped from her outfit's 4×3 sheet, or her placeholder while there is none. */
+function LookPortrait({ look }: { look: Look }) {
+  const url = girlSheetUrl(look);
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = ref.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 44, 44);
+    drawGirlPortrait(ctx, look, 44);
+  }, [look]);
+  if (!url)
+    return (
+      <span aria-hidden="true" className="block size-11">
+        <canvas ref={ref} width={44} height={44} className="block size-11" />
+      </span>
+    );
   return (
     <span
       aria-hidden="true"
       className="block size-11 bg-no-repeat"
-      style={
-        url
-          ? { backgroundImage: `url(${url})`, backgroundSize: '400% 300%', backgroundPosition: '0 0' }
-          : undefined
-      }
+      style={{ backgroundImage: `url(${url})`, backgroundSize: '400% 300%', backgroundPosition: '0 0' }}
     />
   );
 }
 
-function SkinPicker({ skin, onSkin }: { skin: BiaSkin; onSkin: (skin: BiaSkin) => void }) {
-  const t = useTranslation(biaPopText).title;
+function PickerButton({
+  pressed,
+  onClick,
+  look,
+  label,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  look: Look;
+  label: string;
+}) {
   return (
-    <fieldset className="rounded-2xl border border-white/10 bg-ink/70 px-2 pt-0.5 pb-2 backdrop-blur-sm">
-      <legend className="px-1 text-xs tracking-widest text-white/60 uppercase">{t.outfit}</legend>
-      <div className="grid grid-cols-2 gap-2">
-        {BIA_SKINS.map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={skin === option}
-            onClick={() => onSkin(option)}
-            className={clsx(
-              'flex items-center justify-center gap-1.5 rounded-xl border-2 pr-3 focus-visible:outline-2 focus-visible:outline-accent-bright',
-              skin === option ? 'border-accent bg-accent/20' : 'border-white/15 bg-white/5 hover:bg-white/10',
-            )}
-          >
-            <SkinPortrait skin={option} />
-            <span className="font-display text-sm font-black tracking-wide uppercase italic">
-              {t.skins[option]}
-            </span>
-          </button>
-        ))}
-      </div>
-    </fieldset>
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={clsx(
+        'flex items-center justify-center gap-1.5 rounded-xl border-2 pr-3 focus-visible:outline-2 focus-visible:outline-accent-bright',
+        pressed ? 'border-accent bg-accent/20' : 'border-white/15 bg-white/5 hover:bg-white/10',
+      )}
+    >
+      <LookPortrait look={look} />
+      <span className="font-display text-sm font-black tracking-wide uppercase italic">{label}</span>
+    </button>
   );
 }
 
-export function TitleScreen({ save, onStart, onHowTo, onDemo, onSettings, onReset, onSkin }: TitleProps) {
+/** Classic: Bia's outfit. Extended Roster: who plays (Bia, Alessia, Liana), then her outfit. */
+function LookPicker({
+  save,
+  onGirl,
+  onOutfit,
+}: {
+  save: SaveData;
+  onGirl: (girl: GirlId) => void;
+  onOutfit: (girl: GirlId, outfit: GirlOutfit) => void;
+}) {
+  const t = useTranslation(biaPopText).title;
+  const mode = useRosterMode();
+  const look = activeLook(save, mode);
+  const girls = availableGirls(mode);
+  const outfitName = (girl: GirlId, outfit: GirlOutfit) => t.outfitNames[girl]?.[outfit] ?? t.skins[outfit];
+  return (
+    <>
+      {girls.length > 1 && (
+        <fieldset className="rounded-2xl border border-white/10 bg-ink/70 px-2 pt-0.5 pb-2 backdrop-blur-sm">
+          <legend className="px-1 text-xs tracking-widest text-white/60 uppercase">{t.girl}</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {girls.map((girl) => (
+              <PickerButton
+                key={girl}
+                pressed={look.girl === girl}
+                onClick={() => onGirl(girl)}
+                look={activeLook({ ...save, girl }, mode)}
+                label={t.girls[girl]}
+              />
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <fieldset className="rounded-2xl border border-white/10 bg-ink/70 px-2 pt-0.5 pb-2 backdrop-blur-sm">
+        <legend className="px-1 text-xs tracking-widest text-white/60 uppercase">{t.outfit}</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {GIRL_OUTFITS[look.girl].map((outfit) => (
+            <PickerButton
+              key={outfit}
+              pressed={look.outfit === outfit}
+              onClick={() => onOutfit(look.girl, outfit)}
+              look={{ girl: look.girl, outfit }}
+              label={outfitName(look.girl, outfit)}
+            />
+          ))}
+        </div>
+      </fieldset>
+    </>
+  );
+}
+
+export function TitleScreen({
+  save,
+  onStart,
+  onHowTo,
+  onDemo,
+  onSettings,
+  onReset,
+  onGirl,
+  onOutfit,
+}: TitleProps) {
   const controls = useBiaControls();
   const t = useTranslation(biaPopText).title;
   const demo = useTranslation(DEMO_TEXT);
   const language = useLanguage();
   const number = useNumber();
   const [confirmReset, setConfirmReset] = useState(false);
+  const rosterMode = useRosterMode();
   return (
     <Screen className="relative isolate justify-end pb-14">
       <TitleBackdrop src={POSTER_URL} />
-      <h1 className="sr-only">Bia Pop!</h1>
+      <h1 className="sr-only">Girls Pop!</h1>
       <p className="text-sm font-semibold tracking-[0.3em] text-white/85 uppercase [text-shadow:0_2px_6px_#000]">
-        {t.tagline}
+        {t.tagline(t.girls[activeLook(save, rosterMode).girl])}
       </p>
       <div className="flex w-full max-w-sm flex-col gap-3">
-        <SkinPicker skin={save.skin} onSkin={onSkin} />
+        <LookPicker save={save} onGirl={onGirl} onOutfit={onOutfit} />
         <MenuButton primary autoFocus onClick={() => onStart('tour', 0)}>
           <span className="inline-flex items-center gap-2">
             <Play className="size-5" aria-hidden="true" /> {t.tour}
@@ -411,7 +491,7 @@ function controlBindings(fireLabel: string): Record<ControlAction, Binding> {
   };
 }
 
-/** Bia Pop!'s bindings with the active language's labels, for the shared controls components. */
+/** Girls Pop!'s bindings with the active language's labels, for the shared controls components. */
 function useBiaControls() {
   const text = useTranslation(biaPopText);
   const t = text.controls;

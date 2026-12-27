@@ -1,13 +1,14 @@
 import { DEMO_TEXT } from '@shared/demo';
 import { DOGS, DogPicture } from '@shared/dogs';
 import { useLanguage, useTranslation } from '@shared/i18n';
+import { useRosterMode } from '@shared/rosterMode';
 import type { Binding, ControlRow } from '@shared/ui/controls';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { Logo, MenuButton, Overlay, PauseMenu, Screen, SettingsButton, TitleBackdrop } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { Droplets, HelpCircle, Lock, Map as MapIcon, MonitorPlay, ScanEye, Trophy } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { CHARACTER_IDS, CHARACTERS } from '../engine/characters';
+import { ALL_CHARACTER_IDS, CHARACTERS, charactersFor } from '../engine/characters';
 import { TONIC_DAMAGE, TONIC_MAX, TONIC_SPEED } from '../engine/constants';
 import type { ClearOutcome, Foe } from '../engine/progress';
 import { playableCharacters, rescueStageOf, rosterOrder, tonicLevel } from '../engine/progress';
@@ -120,7 +121,11 @@ export function Title({
         </p>
       )}
       <p className="text-sm text-white/85 [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">
-        {t.progress(save.clearedStages.length, Math.max(0, save.unlockedCharacters.length - 1))}
+        {t.progress(
+          save.clearedStages.length,
+          Math.max(0, save.unlockedCharacters.length - 1),
+          charactersFor(save.rosterMode).length - 1,
+        )}
       </p>
       {save.unlockAllPartyMode && <p className="text-xs text-amber-300">{t.party}</p>}
       <nav className="grid w-full max-w-sm gap-2">
@@ -202,13 +207,19 @@ export function Title({
 
 export function WhoAreYou({ onPick }: { onPick: (id: CharacterId) => void }) {
   const t = useTranslation(metralhadoresText).who;
+  const roster = charactersFor(useRosterMode());
   return (
     <Screen className="justify-center">
       <Logo small>METRALHADORES</Logo>
       <h2 className="font-display text-3xl font-black text-white">{t.heading}</h2>
       <p className="max-w-md text-center text-sm text-white/75">{t.intro}</p>
-      <div className="grid w-full max-w-md grid-cols-3 gap-2">
-        {[...CHARACTER_IDS]
+      <div
+        className={clsx(
+          'grid w-full gap-2',
+          roster.length > 9 ? 'max-w-xl grid-cols-4' : 'max-w-md grid-cols-3',
+        )}
+      >
+        {[...roster]
           .sort((a, b) => CHARACTERS[a].name.localeCompare(CHARACTERS[b].name))
           .map((id, i) => (
             <MenuButton
@@ -229,7 +240,7 @@ export function WhoAreYou({ onPick }: { onPick: (id: CharacterId) => void }) {
 // --- Character select ---------------------------------------------------------------------------------
 
 const MAX_STATS = (() => {
-  const all = CHARACTER_IDS.map((id) => WEAPONS[id]);
+  const all = ALL_CHARACTER_IDS.map((id) => WEAPONS[id]);
   return {
     damage: Math.max(...all.map((w) => w.damage * w.pellets * (w.burstCount ?? 1))),
     rate: Math.max(...all.map((w) => w.fireRate)),
@@ -448,7 +459,8 @@ export function StageClearOverlay({
   horde?: boolean;
 }) {
   const t = useTranslation(metralhadoresText).results;
-  const friend = outcome.rescued;
+  const [friend, partner] = outcome.rescued;
+  const [name, partnerName] = outcome.rescued.map((id) => CHARACTERS[id].name);
   return (
     <Overlay>
       <h2 className="font-display text-3xl font-black text-accent-bright">
@@ -457,8 +469,15 @@ export function StageClearOverlay({
       {friend && (
         <div className="flex items-center gap-3">
           <FriendPortrait id={friend} className="mt-pop w-20" />
+          {partner && <FriendPortrait id={partner} className="mt-pop w-20" />}
           <p className="font-display text-lg font-black" style={{ color: CHARACTERS[friend].color }}>
-            {outcome.newlyUnlocked ? t.joined(CHARACTERS[friend].name) : t.again(CHARACTERS[friend].name)}
+            {partner
+              ? outcome.newlyUnlocked
+                ? t.joinedPair(name, partnerName)
+                : t.againPair(name, partnerName)
+              : outcome.newlyUnlocked
+                ? t.joined(name)
+                : t.again(name)}
           </p>
         </div>
       )}
@@ -526,12 +545,15 @@ export function GameOverOverlay({
 /** The whole gang plus the dogs, after Yvolanda goes splat. */
 export function VictoryOverlay({ onContinue }: { onContinue: () => void }) {
   const t = useTranslation(metralhadoresText).victory;
+  const roster = charactersFor(useRosterMode());
   return (
     <Overlay wide>
       <h2 className="font-display text-4xl font-black text-accent-bright">{t.heading}</h2>
       <p className="max-w-md text-sm text-white/85">{t.body}</p>
-      <div className="grid grid-cols-5 gap-1 sm:grid-cols-9">
-        {CHARACTER_IDS.map((id) => (
+      <div
+        className={clsx('grid grid-cols-5 gap-1', roster.length > 9 ? 'sm:grid-cols-6' : 'sm:grid-cols-9')}
+      >
+        {roster.map((id) => (
           <FriendPortrait key={id} id={id} className="mt-bounce w-14" />
         ))}
       </div>

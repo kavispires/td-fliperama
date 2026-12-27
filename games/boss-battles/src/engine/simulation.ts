@@ -287,7 +287,8 @@ function stepPlayer(s: BattleState, input: InputState, dt: number): void {
   } else p.spinBufferTimer = Math.max(0, p.spinBufferTimer - dt);
 
   p.ducking = p.grounded && input.duck && !stunned && p.tier !== 'small';
-  const slowed = inZone(s, 'spotlight', playerBox(p)) ? 0.5 : 1;
+  const box = playerBox(p);
+  const slowed = inZone(s, 'spotlight', box) || inZone(s, 'gum', box) ? 0.5 : 1;
   const move = stunned ? 0 : input.moveX;
   const top = (input.runHeld ? RUN_SPEED : WALK_SPEED) * slowed;
   const target = p.ducking || (p.grounded && input.duck) ? 0 : move * top;
@@ -682,7 +683,7 @@ function interactions(s: BattleState): void {
       p.grounded = false;
       p.platformId = null;
       p.x = Math.max(p.x, z.x + z.w + 2);
-    } else if (z.kind !== 'spotlight') {
+    } else if (z.kind !== 'spotlight' && z.kind !== 'gum') {
       hurtPlayer(s);
     }
   }

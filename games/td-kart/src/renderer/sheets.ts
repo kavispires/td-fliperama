@@ -81,6 +81,7 @@ export const PROP_SHEET_FRAMES = {
     'beach_umbrella',
     'coconut_palm',
     'surfboard',
+    'beach_ball',
   ],
   props_cup_2: [
     'flaviane_banner',

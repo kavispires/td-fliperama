@@ -163,7 +163,15 @@ export class MetralhadoresRenderer {
   private bombPose = 0;
   private hurtPose = 0;
   /** The friend dropping out of a broken birdcage, then cheering. */
-  private freed = { active: false, id: 'flaviane' as CharacterId, x: 0, y: 0, vy: 0, land: 0 };
+  private freed = {
+    active: false,
+    id: 'flaviane' as CharacterId,
+    partner: null as CharacterId | null,
+    x: 0,
+    y: 0,
+    vy: 0,
+    land: 0,
+  };
 
   constructor() {
     if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches)
@@ -285,6 +293,7 @@ export class MetralhadoresRenderer {
           Object.assign(this.freed, {
             active: true,
             id: ev.characterId,
+            partner: ev.partnerId,
             x: ev.x,
             y: CAGE_BOTTOM - 2,
             vy: -70,
@@ -616,16 +625,23 @@ export class MetralhadoresRenderer {
     return 'idle';
   }
 
-  /** The rescued friend: hops out of the broken cage (rise, peak, fall), squats on landing, then cheers. */
+  /**
+   * The rescued friend (and a double cage's second friend, a step behind): hops out of the broken cage
+   * (rise, peak, fall), squats on landing, then cheers.
+   */
   private drawFreed(ctx: Ctx2D, s: GameState) {
     const f = this.freed;
     if (!f.active || (s.phase !== 'rescue' && s.phase !== 'won')) return;
-    const sheet = this.bank.get({ kind: 'player', id: f.id }).canvas;
     const landed = f.y >= FLOOR_Y;
-    const hop = landed ? Math.abs(Math.sin(this.clock * 7)) * 4 : 0;
     const frame = PLAYER_FRAME[landed ? (f.land > 0 ? 'jump_land' : 'cheer') : jumpFrame(f.vy)];
     const facing = s.player.x < f.x ? -1 : 1;
-    this.drawSprite(ctx, sheet, 'player', frame, PLAYER_CELL, f.x, f.y - hop, facing, false);
+    const friends = f.partner ? [f.id, f.partner] : [f.id];
+    friends.forEach((id, i) => {
+      const sheet = this.bank.get({ kind: 'player', id }).canvas;
+      const hop = landed ? Math.abs(Math.sin(this.clock * 7 + i * 1.3)) * 4 : 0;
+      const x = f.x + (i - (friends.length - 1) / 2) * 20;
+      this.drawSprite(ctx, sheet, 'player', frame, PLAYER_CELL, x, f.y - hop, facing, false);
+    });
   }
 
   /** The birdcage on its chain, the friend sobbing inside; drop-in art: `assets/fx/birdcage.png`. */
@@ -646,9 +662,15 @@ export class MetralhadoresRenderer {
       ctx.ellipse(cx, y + 2.5, 1.4, 2.5, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-    const sheet = this.bank.get({ kind: 'player', id: k.characterId }).canvas;
     const crying = PLAYER_FRAME[Math.floor(this.clock * 2.5) % 2 ? 'caged2' : 'caged1'];
-    this.drawSprite(ctx, sheet, 'player', crying, PLAYER_CELL * 0.92, cx, CAGE_BOTTOM - 3, -1, false);
+    // A double cage squeezes two friends in side by side.
+    const caged = k.partnerId ? [k.characterId, k.partnerId] : [k.characterId];
+    caged.forEach((id, i) => {
+      const sheet = this.bank.get({ kind: 'player', id }).canvas;
+      const x = cx + (i - (caged.length - 1) / 2) * 9;
+      const size = PLAYER_CELL * (caged.length > 1 ? 0.78 : 0.92);
+      this.drawSprite(ctx, sheet, 'player', crying, size, x, CAGE_BOTTOM - 3, i ? 1 : -1, false);
+    });
     const art = this.bank.prop(BIRDCAGE_PATH);
     if (art) {
       const size = CAGE_HEIGHT * 1.45;
@@ -826,6 +848,27 @@ export class MetralhadoresRenderer {
         break;
       case 'harpoon':
         streak(14, '#cbd5e1', 2.5);
+        break;
+      case 'confetti': {
+        // A spinning five-point star in one of the circus colours.
+        const colors = ['#facc15', '#ef4444', '#60a5fa', '#f472b6'];
+        ctx.fillStyle = colors[Math.abs(Math.round(b.vy)) % colors.length];
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = (i * Math.PI) / 5 + b.x * 0.2;
+          const r = i % 2 ? 1.6 : 4;
+          ctx.lineTo(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r);
+        }
+        ctx.fill();
+        break;
+      }
+      case 'gumball':
+        round(3.2, ['#f472b6', '#a78bfa', '#38bdf8', '#facc15'][b.id % 4], '#831843');
+        ctx.fillStyle = '#ffffffcc';
+        ctx.fillRect(b.x - 1.5, b.y - 1.5, 1.4, 1.4);
+        break;
+      case 'minigun':
+        streak(7, '#fef08a', 1.6);
         break;
       case 'd20':
         ctx.fillStyle = b.crit ? '#facc15' : '#a855f7';

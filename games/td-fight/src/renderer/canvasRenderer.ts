@@ -755,6 +755,45 @@ function drawProjectile(ctx: Ctx, p: Projectile, frame: number) {
       ctx.fill();
       break;
     }
+    case 'club': {
+      // A juggling club tumbling end over end: red body, gold band, white knob.
+      ctx.shadowBlur = 0;
+      ctx.rotate(frame * 0.4 * dir);
+      const r = p.radius;
+      ctx.fillStyle = '#dc2626';
+      ctx.strokeStyle = '#450a0a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.35, r * 0.55, r * 0.95, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-r * 0.5, -r * 0.2, r, r * 0.22);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-r * 0.18, -r * 1.2, r * 0.36, r);
+      ctx.beginPath();
+      ctx.arc(0, -r * 1.25, r * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+    case 'gumball': {
+      ctx.shadowBlur = 0;
+      const r = p.radius;
+      const shade = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r);
+      shade.addColorStop(0, '#fdf2f8');
+      shade.addColorStop(0.35, '#f9a8d4');
+      shade.addColorStop(1, '#db2777');
+      ctx.fillStyle = shade;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath();
+      ctx.arc(-r * 0.35, -r * 0.4, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
   }
   ctx.restore();
 }

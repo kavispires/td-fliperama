@@ -1,6 +1,7 @@
 import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { type GirlId, type GirlOutfit, isGirl, isOutfitOf } from '../engine/girls';
 import type { GameMode, GameSpeed } from '../engine/types';
 import { BIA_SKINS, type BiaSkin } from '../renderer/biaSprite';
 
@@ -19,6 +20,10 @@ export interface SaveData {
   effectsVolume: number;
   /** Bia's outfit, picked on the title screen. */
   skin: BiaSkin;
+  /** Who plays (Alessia and Liana need the Extended Roster; otherwise Bia plays). */
+  girl: GirlId;
+  /** Alessia's and Liana's outfits. */
+  outfits: { alessia: GirlOutfit<'alessia'>; liana: GirlOutfit<'liana'> };
   /** Settings: how fast the game runs. */
   speed: GameSpeed;
 }
@@ -30,8 +35,11 @@ interface SaveStore extends SaveData {
   toggleMute: () => void;
   setVolume: (channel: VolumeChannel, value: number) => void;
   setSkin: (skin: BiaSkin) => void;
+  setGirl: (girl: GirlId) => void;
+  /** Sets the outfit of whoever `girl` is. */
+  setOutfit: (girl: GirlId, outfit: GirlOutfit) => void;
   setSpeed: (speed: GameSpeed) => void;
-  /** Erases scores and unlocked stages; keeps sound settings, speed and Bia's outfit. */
+  /** Erases scores and unlocked stages; keeps sound settings, speed and the girls' looks. */
   resetSave: () => void;
 }
 
@@ -44,6 +52,8 @@ export const initialSave: SaveData = {
   musicVolume: 100,
   effectsVolume: 100,
   skin: 'dress',
+  girl: 'bia',
+  outfits: { alessia: 'jersey', liana: 'dress' },
   speed: 'normal',
 };
 
@@ -74,11 +84,18 @@ export const useSaveStore = create<SaveStore>()(
       toggleMute: () => set((state) => ({ muted: !state.muted })),
       setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),
       setSkin: (skin) => set({ skin }),
+      setGirl: (girl) => set({ girl }),
+      setOutfit: (girl, outfit) =>
+        set((state) => {
+          if (!isOutfitOf(girl, outfit)) return {};
+          if (girl === 'bia') return { skin: outfit as BiaSkin };
+          return { outfits: { ...state.outfits, [girl]: outfit } };
+        }),
       setSpeed: (speed) => set({ speed }),
       resetSave: () => {
-        const { muted, musicVolume, effectsVolume, skin, speed } = get();
+        const { muted, musicVolume, effectsVolume, skin, girl, outfits, speed } = get();
         localStorage.removeItem(LEGACY_STORAGE_KEY);
-        set({ ...initialSave, muted, musicVolume, effectsVolume, skin, speed });
+        set({ ...initialSave, muted, musicVolume, effectsVolume, skin, girl, outfits, speed });
       },
     }),
     {
@@ -98,6 +115,8 @@ export const useSaveStore = create<SaveStore>()(
         musicVolume,
         effectsVolume,
         skin,
+        girl,
+        outfits,
         speed,
       }) => ({
         highScores,
@@ -108,6 +127,8 @@ export const useSaveStore = create<SaveStore>()(
         musicVolume,
         effectsVolume,
         skin,
+        girl,
+        outfits,
         speed,
       }),
       merge: (persisted, current) => {
@@ -118,6 +139,15 @@ export const useSaveStore = create<SaveStore>()(
           musicVolume: volumePercent(saved.musicVolume),
           effectsVolume: volumePercent(saved.effectsVolume),
           skin: BIA_SKINS.includes(saved.skin as BiaSkin) ? (saved.skin as BiaSkin) : 'dress',
+          girl: isGirl(saved.girl) ? saved.girl : 'bia',
+          outfits: {
+            alessia: isOutfitOf('alessia', saved.outfits?.alessia)
+              ? (saved.outfits.alessia as GirlOutfit<'alessia'>)
+              : 'jersey',
+            liana: isOutfitOf('liana', saved.outfits?.liana)
+              ? (saved.outfits.liana as GirlOutfit<'liana'>)
+              : 'dress',
+          },
           speed: SPEEDS.includes(saved.speed as GameSpeed) ? (saved.speed as GameSpeed) : 'normal',
         };
       },

@@ -2,12 +2,14 @@ import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
 import { getLanguage } from '@shared/i18n';
+import { RosterGuard } from '@shared/RosterGuard';
 import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/sound';
 import { musicRate, type TrackId } from './audio/soundtrack';
 import {
+  type CampaignRoster,
   campaignFighters,
   campaignUnlocks,
   firstArenaStage,
@@ -49,13 +51,29 @@ function useMediaQuery(query: string): boolean {
 type MenuScreen = 'title' | 'map' | 'intro' | 'select' | 'setup' | 'sprites';
 
 /** Unlocks as the result screen should see them: arenas count once their first stage is cleared. */
-function announcedUnlocks(campaign: CampaignSave, cleared: number) {
+function announcedUnlocks(campaign: CampaignSave, cleared: number, roster: CampaignRoster) {
   const arenas = campaign.playedArenas.filter((arena) => firstArenaStage(arena) <= cleared);
-  return campaignUnlocks(campaign.playerId ?? 'kavis', cleared, arenas);
+  return campaignUnlocks(campaign.playerId ?? 'kavis', cleared, arenas, false, roster);
 }
 
+/** Kabum! behind the hub's roster check: a campaign started with the other roster must restart first. */
 export function App() {
+  const rosterMode = useSaveStore((state) => state.rosterMode);
+  const hasProgress = useSaveStore((state) => state.campaign.playerId !== null);
+  const resetForRoster = useSaveStore((state) => state.resetForRoster);
+  return (
+    <RosterGuard savedMode={rosterMode} hasProgress={hasProgress} onReset={resetForRoster}>
+      <Kabum />
+    </RosterGuard>
+  );
+}
+
+function Kabum() {
   const save = useSaveStore();
+  const roster = useMemo<CampaignRoster>(
+    () => ({ mode: save.rosterMode, seed: save.campaign.recruitSeed }),
+    [save.rosterMode, save.campaign.recruitSeed],
+  );
   const [screen, setScreen] = useState<MenuScreen>('title');
   const [session, setSession] = useState<Session | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
@@ -77,10 +95,19 @@ export function App() {
   const player = save.campaign.playerId;
   const unlockAll = debug && save.campaign.unlockAll;
   const unlocks = useMemo(
-    () => campaignUnlocks(player ?? 'kavis', save.campaign.cleared, save.campaign.playedArenas, unlockAll),
-    [player, save.campaign.cleared, save.campaign.playedArenas, unlockAll],
+    () =>
+      campaignUnlocks(
+        player ?? 'kavis',
+        save.campaign.cleared,
+        save.campaign.playedArenas,
+        unlockAll,
+        roster,
+      ),
+    [player, save.campaign.cleared, save.campaign.playedArenas, unlockAll, roster],
   );
-  const fighters = player ? campaignFighters(player, unlockAll ? STAGE_COUNT : save.campaign.cleared) : [];
+  const fighters = player
+    ? campaignFighters(player, unlockAll ? STAGE_COUNT : save.campaign.cleared, roster)
+    : [];
   /** The last fighter picked, while still on offer; otherwise the starting character. */
   const fighterFor = (id: FriendId) => {
     const last = save.campaign.fighter;
@@ -185,7 +212,7 @@ export function App() {
     if (!player) return;
     setSession(null);
     const seed = `${Date.now()}`;
-    setIntro({ stage, seed, config: stageConfig(stage, player, seed, fighterFor(player)) });
+    setIntro({ stage, seed, config: stageConfig(stage, player, seed, fighterFor(player), roster) });
     setScreen('intro');
   };
 
@@ -260,15 +287,18 @@ export function App() {
           if (campaignStage !== null) {
             const store = useSaveStore.getState();
             const won = event.winnerId === 'p1';
-            const before = announcedUnlocks(store.campaign, store.campaign.cleared);
+            const before = announcedUnlocks(store.campaign, store.campaign.cleared, roster);
             if (won) store.clearStage(campaignStage);
             const { campaign } = useSaveStore.getState();
-            setOutcome({ won, news: newUnlocks(before, announcedUnlocks(campaign, campaign.cleared)) });
+            setOutcome({
+              won,
+              news: newUnlocks(before, announcedUnlocks(campaign, campaign.cleared, roster)),
+            });
           }
         }
       }
     },
-    [controller, cameos, sound, campaignStage, session, leaveDemo],
+    [controller, cameos, sound, campaignStage, session, leaveDemo, roster],
   );
 
   const settings = showSettings && (
@@ -289,6 +319,7 @@ export function App() {
       return (
         <>
           <NameSelect
+            roster={roster.mode}
             onPick={(id) => {
               sound.unlock();
               save.setPlayer(id);
@@ -317,13 +348,14 @@ export function App() {
       return (
         <StageIntro
           stage={intro.stage}
+          roster={roster}
           config={intro.config}
           player={player}
           firstTime={intro.stage > save.campaign.cleared}
           fighters={fighters}
           onFighter={(id) => {
             save.setFighter(id);
-            setIntro({ ...intro, config: stageConfig(intro.stage, player, intro.seed, id) });
+            setIntro({ ...intro, config: stageConfig(intro.stage, player, intro.seed, id, roster) });
           }}
           onPlay={playStage}
           onBack={() => setScreen('map')}
@@ -333,6 +365,7 @@ export function App() {
     if (screen === 'select') {
       return (
         <CharacterSelect
+          roster={roster.mode}
           selected={freePlayer}
           unlocked={unlocks.characters}
           onSelect={save.setPreferredCharacter}

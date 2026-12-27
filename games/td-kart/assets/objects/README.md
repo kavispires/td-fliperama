@@ -14,7 +14,7 @@ Save as `objects.png`.
 | 4   | `traffic_cone` · `lamp_post` · `plastic_chair` · `broad_tree`  |
 | 5   | `giant_speaker` · _(spare)_ · _(spare)_ · _(spare)_            |
 
-- Rows 2–5 are the props several courses share; `soccer_ball` is also the rolling ball hazard on Bia's Pitch.
+- Rows 2–5 are the props several courses share; `soccer_ball` is also the rolling ball hazard on Soccer Pitch.
 - Each course's own props live on its cup's sheet in `../props/`; particles and item effects in `../effects/`.
 - An older 512×384 file (rows 1–3) still works: rows 4–5 stay procedural until you add them.
 

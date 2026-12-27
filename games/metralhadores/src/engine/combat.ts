@@ -227,13 +227,33 @@ function shootDown(s: GameState, b: Bullet): boolean {
 }
 
 /** Player shot vs projectiles, mutants, crates and the cage; returns true when the shot is spent. */
+/** Turns a bullet toward the nearest targetable mutant it hasn't hit yet (or sends it back the way it came). */
+function ricochet(s: GameState, b: Bullet): void {
+  const speed = Math.hypot(b.vx, b.vy);
+  let best: { x: number; y: number } | null = null;
+  let bestDist = 160;
+  for (const e of s.enemies) {
+    if (!isTargetable(e) || b.hits.includes(e.id)) continue;
+    const d = Math.hypot(e.x - b.x, centerY(e) - b.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = { x: e.x, y: centerY(e) };
+    }
+  }
+  const angle = best ? Math.atan2(best.y - b.y, best.x - b.x) : Math.atan2(-b.vy * 0.5 - 40, -b.vx);
+  b.vx = Math.cos(angle) * speed;
+  b.vy = Math.sin(angle) * speed;
+  b.reach = Math.max(b.reach, 140);
+  b.life = Math.max(b.life, 140 / Math.max(1, speed) + 0.05);
+}
+
 function playerBulletHits(s: GameState, b: Bullet): boolean {
   if (shootDown(s, b)) return true;
   for (const e of s.enemies) {
     if (!isTargetable(e)) continue;
     if (Math.abs(b.x - e.x) > e.w / 2 + b.radius) continue;
     if (Math.abs(b.y - centerY(e)) > e.h / 2 + b.radius) continue;
-    if (b.pierce && b.hits.includes(e.id)) continue;
+    if (b.hits.includes(e.id)) continue;
     if (b.splash > 0) {
       explodeBullet(s, b);
       return true;
@@ -245,6 +265,13 @@ function playerBulletHits(s: GameState, b: Bullet): boolean {
       burn: b.burn,
     });
     if (result === 'blocked') return true;
+    if (b.shot === 'gumball' && b.bounces > 0) {
+      // Liana's gumballs ricochet on to the nearest other mutant.
+      b.bounces -= 1;
+      b.hits.push(e.id);
+      ricochet(s, b);
+      return false;
+    }
     if (!b.pierce) return true;
     b.hits.push(e.id);
   }
@@ -296,8 +323,8 @@ export function hitCage(s: GameState, damage: number): void {
   c.hitFlash = 0.08;
   if (c.hp > 0) return;
   c.active = false;
-  emit(s, { type: 'cage_break', characterId: c.characterId, x: c.x });
-  emit(s, { type: 'rescue', characterId: c.characterId });
+  emit(s, { type: 'cage_break', characterId: c.characterId, partnerId: c.partnerId, x: c.x });
+  emit(s, { type: 'rescue', characterId: c.characterId, partnerId: c.partnerId });
   s.phase = 'rescue';
   s.phaseTimer = 0;
 }

@@ -3,6 +3,7 @@ import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
 import { getLanguage } from '@shared/i18n';
+import { RosterGuard } from '@shared/RosterGuard';
 import { CalloutBurst } from '@shared/ui/CalloutBurst';
 import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
@@ -65,7 +66,8 @@ type Screen = 'title' | 'map' | 'squad' | 'sprites';
 interface Ended {
   result: MatchResult;
   extras: ResultExtras;
-  recruited: JosistaId | null;
+  /** Newly recruited Josistas, introduced one after another (a cup finale can bring two). */
+  recruits: JosistaId[];
   victory: boolean;
   /** Set when the stage was played as part of a cup run. */
   cup: CupResult | null;
@@ -88,6 +90,7 @@ function calloutFor(event: GameEvent): Omit<Callout, 'key'> | null {
   if (event.type === 'judged') {
     if (event.saved === 'frost') return { text: t.frost, color: '#67e8f9' };
     if (event.saved === 'd20') return { text: t.d20(event.roll ?? 0), color: '#a78bfa' };
+    if (event.saved === 'candy') return { text: t.candy, color: '#f9a8d4' };
     return { text: t[event.judgment], color: JUDGMENT_COLORS[event.judgment] };
   }
   if (event.type === 'hold_blocked') return { text: t.blocked, color: '#f87171' };
@@ -121,7 +124,7 @@ function moveCalloutFor(event: GameEvent, firstColourTip: boolean): Omit<Callout
 function cupResult(run: CupRun | null, result: MatchResult): CupResult | null {
   if (!run || result.stageId !== runStage(run)) return null;
   const { stages } = cupDef(run.cup);
-  const next = result.cleared ? clearRunStage(run, result.accuracy) : run;
+  const next = result.cleared ? clearRunStage(run, result.accuracy, result.forgiven) : run;
   const complete = isRunComplete(next) && isCupId(run.cup);
   return {
     id: run.cup,
@@ -134,7 +137,19 @@ function cupResult(run: CupRun | null, result: MatchResult): CupResult | null {
   };
 }
 
+/** The League behind the hub's roster check: a League started with the other roster must restart first. */
 export function App() {
+  const rosterMode = useSaveStore((state) => state.rosterMode);
+  const hasProgress = useSaveStore((state) => state.roster.starterId !== null);
+  const resetForRoster = useSaveStore((state) => state.resetForRoster);
+  return (
+    <RosterGuard savedMode={rosterMode} hasProgress={hasProgress} onReset={resetForRoster}>
+      <League />
+    </RosterGuard>
+  );
+}
+
+function League() {
   const save = useSaveStore();
   const { roster } = save;
   const debug = useMemo(() => isDebugMode(), []);
@@ -145,6 +160,7 @@ export function App() {
   const [paused, setPaused] = useState(false);
   const [ended, setEnded] = useState<Ended | null>(null);
   const [showRecruit, setShowRecruit] = useState(false);
+  const [recruitStep, setRecruitStep] = useState(0);
   const [showVictory, setShowVictory] = useState(false);
   const [showTrophy, setShowTrophy] = useState(false);
   // The cup being played (null for the Grand Final and Endless); a ref so the event handler reads it fresh.
@@ -310,6 +326,7 @@ export function App() {
         stage,
         seats: tableSeats(useSaveStore.getState().roster),
         seed: `${Date.now()}-${counter.current}`,
+        forgiven: runRef.current?.forgiven ?? 0,
       });
     },
     [sound, setReviewBriefing, setCoach],
@@ -437,7 +454,7 @@ export function App() {
         setEnded({
           result,
           extras: { homeExhibition: false, newBest },
-          recruited: null,
+          recruits: [],
           victory: false,
           cup: null,
         });
@@ -446,25 +463,27 @@ export function App() {
         setEnded({
           result,
           extras: { homeExhibition: false, newBest: false },
-          recruited: null,
+          recruits: [],
           victory: false,
           cup: null,
         });
       } else if (result.stageId !== null) {
         const outcome = store.recordStage(result.stageId, result.grade);
+        const recruits = [outcome.recruited, outcome.bonusRecruit].filter((id): id is JosistaId => !!id);
         const cup = cupResult(runRef.current, result);
         if (cup) setRun(cup.run);
         if (cup?.trophy && isCupId(cup.id)) cup.newBest = store.recordCup(cup.id, cup.trophy);
         setEnded({
           result,
           extras: { homeExhibition: outcome.homeExhibition, newBest: false },
-          recruited: outcome.recruited,
+          recruits,
           victory: outcome.leagueWon,
           cup,
         });
-        setShowRecruit(!!outcome.recruited);
-        setShowVictory(outcome.leagueWon && !outcome.recruited);
-        setShowTrophy(!!cup?.trophy && !outcome.recruited);
+        setRecruitStep(0);
+        setShowRecruit(recruits.length > 0);
+        setShowVictory(outcome.leagueWon && recruits.length === 0);
+        setShowTrophy(!!cup?.trophy && recruits.length === 0);
       }
       sound.whistle(true);
       if (result.cleared) sound.cheer();
@@ -681,13 +700,18 @@ export function App() {
           onMap={() => quit(stage ? 'map' : 'title')}
         />
       )}
-      {ended?.recruited && showRecruit && (
+      {ended?.recruits[recruitStep] && showRecruit && (
         <RecruitModal
-          id={ended.recruited}
-          seated={roster.activeSquadIds.includes(ended.recruited)}
-          captain={roster.captainId === ended.recruited}
-          onMakeCaptain={() => ended.recruited && save.makeCaptain(ended.recruited)}
+          key={ended.recruits[recruitStep]}
+          id={ended.recruits[recruitStep]}
+          seated={roster.activeSquadIds.includes(ended.recruits[recruitStep])}
+          captain={roster.captainId === ended.recruits[recruitStep]}
+          onMakeCaptain={() => save.makeCaptain(ended.recruits[recruitStep])}
           onClose={() => {
+            if (recruitStep + 1 < ended.recruits.length) {
+              setRecruitStep(recruitStep + 1);
+              return;
+            }
             setShowRecruit(false);
             setShowVictory(ended.victory);
             setShowTrophy(!!ended.cup?.trophy);

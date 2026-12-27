@@ -100,10 +100,10 @@ const feature = (at: number, lateral: number, length: number, width: number, sur
  * waypoints 4 and 5. Lateral is -1 (left road edge) .. +1 (right road edge).
  */
 export const TRACKS: Record<TrackId, TrackDefinition> = {
-  bias_pitch: {
-    id: 'bias_pitch',
-    name: "Bia's Pitch",
-    ownerId: 'bia',
+  soccer_pitch: {
+    id: 'soccer_pitch',
+    name: 'Soccer Pitch',
+    ownerId: 'alessia',
     cup: 'cup_1',
     laps: 3,
     theme: 'pitch',
@@ -357,6 +357,7 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
   morro_sprint: {
     id: 'morro_sprint',
     name: 'Morro Sprint',
+    ownerId: 'mateus',
     cup: 'cup_2',
     laps: 3,
     theme: 'morro',
@@ -479,9 +480,10 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
       voidB: '#0b1120',
     },
   },
-  sertao_dustway: {
-    id: 'sertao_dustway',
-    name: 'Sertão Dustway',
+  rural_lands: {
+    id: 'rural_lands',
+    name: 'Rural Lands',
+    ownerId: 'bia',
     cup: 'cup_3',
     laps: 3,
     theme: 'sertao',
@@ -604,7 +606,7 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
   frost_ring_arena: {
     id: 'frost_ring_arena',
     name: 'Frost Ring Arena',
-    ownerId: 'maris',
+    ownerId: 'liana',
     cup: 'cup_3',
     laps: 3,
     theme: 'frost',
@@ -779,6 +781,7 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
   cinder_grudge_circuit: {
     id: 'cinder_grudge_circuit',
     name: 'Cinder Grudge Circuit',
+    ownerId: 'maris',
     cup: 'cup_4',
     laps: 3,
     theme: 'cinder',
@@ -909,9 +912,9 @@ export const TRACKS: Record<TrackId, TrackDefinition> = {
 export const TRACK_IDS = Object.keys(TRACKS) as TrackId[];
 
 export const CUP_TRACKS: Record<CupId, readonly TrackId[]> = {
-  cup_1: ['bias_pitch', 'marigold_hollow', 'coconut_boardwalk'],
+  cup_1: ['soccer_pitch', 'marigold_hollow', 'coconut_boardwalk'],
   cup_2: ['espresso_boulevard', 'morro_sprint', 'circuit_plaza'],
-  cup_3: ['sertao_dustway', 'thunderboard_speedway', 'frost_ring_arena'],
+  cup_3: ['rural_lands', 'thunderboard_speedway', 'frost_ring_arena'],
   cup_4: ['critical_roll_keep', 'amethyst_rift', 'cinder_grudge_circuit'],
   rainbow: ['fliperama_prism'],
 };
@@ -936,6 +939,11 @@ export type ResolvedFlyover = { from: number; to: number; peak: number };
 
 export type Placed = { x: number; y: number };
 export type PlacedProp = Placed & { kind: PropKind; radius: number };
+
+/** Roadside props drawn bigger than the rest (a multiple of the usual size); they stand further from the road. */
+export const PROP_SIZE: Partial<Record<PropKind, number>> = { laundry_facade: 2 };
+/** Half the usual roadside prop's width, in world units (the renderer draws scenery 25.6 units wide). */
+const PROP_HALF_WIDTH = 12.8;
 
 export type Track = {
   def: TrackDefinition;
@@ -1408,13 +1416,15 @@ function buildTrack(def: TrackDefinition): Track {
   for (let s = def.scenery.spacing / 2, i = 0; s < length; s += def.scenery.spacing, i++) {
     const p = pointAt(track, s);
     const side = i % 2 === 0 ? 1 : -1;
-    const extra = def.edge === 'offroad' ? 34 : 24;
+    const kind = kinds[kindIndex % kinds.length];
+    const extra = (def.edge === 'offroad' ? 34 : 24) + ((PROP_SIZE[kind] ?? 1) - 1) * PROP_HALF_WIDTH;
     const x = p.x - p.ty * side * (p.hw + extra);
     const y = p.y + p.tx * side * (p.hw + extra);
     if (x < 16 || y < 16 || x > WORLD_SIZE - 16 || y > WORLD_SIZE - 16) continue;
     probeTrack(track, x, y, probe);
     if (probe.edgeDist < 18) continue;
-    track.scenery.push({ x, y, kind: kinds[kindIndex++ % kinds.length], radius: 8 });
+    kindIndex++;
+    track.scenery.push({ x, y, kind, radius: 8 });
   }
   return track;
 }

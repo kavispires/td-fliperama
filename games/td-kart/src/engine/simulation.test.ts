@@ -115,7 +115,7 @@ describe('checkpoint-gated laps', () => {
 
   it('counts a lap per full forward loop and finishes after lap 3', () => {
     const state = racing(makeRace({ mode: 'time_trial' }));
-    const track = getTrack('bias_pitch');
+    const track = getTrack('soccer_pitch');
     const steps: number[] = [];
     for (let s = 2; s < track.length * 3 + 40; s += 16) steps.push(s);
     visit(state, steps);
@@ -127,7 +127,7 @@ describe('checkpoint-gated laps', () => {
 
   it('rejects a lap driven in reverse', () => {
     const state = racing(makeRace({ mode: 'time_trial' }));
-    const track = getTrack('bias_pitch');
+    const track = getTrack('soccer_pitch');
     visit(state, [2]);
     expect(human(state).lap).toBe(1);
     const steps: number[] = [];
@@ -138,14 +138,14 @@ describe('checkpoint-gated laps', () => {
 
   it('ignores a shortcut that skips most checkpoints', () => {
     const state = racing(makeRace({ mode: 'time_trial' }));
-    const track = getTrack('bias_pitch');
+    const track = getTrack('soccer_pitch');
     visit(state, [2, 40, track.length * 0.5, track.length * 0.9, track.length - 4, track.length + 4]);
     expect(human(state).lap).toBe(1);
   });
 
   it('ranks karts by continuous race progress', () => {
     const state = racing(makeRace());
-    const track = getTrack('bias_pitch');
+    const track = getTrack('soccer_pitch');
     state.karts.forEach((k, i) => {
       placeAt(track, k, 100 + i * 20, ((i % 3) - 1) * 0.5);
     });
@@ -158,7 +158,7 @@ describe('checkpoint-gated laps', () => {
 describe('surfaces', () => {
   function cruise(
     surface: 'road' | 'offroad_light' | 'offroad_heavy',
-    trackId: 'bias_pitch' | 'frost_ring_arena',
+    trackId: 'soccer_pitch' | 'frost_ring_arena',
   ) {
     const state = racing(makeRace({ mode: 'time_trial', trackId }));
     const track = getTrack(trackId);
@@ -175,9 +175,9 @@ describe('surfaces', () => {
   }
 
   it('caps speed on light and heavy off-road', () => {
-    expect(cruise('road', 'bias_pitch')).toBeGreaterThan(0.97);
-    expect(cruise('offroad_light', 'bias_pitch')).toBeCloseTo(SURFACE_SPEED.offroad_light, 2);
-    expect(cruise('offroad_heavy', 'bias_pitch')).toBeCloseTo(SURFACE_SPEED.offroad_heavy, 2);
+    expect(cruise('road', 'soccer_pitch')).toBeGreaterThan(0.97);
+    expect(cruise('offroad_light', 'soccer_pitch')).toBeCloseTo(SURFACE_SPEED.offroad_light, 2);
+    expect(cruise('offroad_heavy', 'soccer_pitch')).toBeCloseTo(SURFACE_SPEED.offroad_heavy, 2);
   });
 
   it('boost pads boost, jump strips launch, oil spins without losing coins', () => {
@@ -251,7 +251,7 @@ describe('surfaces', () => {
 describe('drift mini-turbo', () => {
   function driftFor(seconds: number) {
     const state = racing(makeRace({ mode: 'time_trial' }));
-    const track = getTrack('bias_pitch');
+    const track = getTrack('soccer_pitch');
     const k = human(state);
     placeAt(track, k, 40);
     k.speed = 110;
@@ -285,7 +285,7 @@ describe('drift mini-turbo', () => {
 describe('bumps', () => {
   function collide(lightCoins: number) {
     const state = racing(makeRace());
-    const track = getTrack('bias_pitch');
+    const track = getTrack('soccer_pitch');
     const light = state.karts.find((k) => k.racerId === 'bia');
     const heavy = state.karts.find((k) => k.racerId === 'kavis');
     if (!light || !heavy) throw new Error('missing karts');
@@ -315,7 +315,7 @@ describe('bumps', () => {
 
   it('a Star makes the kart heavier, but still never spins the one it bumps', () => {
     const state = racing(makeRace());
-    const track = getTrack('bias_pitch');
+    const track = getTrack('soccer_pitch');
     const [a, b] = state.karts;
     placeAt(track, a, 200, 0);
     placeAt(track, b, 200, 0);
@@ -335,7 +335,7 @@ describe('bumps', () => {
 describe('item hits knock coxinhas loose', () => {
   function hit(coins: number) {
     const state = racing(makeRace({ mode: 'time_trial' }));
-    const track = getTrack('bias_pitch');
+    const track = getTrack('soccer_pitch');
     const k = human(state);
     placeAt(track, k, 200, 0);
     k.coins = coins;
@@ -427,7 +427,7 @@ describe('off-track dog rescue', () => {
     return path;
   }
 
-  function setup(trackId: 'bias_pitch' | 'marigold_hollow') {
+  function setup(trackId: 'soccer_pitch' | 'marigold_hollow') {
     const state = racing(makeRace({ mode: 'time_trial', trackId }));
     const track = getTrack(trackId);
     const k = human(state);
@@ -435,8 +435,8 @@ describe('off-track dog rescue', () => {
   }
 
   it('lets you roam about 10 m onto the grass, then the dog brings you back where you left', () => {
-    const { state, track, k } = setup('bias_pitch');
-    const spot = findSurface('bias_pitch', 'offroad_heavy');
+    const { state, track, k } = setup('soccer_pitch');
+    const spot = findSurface('soccer_pitch', 'offroad_heavy');
     const side = Math.sign(spot.lateral);
     placeAt(track, k, spot.s, 0);
     stepKart(state, k, idle, track, FIXED_DT);
@@ -450,8 +450,8 @@ describe('off-track dog rescue', () => {
   });
 
   it('leaves a kart alone running along the shoulder within the limit', () => {
-    const { state, track, k } = setup('bias_pitch');
-    const spot = findSurface('bias_pitch', 'offroad_heavy');
+    const { state, track, k } = setup('soccer_pitch');
+    const spot = findSurface('soccer_pitch', 'offroad_heavy');
     const side = Math.sign(spot.lateral);
     placeAt(track, k, spot.s, 0);
     stepKart(state, k, idle, track, FIXED_DT);
@@ -504,7 +504,7 @@ describe('off-track dog rescue', () => {
 describe('wrong way', () => {
   it('warns after driving backwards for a moment', () => {
     const state = racing(makeRace({ mode: 'time_trial' }));
-    const track = getTrack('bias_pitch');
+    const track = getTrack('soccer_pitch');
     const k = human(state);
     placeAt(track, k, 400);
     k.angle += Math.PI;

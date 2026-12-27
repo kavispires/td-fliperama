@@ -344,7 +344,7 @@ export function updateBoss(s: BattleState, dt: number): void {
   }
 }
 
-/** Floor-landing effects for boss hazards (mimics wake, boxes pop, espresso spills). */
+/** Floor-landing effects for boss hazards (mimics wake, boxes pop, espresso and gum spill, balloons pop). */
 export function onHazardLand(s: BattleState, p: Projectile): void {
   const c = ctxOf(s);
   if (p.kind === 'mimic' || p.kind === 'plushie_box') {
@@ -375,5 +375,27 @@ export function onHazardLand(s: BattleState, p: Projectile): void {
     s.events.push({ type: 'item_spawn', kind: 'coin' });
   } else if (p.kind === 'espresso') {
     zone(c, 'puddle', p.x - 17, 34, 5, 0.25, 3.5);
+  } else if (p.kind === 'gum_blob') {
+    zone(c, 'gum', p.x - 20, 40, 5, 0.1, 4);
+  } else if (p.kind === 'balloon') {
+    // The balloon bomb pops into two tiny shockwaves.
+    for (const dir of [-1, 1]) {
+      s.projectiles.push({
+        ...p,
+        id: s.nextId++,
+        kind: 'shockwave',
+        behavior: 'shockwave',
+        x: p.x + dir * 6,
+        y: s.floorY - 6,
+        vx: dir * 150 * s.boss.scaling.speedMult,
+        vy: 0,
+        gravity: 0,
+        radius: 5,
+        age: 0,
+        ttl: 0.6,
+        dead: false,
+        isSpinBounceable: false,
+      });
+    }
   }
 }

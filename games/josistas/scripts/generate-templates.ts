@@ -95,4 +95,4 @@ function template(kind: SheetKey['kind']): Buffer {
 }
 
 write('../assets/characters/_template/seated_4x6.png', template('character'));
-write('../assets/objects/_template/balls_fx_4x4.png', template('balls_fx'));
+write('../assets/objects/_template/balls_fx_4x5.png', template('balls_fx'));

@@ -6,18 +6,22 @@ The island map's backdrop, saved as `map.png` or `map.jpg` (currently `map.jpg`)
 - **Background:** opaque (JPEG is fine). There is no magenta keying for the map.
 - **Node spots:** the pads sit at fixed points. `_template/map_template.png` shows each one with its pixel centre, the dashed box its marker and flag use (keep it fairly plain), and the red path between them:
 
-| Node | Centre (px)             |
-| ---- | ----------------------- |
-| 1    | 124, 444                |
-| 2    | 264, 384                |
-| 3    | 184, 280                |
-| 4    | 324, 208                |
-| 5    | 488, 276                |
-| 6    | 636, 392                |
-| 7    | 784, 320                |
-| 8    | 688, 192                |
-| 9    | 836, 124 (Chaos Castle) |
+| Node | Centre (px)              |
+| ---- | ------------------------ |
+| 1    | 124, 444                 |
+| 2    | 264, 384                 |
+| 3    | 184, 280                 |
+| 4    | 324, 208                 |
+| 5    | 488, 276                 |
+| 6    | 636, 392                 |
+| 7    | 784, 320                 |
+| 8    | 688, 192                 |
+| 9    | 836, 124 (Chaos Castle)  |
+| 3B   | 368, 312 (Extended fork) |
+| 5B   | 516, 168 (Extended fork) |
+| 7B   | 604, 284 (Extended fork) |
 
+- **Extended Roster forks:** with the hub's Extended Roster on, three extra nodes (blue in the template) are alternatives to nodes 3, 5 and 7: each splits off after the previous node and rejoins at the next. The game draws these fork trails itself (solid once open, dashed while locked) until the map art includes them.
 - **Covered areas:** the node info panel (top-left) and the "Playing as" tag (bottom-right) sit over the map, so keep important detail out of them.
 
 `yarn templates:boss-battles` rewrites the template. Without a map file, the game draws the default island with its dotted paths.

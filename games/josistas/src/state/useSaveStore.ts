@@ -1,3 +1,4 @@
+import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
 import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -22,6 +23,8 @@ export const STORAGE_KEY = 'josistas:v1';
 
 /** The spec's SaveData (§10) with the roster grouped, plus the hub's volume settings. */
 export interface SaveData {
+  /** The hub roster this save was played with (missing = classic). */
+  rosterMode: RosterMode;
   roster: Roster;
   /** Best trophy per cup (Municipal, State, National). */
   cupTrophies: CupTrophies;
@@ -63,9 +66,12 @@ interface SaveStore extends SaveData {
   completeTutorial: () => void;
   /** Erases the roster, grades and records; keeps sound and calibration settings. */
   resetSave: () => void;
+  /** The hub's roster changed: a fresh League roster and Party Mode off; keeps trophies, records and settings. */
+  resetForRoster: (mode: RosterMode) => void;
 }
 
 export const initialSave: SaveData = {
+  rosterMode: 'classic',
   roster: emptyRoster(),
   cupTrophies: {},
   endlessBestStreak: 0,
@@ -163,7 +169,7 @@ export const useSaveStore = create<SaveStore>()(
       toggleActive: (id) => set({ roster: toggleActive(get().roster, id) }),
       makeCaptain: (id) => set({ roster: makeCaptain(get().roster, id) }),
       recordStage: (stageId, grade) => {
-        const outcome = recordStage(get().roster, stageId, grade);
+        const outcome = recordStage(get().roster, stageId, grade, get().rosterMode);
         set({ roster: outcome.roster });
         return outcome;
       },
@@ -186,7 +192,10 @@ export const useSaveStore = create<SaveStore>()(
       setPureEar: (pureEarMode) => set({ pureEarMode }),
       setPartyMode: (on) => {
         const { roster } = get();
-        set({ unlockAllPartyMode: on, roster: on && roster.starterId ? unlockEveryone(roster) : roster });
+        set({
+          unlockAllPartyMode: on,
+          roster: on && roster.starterId ? unlockEveryone(roster, get().rosterMode) : roster,
+        });
       },
       setTouchDpad: (touchDpad) => set({ touchDpad }),
       toggleMute: () => set((state) => ({ muted: !state.muted })),
@@ -194,9 +203,10 @@ export const useSaveStore = create<SaveStore>()(
       completeTutorial: () => set({ tutorialDone: true }),
       markBriefed: (stageId) => set({ briefedStages: sanitizeStageIds([...get().briefedStages, stageId]) }),
       resetSave: () => {
-        const { muted, musicVolume, effectsVolume, audioOffsetMs, touchDpad } = get();
+        const { muted, musicVolume, effectsVolume, audioOffsetMs, touchDpad, rosterMode } = get();
         set({
           ...initialSave,
+          rosterMode,
           roster: emptyRoster(),
           muted,
           musicVolume,
@@ -205,12 +215,14 @@ export const useSaveStore = create<SaveStore>()(
           touchDpad,
         });
       },
+      resetForRoster: (rosterMode) => set({ rosterMode, roster: emptyRoster(), unlockAllPartyMode: false }),
     }),
     {
       name: STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
       partialize: (state): SaveData => ({
+        rosterMode: state.rosterMode,
         roster: state.roster,
         cupTrophies: state.cupTrophies,
         endlessBestStreak: state.endlessBestStreak,
@@ -229,6 +241,7 @@ export const useSaveStore = create<SaveStore>()(
         const saved = (persisted ?? {}) as Partial<SaveData>;
         return {
           ...current,
+          rosterMode: savedRosterMode(saved.rosterMode),
           roster: sanitizeRoster(saved.roster),
           cupTrophies: sanitizeTrophies(saved.cupTrophies),
           endlessBestStreak: count(saved.endlessBestStreak),

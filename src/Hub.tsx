@@ -2,6 +2,7 @@ import { ControlsPicker } from '@shared/ControlsPicker';
 import { hardRefresh } from '@shared/hardRefresh';
 import { type Language, useLanguage } from '@shared/i18n';
 import { LanguagePicker } from '@shared/LanguagePicker';
+import { RosterToggle } from '@shared/RosterToggle';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import clsx from 'clsx';
 import { ArrowRight, Gamepad2, RefreshCw } from 'lucide-react';
@@ -88,8 +89,10 @@ export function Hub() {
             <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">TD Fliperama</h1>
             <VersionRow language={language} />
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <InstallButton />
+            <RosterToggle />
+            <span aria-hidden="true" className="h-6 w-px bg-white/20" />
             <ControlsPicker />
             <span aria-hidden="true" className="h-6 w-px bg-white/20" />
             <LanguagePicker />

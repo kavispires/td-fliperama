@@ -152,6 +152,14 @@ const PROJ_FRAMES: Record<string, ItemFrame> = {
   soundwave: 'soundwave',
   chorus: 'chorus',
   shockwave: 'shockwave',
+  pin: 'proj_pin',
+  gumball: 'proj_gumball',
+  haymaker: 'proj_haymaker',
+  cannonball: 'cannonball',
+  balloon: 'balloon',
+  gum_blob: 'gum_blob',
+  tire: 'tire',
+  brick: 'brick',
 };
 
 const dogImages = new Map<string, HTMLImageElement | null>();

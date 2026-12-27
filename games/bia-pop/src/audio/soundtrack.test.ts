@@ -6,7 +6,7 @@ import type { HudSnapshot } from '../engine/types';
 import { encodeMidi, renderTrack } from './music';
 import { HURRY_RATE, musicRate, scoreFor, stageTrack, THEMES, TRACK_IDS } from './soundtrack';
 
-describe('Bia Pop! soundtrack', () => {
+describe('Girls Pop! soundtrack', () => {
   it('has its own song for the title, every stage and Panic', () => {
     const tracks = new Set(STAGES.map((_, index) => stageTrack(index)));
     expect(tracks.size).toBe(STAGES.length);

@@ -158,7 +158,8 @@ export const THEMES: Record<TrackId, Theme> = {
     question: [0, 1, 4, 5, 7, null, 8, 7],
     answer: [5, 4, 1, null, 4, 1, 0, null],
   },
-  bia: {
+  // Alessia took Bia's old soccer anthem; Bia's circus gets a brassy big-top march.
+  alessia: {
     bpm: 188,
     root: 65,
     wave: 'square',
@@ -166,6 +167,33 @@ export const THEMES: Record<TrackId, Theme> = {
     chords: [0, 5, 7, 5],
     question: [0, 4, 7, 12, null, 11, 9, 7],
     answer: [9, 7, 4, null, 5, 4, 2, 0],
+  },
+  bia: {
+    bpm: 172,
+    root: 60,
+    wave: 'square',
+    program: 61,
+    chords: [0, 7, 0, 5],
+    question: [7, 6, 7, 12, null, 11, 7, 4],
+    answer: [5, 4, 2, 7, null, 4, 0, null],
+  },
+  liana: {
+    bpm: 168,
+    root: 72,
+    wave: 'triangle',
+    program: 10,
+    chords: [0, 9, 5, 7],
+    question: [0, 4, 7, 9, 7, null, 4, 2],
+    answer: [4, 2, 0, null, 2, 4, 0, null],
+  },
+  mateus: {
+    bpm: 164,
+    root: 45,
+    wave: 'sawtooth',
+    program: 30,
+    chords: [0, 0, 6, 5],
+    question: [0, null, 0, 3, 6, null, 5, 3],
+    answer: [0, 3, 0, null, 10, null, 7, null],
   },
   astephanie: {
     bpm: 176,
@@ -188,6 +216,8 @@ const MAJOR = new Set<TrackId>([
   'astephanie',
   'maris',
   'bia',
+  'alessia',
+  'liana',
 ]);
 function rockMenuScore(): Note[] {
   const { root, chords, question, answer } = THEMES.menu;

@@ -1,6 +1,7 @@
 import { useControls } from '@shared/controls';
 import { DEMO_TEXT } from '@shared/demo';
 import { useLanguage, useTranslation } from '@shared/i18n';
+import { useRosterMode } from '@shared/rosterMode';
 import { type Binding, ControlBadge, ControlsTable, Keycap, XboxButton } from '@shared/ui/controls';
 import {
   type AudioPreferences,
@@ -19,7 +20,7 @@ import { Droplet, Gamepad2, HelpCircle, MonitorPlay, ScanEye, Swords, Trophy, Za
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
 import { BOSS_NAME } from '../engine/boss';
 import { EASY_TAPS } from '../engine/constants';
-import { FIGHTER_IDS, FIGHTERS } from '../engine/fighters';
+import { FIGHTERS, rosterFighterIds } from '../engine/fighters';
 import type { LadderMatch } from '../engine/progression';
 import type { Button, FighterId, Motion, MotionDir } from '../engine/types';
 import { fighterText, moveName, stageLabel } from '../i18n/content';
@@ -30,6 +31,7 @@ import { Portrait } from './Portrait';
 /** First launch: "Who are you?" picks the player and their only starting fighter. */
 export function NameSelect({ onPick }: { onPick: (id: FighterId) => void }) {
   const t = useTranslation(tdFightText).nameSelect;
+  const roster = rosterFighterIds(useRosterMode());
   return (
     <Screen>
       <Logo />
@@ -38,7 +40,7 @@ export function NameSelect({ onPick }: { onPick: (id: FighterId) => void }) {
         <p className="mt-1 text-white/70">{t.intro}</p>
       </div>
       <div className="grid w-full max-w-2xl grid-cols-3 gap-3">
-        {[...FIGHTER_IDS]
+        {[...roster]
           .sort((a, b) =>
             FIGHTERS[a].name.localeCompare(FIGHTERS[b].name, undefined, { sensitivity: 'base' }),
           )
@@ -683,6 +685,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
   const scheme = useControls();
   const t = tdFightText[language].howTo;
   const easy = useSaveStore((state) => state.easySpecials);
+  const rosterMode = useRosterMode();
   return (
     <div
       data-pad-modal
@@ -718,7 +721,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         </ul>
         <h3 className="font-display mt-4 mb-2 text-xl font-black">{t.specials}</h3>
         <div className="grid gap-1 text-sm sm:grid-cols-2">
-          {FIGHTER_IDS.map((id) => {
+          {rosterFighterIds(rosterMode).map((id) => {
             const def = FIGHTERS[id];
             return (
               <div key={id} className="rounded-lg bg-white/5 px-2 py-1">

@@ -2,10 +2,10 @@ import { useTranslation } from '@shared/i18n';
 import { type ReactNode, useEffect, useRef } from 'react';
 import type { SoundEngine } from '../audio/soundEngine';
 import { HUD_HEIGHT, LOGICAL_HEIGHT } from '../engine/constants';
+import type { Look } from '../engine/girls';
 import { toHudSnapshot } from '../engine/simulation';
 import type { GameEvent, HudSnapshot } from '../engine/types';
 import { biaPopText } from '../i18n/text';
-import type { BiaSkin } from '../renderer/biaSprite';
 import { CanvasRenderer, VIEW_HEIGHT, VIEW_WIDTH } from '../renderer/canvasRenderer';
 import type { GameController } from './gameController';
 
@@ -16,8 +16,8 @@ interface Props {
   onEvents: (events: GameEvent[]) => void;
   /** Overlays positioned over the canvas. */
   children?: ReactNode;
-  /** Bia's outfit for this session. */
-  skin: BiaSkin;
+  /** Who plays this session, in which outfit. */
+  look: Look;
   /** Rendered on top of the canvas in a 384 × 40 logical band that scales with it (the HUD). */
   header?: ReactNode;
 }
@@ -26,12 +26,13 @@ const sameHud = (a: HudSnapshot | null, b: HudSnapshot) =>
   !!a && (Object.keys(b) as (keyof HudSnapshot)[]).every((key) => a[key] === b[key]);
 
 /** Owns the requestAnimationFrame loop, keyboard listeners and canvas sizing for one session. */
-export function GameCanvas({ controller, sound, skin, onHud, onEvents, children, header }: Props) {
+export function GameCanvas({ controller, sound, look, onHud, onEvents, children, header }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const columnRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const t = useTranslation(biaPopText);
+  const { girl, outfit } = look;
   const callbacks = useRef({ onHud, onEvents });
   callbacks.current = { onHud, onEvents };
 
@@ -40,7 +41,7 @@ export function GameCanvas({ controller, sound, skin, onHud, onEvents, children,
     const frame = frameRef.current;
     if (!canvas || !frame) return;
     const renderer = new CanvasRenderer(canvas);
-    renderer.skin = skin;
+    renderer.look = { girl, outfit };
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     renderer.reducedMotion = motionQuery.matches;
     const onMotion = () => {
@@ -119,7 +120,7 @@ export function GameCanvas({ controller, sound, skin, onHud, onEvents, children,
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onHidden);
     };
-  }, [controller, sound, skin]);
+  }, [controller, sound, girl, outfit]);
 
   return (
     <div

@@ -1,7 +1,9 @@
+import type { RosterMode } from '@shared/rosterMode';
 import type { RacerId, RacerSpec, Stats } from './types';
 
 /**
- * The 10 racers: 9 playable friends (one signature course each) plus the secret boss. Stats are on a
+ * The 13 racers: 9 Classic friends and 3 Extended Roster friends (one signature course each) plus the
+ * secret boss. Stats are on a
  * 1..5 scale; descriptions are the owner's visual reference, used by the procedural mocks and as the
  * prompt helper for drop-in sprite sheets.
  */
@@ -9,15 +11,15 @@ export const RACERS: Record<RacerId, RacerSpec> = {
   bia: {
     id: 'bia',
     name: 'Bia',
-    homeTrack: 'bias_pitch',
-    cup: 'cup_1',
-    stats: { speed: 3, accel: 4, handling: 4, weight: 1 },
-    kartTheme: 'Soccer-panel mini kart with a cleat spoiler',
-    primaryColor: '#f8fafc',
-    secondaryColor: '#1d4ed8',
-    trailColor: '#a3e635',
+    homeTrack: 'rural_lands',
+    cup: 'cup_3',
+    stats: { speed: 3, accel: 4, handling: 5, weight: 1 },
+    kartTheme: 'Royal-blue striped circus-cannon mini kart with a star and confetti trail',
+    primaryColor: '#2563eb',
+    secondaryColor: '#dc2626',
+    trailColor: '#facc15',
     description:
-      '10-year-old girl with shoulder-length black hair and bangs. Wears shorts and a royal blue t-shirt with tiny stars on it.',
+      '10-year-old girl with shoulder-length black hair and bangs. Circus acrobat: royal blue t-shirt with tiny gold stars, red shorts, a red-and-gold ringmaster sash.',
   },
   drica: {
     id: 'drica',
@@ -51,12 +53,12 @@ export const RACERS: Record<RacerId, RacerSpec> = {
     homeTrack: 'circuit_plaza',
     cup: 'cup_2',
     stats: { speed: 3, accel: 4, handling: 3, weight: 3 },
-    kartTheme: 'Royal-blue tech kart with a cable bumper',
-    primaryColor: '#2563eb',
+    kartTheme: 'Navy tech kart with a cable bumper',
+    primaryColor: '#1e3a8a',
     secondaryColor: '#0f172a',
     trailColor: '#22d3ee',
     description:
-      'Light skin, short slightly wavy dark hair, short trimmed dark beard and mustache, round dark tortoiseshell glasses. Bright royal-blue polo, dark pants. Dark electric cables with small plug tips coiled around his forearms.',
+      'Light skin, short slightly wavy dark hair, short trimmed dark beard and mustache, round dark tortoiseshell glasses. Navy-blue polo, dark pants. Dark electric cables with small plug tips coiled around his forearms.',
   },
   kavis: {
     id: 'kavis',
@@ -87,8 +89,8 @@ export const RACERS: Record<RacerId, RacerSpec> = {
   maris: {
     id: 'maris',
     name: 'Maris',
-    homeTrack: 'frost_ring_arena',
-    cup: 'cup_3',
+    homeTrack: 'cinder_grudge_circuit',
+    cup: 'cup_4',
     stats: { speed: 2, accel: 5, handling: 5, weight: 1 },
     kartTheme: 'Agile red and charcoal sled-kart',
     primaryColor: '#dc2626',
@@ -123,6 +125,47 @@ export const RACERS: Record<RacerId, RacerSpec> = {
     description:
       'Light skin, long layered dark black-brown hair with side-swept bangs, small silver stud earrings. Never smiles: permanent annoyed scowl, furrowed brows, grumpy frown in every frame. Matte-black sleeveless mock-neck top, fingerless gloves, combat boots.',
   },
+  alessia: {
+    id: 'alessia',
+    name: 'Alessia',
+    homeTrack: 'soccer_pitch',
+    cup: 'cup_1',
+    extended: true,
+    stats: { speed: 3, accel: 4, handling: 4, weight: 1 },
+    kartTheme: 'Soccer-panel mini kart with hot-pink trim and a cleat spoiler',
+    primaryColor: '#f8fafc',
+    secondaryColor: '#ec4899',
+    trailColor: '#a3e635',
+    description:
+      '10-year-old girl with brown skin and puffy curly hair in a tall ponytail. Hot-pink and white soccer jersey and shorts.',
+  },
+  liana: {
+    id: 'liana',
+    name: 'Liana',
+    homeTrack: 'frost_ring_arena',
+    cup: 'cup_3',
+    extended: true,
+    stats: { speed: 2, accel: 5, handling: 5, weight: 1 },
+    kartTheme: 'Pastel gumball and cupcake kart with a lollipop spoiler and a sparkle trail',
+    primaryColor: '#f9a8d4',
+    secondaryColor: '#d8b4fe',
+    trailColor: '#fbcfe8',
+    description:
+      '6-year-old girl with brown skin and girly cheek-length hair with a bow. Pastel pink and lilac frilly dress.',
+  },
+  mateus: {
+    id: 'mateus',
+    name: 'Mateus',
+    homeTrack: 'morro_sprint',
+    cup: 'cup_2',
+    extended: true,
+    stats: { speed: 5, accel: 2, handling: 2, weight: 5 },
+    kartTheme: 'Heavy white utility and muscle pickup kart',
+    primaryColor: '#f8fafc',
+    secondaryColor: '#475569',
+    trailColor: '#cbd5e1',
+    description: 'Big, broad man with light brown skin, a bald head and a full beard. Plain white t-shirt.',
+  },
   kafladidristemarmaris: {
     id: 'kafladidristemarmaris',
     name: 'Kafladidristemarmaris',
@@ -140,12 +183,27 @@ export const RACERS: Record<RacerId, RacerSpec> = {
   },
 };
 
-export const RACER_IDS = Object.keys(RACERS) as RacerId[];
-/** The 9 friends you can pick on first launch (the boss is secret). */
+/** Every racer, Extended Roster friends included. */
+export const ALL_RACER_IDS = Object.keys(RACERS) as RacerId[];
+/** The Classic roster: the 9 original friends plus the boss. */
+export const RACER_IDS: readonly RacerId[] = ALL_RACER_IDS.filter((id) => !RACERS[id].extended);
+/** The 9 friends you can pick on first launch in Classic (the boss is secret). */
 export const PLAYABLE_IDS: readonly RacerId[] = RACER_IDS.filter((id) => !RACERS[id].isSecretBoss);
+/** The 12 friends of the Extended Roster. */
+export const ALL_PLAYABLE_IDS: readonly RacerId[] = ALL_RACER_IDS.filter((id) => !RACERS[id].isSecretBoss);
 export const BOSS_ID: RacerId = 'kafladidristemarmaris';
-/** The boss is a fusion of every friend except Bia (shown converging before the Rainbow Showdown). */
+/** The boss is the fusion of the 8 adults (not Bia, Alessia, Liana or Mateus). */
 export const FUSION_MEMBERS: readonly RacerId[] = PLAYABLE_IDS.filter((id) => id !== 'bia');
+
+/** The friends you can play as under the hub's roster mode. */
+export function playableIds(mode: RosterMode): readonly RacerId[] {
+  return mode === 'extended' ? ALL_PLAYABLE_IDS : PLAYABLE_IDS;
+}
+
+/** Whether a racer takes part under the hub's roster mode (the boss always does). */
+export function inRoster(id: RacerId, mode: RosterMode): boolean {
+  return mode === 'extended' || !RACERS[id].extended;
+}
 
 export const EQUAL_STATS: Stats = { speed: 3, accel: 3, handling: 3, weight: 3 };
 

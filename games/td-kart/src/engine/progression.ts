@@ -1,5 +1,6 @@
+import type { RosterMode } from '@shared/rosterMode';
 import { ADVANCE_RANK, GP_POINTS, RECRUIT_RANK } from './constants';
-import { BOSS_ID, PLAYABLE_IDS } from './racers';
+import { BOSS_ID, inRoster, playableIds } from './racers';
 import { CUP_TRACKS, TRACKS } from './tracks';
 import type { CupId, EngineClass, RacerId, TrackId } from './types';
 
@@ -18,10 +19,16 @@ export type Progress = {
   bossDefeated: boolean;
   rainbow8KartUnlocked: boolean;
   unlockAllPartyMode: boolean;
+  /** The hub roster this progress was earned under (switching it asks to restart). */
+  rosterMode: RosterMode;
 };
 
-export function defaultProgress(starterId: RacerId | null = null): Progress {
+export function defaultProgress(
+  starterId: RacerId | null = null,
+  rosterMode: RosterMode = 'classic',
+): Progress {
   return {
+    rosterMode,
     starterId,
     unlockedRacers: starterId ? [starterId] : [],
     clearedTracks: [],
@@ -37,11 +44,19 @@ export function pointsForRank(rank: number): number {
   return GP_POINTS[rank - 1] ?? 0;
 }
 
-export function allPlayableUnlocked(p: Progress): boolean {
-  return PLAYABLE_IDS.every((id) => p.unlockedRacers.includes(id));
+/** A course's owner under a roster: Extended Roster owners leave their course ownerless in Classic. */
+export function trackOwner(trackId: TrackId, mode: RosterMode): RacerId | undefined {
+  const owner = TRACKS[trackId].ownerId;
+  return owner !== undefined && inRoster(owner, mode) ? owner : undefined;
 }
 
+export function allPlayableUnlocked(p: Progress): boolean {
+  return playableIds(p.rosterMode).every((id) => p.unlockedRacers.includes(id));
+}
+
+/** Party Mode opens every racer of the active roster. */
 export function isRacerUnlocked(p: Progress, id: RacerId): boolean {
+  if (!inRoster(id, p.rosterMode)) return false;
   return p.unlockAllPartyMode || p.unlockedRacers.includes(id);
 }
 
@@ -56,7 +71,7 @@ export function playableCc(p: Progress, cc: EngineClass): EngineClass {
   return isCcUnlocked(p, cc) ? cc : '150cc';
 }
 
-/** The four friend cups are always open; the Rainbow Cup (boss showdown) needs all 9 friends. */
+/** The four friend cups are always open; the Rainbow Cup (boss showdown) needs every friend (9 or 12). */
 export function isCupOpen(p: Progress, cup: CupId): boolean {
   return cup !== 'rainbow' || p.unlockAllPartyMode || allPlayableUnlocked(p);
 }
@@ -67,17 +82,27 @@ export function isCupOpen(p: Progress, cup: CupId): boolean {
  */
 export function isTrackUnlocked(p: Progress, trackId: TrackId): boolean {
   if (p.unlockAllPartyMode) return true;
-  const owner = TRACKS[trackId].ownerId;
+  const owner = trackOwner(trackId, p.rosterMode);
   if (owner === BOSS_ID) return p.bossDefeated;
   return (owner !== undefined && p.unlockedRacers.includes(owner)) || p.clearedTracks.includes(trackId);
 }
 
-/** The 7 CPU opponents for a cup: always that cup's track owners, filled from the rest. */
-export function cupField(cup: CupId, player: RacerId, order: readonly RacerId[] = PLAYABLE_IDS): RacerId[] {
+/**
+ * The 7 CPU opponents for a cup: always that cup's track owners, filled from the rest of the active
+ * roster in `order` (the App shuffles it in Extended, where 11 friends compete for 7 seats).
+ */
+export function cupField(
+  cup: CupId,
+  player: RacerId,
+  mode: RosterMode = 'classic',
+  order: readonly RacerId[] = playableIds(mode),
+): RacerId[] {
   const owners = CUP_TRACKS[cup]
-    .map((t) => TRACKS[t].ownerId)
+    .map((t) => trackOwner(t, mode))
     .filter((id): id is RacerId => id !== undefined && id !== player && id !== BOSS_ID);
-  const rest = order.filter((id) => id !== player && !owners.includes(id) && id !== BOSS_ID);
+  const rest = order.filter(
+    (id) => id !== player && !owners.includes(id) && id !== BOSS_ID && inRoster(id, mode),
+  );
   return [...owners, ...rest].slice(0, 7);
 }
 
@@ -94,7 +119,7 @@ export type RaceOutcome = {
  * home course recruits them. Mutates `p`.
  */
 export function applyGpRace(p: Progress, trackId: TrackId, player: RacerId, rank: number): RaceOutcome {
-  const owner = TRACKS[trackId].ownerId;
+  const owner = trackOwner(trackId, p.rosterMode);
   const out: RaceOutcome = { rank, advance: rank <= ADVANCE_RANK, recruited: null, homeCleared: null };
   if (rank > RECRUIT_RANK) return out;
   if (!p.clearedTracks.includes(trackId)) p.clearedTracks.push(trackId);

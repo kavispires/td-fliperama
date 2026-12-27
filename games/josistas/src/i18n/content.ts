@@ -76,6 +76,26 @@ const PT_JOSISTAS: Record<JosistaId, JosistaText> = {
     perkDescription: 'Acertos Perfeitos no Bota! e no Zá! valem 2× pontos, com um anel de fogo.',
     captainBoost: '2,5× pontos.',
   },
+  alessia: {
+    role: 'Precisão',
+    perkName: 'Contra-Ataque',
+    perkDescription:
+      'Amplia a janela de Perfeito em +12 ms nas estrofes mais rápidas que o andamento inicial.',
+    captainBoost: '+18 ms.',
+  },
+  liana: {
+    role: 'Segurança',
+    perkName: 'Perdão Doce',
+    perkDescription: 'Perdoa 1 batida errada por copa (dividida entre as três fases) como um Bom.',
+    captainBoost: '2 perdões por copa.',
+  },
+  mateus: {
+    role: 'Caos',
+    perkName: 'Muralha de Ferro',
+    perkDescription:
+      'Nas estrofes Invertidas e nas faltas do chefão: +25% de pontos e um erro mantém metade do combo.',
+    captainBoost: '+40% de pontos.',
+  },
   kafladidristemarmaris: {
     role: 'Chefão / Secreto',
     perkName: 'Curinga',

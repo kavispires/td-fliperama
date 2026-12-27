@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import bossExpressionsTemplateUrl from '../../assets/boss/big_head_expressions_template.png?url';
 import bossTemplateUrl from '../../assets/boss/big_head_template.png?url';
 import { BOSS_NAME } from '../engine/boss';
-import { FIGHTER_IDS, FIGHTERS } from '../engine/fighters';
+import { ALL_FIGHTER_IDS, FIGHTERS } from '../engine/fighters';
 import { CORE_MOVES, FRAME_LABELS } from '../engine/moves';
 import type { FighterId } from '../engine/types';
 import { CELL, type Ctx2D, FOOT_X, FOOT_Y, JUMP_FOOT_Y } from '../renderer/mockMannequin';
@@ -191,7 +191,7 @@ export function SpriteInspector({ onClose }: { onClose: () => void }) {
               else setSource({ kind: 'fighter', id: value as FighterId });
             }}
           >
-            {FIGHTER_IDS.map((id) => (
+            {ALL_FIGHTER_IDS.map((id) => (
               <option key={id} value={id}>
                 {FIGHTERS[id].name}
                 {spriteBank().get(id).custom ? ' (custom)' : ' (mock)'}

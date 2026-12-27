@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHARACTER_IDS } from './characters';
+import { ALL_CHARACTER_IDS, CHARACTER_IDS } from './characters';
 import {
   addHeroStats,
   addKills,
@@ -11,6 +11,7 @@ import {
   isStageUnlocked,
   newSave,
   playableCharacters,
+  rescueStageOf,
   rosterOrder,
   sanitizeSave,
   stageRescue,
@@ -27,7 +28,7 @@ describe('progress', () => {
     const first = applyStageClear(emptySave(), 0, 9000);
     const friend = STAGES[0].rescues;
     expect(first.newlyUnlocked).toBe(true);
-    expect(first.rescued).toBe(friend);
+    expect(first.rescued).toEqual([friend]);
     expect(isStageUnlocked(first.save, 1)).toBe(true);
     const replay = applyStageClear(first.save, 0, 12000);
     expect(replay.newlyUnlocked).toBe(false);
@@ -67,15 +68,16 @@ describe('progress', () => {
     expect(save.selectedCharacter).toBe('kavis');
     expect([...save.rescueOrder].sort()).toEqual(CHARACTER_IDS.filter((id) => id !== 'kavis').sort());
     const caged = stageRescue(save, 0);
+    expect(caged).toHaveLength(1);
     const cleared = applyStageClear(save, 0, 100);
-    expect(cleared.rescued).toBe(caged);
+    expect(cleared.rescued).toEqual(caged);
     expect(cleared.save.unlockedCharacters).toEqual(
-      CHARACTER_IDS.filter((id) => id === 'kavis' || id === caged),
+      CHARACTER_IDS.filter((id) => id === 'kavis' || caged.includes(id)),
     );
-    expect(stageRescue(save, STAGES.length - 1)).toBeNull();
+    expect(stageRescue(save, STAGES.length - 1)).toEqual([]);
     // The run's cage holds that save's friend, not the stage's built-in one.
     expect(createGame({ characterId: 'kavis', stageIndex: 0, seed: 1, rescues: caged }).stage.rescues).toBe(
-      caged,
+      caged[0],
     );
   });
 
@@ -92,7 +94,7 @@ describe('progress', () => {
         save,
         STAGES.findIndex((stage) => stage.rescues === 'kavis'),
       ),
-    ).toBe('flaviane');
+    ).toEqual(['flaviane']);
   });
 
   it('lists unlocked friends by name, then locked ones by the stage that frees them', () => {
@@ -199,5 +201,38 @@ describe('hero stats', () => {
       sanitizeSave({ heroStats: { kavis: { kills: 4.7, damageTaken: -2 }, nobody: { kills: 9 }, bia: 'x' } })
         .heroStats,
     ).toEqual({ kavis: { kills: 4, damageTaken: 0 } });
+  });
+});
+
+describe('Extended Roster', () => {
+  it('cages 11 friends: two on Stages 2, 5 and 8, one on the others', () => {
+    const save = newSave('mateus', 3, 'extended');
+    expect(save.rosterMode).toBe('extended');
+    expect([...save.rescueOrder].sort()).toEqual(ALL_CHARACTER_IDS.filter((id) => id !== 'mateus').sort());
+    const counts = STAGES.map((_, stage) => stageRescue(save, stage).length);
+    expect(counts).toEqual([1, 2, 1, 1, 2, 1, 1, 2, 0]);
+    expect(STAGES.flatMap((_, stage) => stageRescue(save, stage)).sort()).toEqual(
+      [...save.rescueOrder].sort(),
+    );
+  });
+
+  it('a double stage frees both friends and the run caches the pair', () => {
+    const save = newSave('kavis', 5, 'extended');
+    const pair = stageRescue(save, 1);
+    const cleared = applyStageClear(save, 1, 100);
+    expect(cleared.rescued).toEqual(pair);
+    expect(cleared.newlyUnlocked).toBe(true);
+    expect(cleared.save.unlockedCharacters).toEqual(expect.arrayContaining(['kavis', ...pair]));
+    expect(rescueStageOf(save, pair[1])).toBe(2);
+    const game = createGame({ characterId: 'kavis', stageIndex: 1, seed: 1, rescues: pair });
+    expect([game.stage.rescues, game.stage.partner]).toEqual(pair);
+  });
+
+  it('round-trips through sanitizeSave and keeps Classic saves at nine friends', () => {
+    const save = applyStageClear(newSave('liana', 9, 'extended'), 1, 50).save;
+    expect(sanitizeSave(JSON.parse(JSON.stringify(save)))).toEqual(save);
+    expect(sanitizeSave({ who: 'liana' }).who).toBeNull();
+    const party = { ...emptySave('extended'), unlockAllPartyMode: true };
+    expect(playableCharacters(party)).toHaveLength(12);
   });
 });

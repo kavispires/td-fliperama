@@ -1,7 +1,8 @@
 import { useTranslation } from '@shared/i18n';
+import { useRosterMode } from '@shared/rosterMode';
 import { Logo, MenuButton, Overlay, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { byName, CHARACTERS, REGULAR_IDS } from '../engine/characters';
+import { byName, CHARACTERS, regularIds } from '../engine/characters';
 import type { CharacterId, RegularId } from '../engine/types';
 import { bossBattlesText } from '../i18n/text';
 import { SheetCell } from './SheetCell';
@@ -14,6 +15,7 @@ export function heroOrder<T extends CharacterId>(ids: readonly T[]): T[] {
 /** First launch: "Who are you?" as a 3-column grid of plain names; the pick is the only unlocked hero. */
 export function ChooseHero({ onPick }: { onPick: (id: RegularId) => void }) {
   const t = useTranslation(bossBattlesText).choose;
+  const mode = useRosterMode();
   return (
     <Screen>
       <Logo>Boss Battles</Logo>
@@ -22,7 +24,7 @@ export function ChooseHero({ onPick }: { onPick: (id: RegularId) => void }) {
         <p className="mt-1 text-white/70">{t.intro}</p>
       </div>
       <div className="grid w-full max-w-2xl grid-cols-3 gap-3">
-        {heroOrder(REGULAR_IDS).map((id, index) => (
+        {heroOrder(regularIds(mode)).map((id, index) => (
           <button
             key={id}
             type="button"

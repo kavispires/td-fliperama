@@ -18,6 +18,9 @@ export const NO_PERKS: ActivePerks = {
   streakBonusCap: 0,
   emphasisMultiplier: 1,
   wildcardActive: false,
+  fastWindowBonusMs: 0,
+  cupMissForgives: 0,
+  chaosScoreBonus: 0,
 };
 
 /** Adds one Josista's passive perk (with the Captain Boost when `captain`) onto `perks`. */
@@ -59,6 +62,15 @@ export function applyPerk(perks: ActivePerks, id: JosistaId, captain: boolean): 
     case 'mariana':
       p.emphasisMultiplier = Math.max(p.emphasisMultiplier, captain ? 2.5 : 2);
       break;
+    case 'alessia':
+      p.fastWindowBonusMs = Math.max(p.fastWindowBonusMs, captain ? 18 : 12);
+      break;
+    case 'liana':
+      p.cupMissForgives = Math.max(p.cupMissForgives, captain ? 2 : 1);
+      break;
+    case 'mateus':
+      p.chaosScoreBonus = Math.max(p.chaosScoreBonus, captain ? 0.4 : 0.25);
+      break;
     case 'kafladidristemarmaris':
       p.wildcardActive = true;
       break;
@@ -87,6 +99,18 @@ export function wildcardCandidates(seats: readonly SeatOccupant[]): JosistaId[] 
   return seats.filter(
     (occupant): occupant is JosistaId => occupant !== 'rookie' && occupant !== 'kafladidristemarmaris',
   );
+}
+
+/**
+ * Narrows the table's perks to one verse: Alessia's window only on verses faster than the opening tempo,
+ * Mateus's shield and bonus only on Reverse and boss-foul verses.
+ */
+export function perksForVerse(perks: ActivePerks, fast: boolean, chaos: boolean): ActivePerks {
+  const p = { ...perks };
+  if (fast) p.perfectWindowBonusMs += p.fastWindowBonusMs;
+  if (chaos && p.chaosScoreBonus > 0) p.keepHalfComboOnMiss = true;
+  else p.chaosScoreBonus = 0;
+  return p;
 }
 
 /** Kavis's Overdrive: +15% per full 10-beat streak, capped. */

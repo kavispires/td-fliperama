@@ -248,7 +248,11 @@ export function Overworld({
                 <p className="font-display font-black text-accent-bright">{stageName(language, spec.id)}</p>
                 <p className="text-rose-300">{BOSS_NAMES[spec.bossId]}</p>
                 <p className="text-white/80">
-                  {caged ? t.rescue(CHARACTERS[caged].name) : node === FINAL_STAGE ? t.final : null}
+                  {caged.length
+                    ? t.rescue(caged.map((id) => CHARACTERS[id].name).join(' & '))
+                    : node === FINAL_STAGE
+                      ? t.final
+                      : null}
                 </p>
                 {save.clearedStages.includes(node) && (
                   <p className="inline-flex items-center gap-1 text-amber-300">

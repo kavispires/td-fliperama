@@ -320,6 +320,7 @@ export class SoundEngine {
         case 'judged':
           if (event.judgment === 'miss') this.bonk();
           else if (event.saved === 'frost') this.arpeggio([1568, 2093, 2637], 0.04, 'sine', 0.08);
+          else if (event.saved === 'candy') this.arpeggio([1319, 1760, 2349], 0.05, 'triangle', 0.08);
           else if (event.action === 'slam') this.fx(220, 70, 0.12, 'square', event.emphasis ? 0.22 : 0.14);
           else if (event.action === 'freeze') this.arpeggio([2093, 2637], 0.03, 'sine', 0.07);
           else if (event.action !== 'hold')

@@ -1,9 +1,10 @@
 import { useLanguage, useTranslation } from '@shared/i18n';
+import { useRosterMode } from '@shared/rosterMode';
 import { Logo, MenuButton, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { ArrowLeft, Crown, Lock, Play } from 'lucide-react';
 import { type CupRun, cupDef } from '../engine/cups';
-import { ALL_JOSISTA_IDS, BOSS_ID, JOSISTAS, ROOKIE } from '../engine/josistas';
+import { BOSS_ID, JOSISTAS, playableIds, ROOKIE } from '../engine/josistas';
 import { canStartMatch, type Roster, SQUAD_SIZE, tableSeats } from '../engine/roster';
 import type { StageDef } from '../engine/stages';
 import type { JosistaId } from '../engine/types';
@@ -42,11 +43,13 @@ export function SquadSelect({
   const drafting = roster.unlockedIds.length > SQUAD_SIZE;
   const ready = canStartMatch(roster);
   const isUnlocked = (id: JosistaId) => roster.unlockedIds.includes(id);
-  const shown = ALL_JOSISTA_IDS.filter((id) => id !== BOSS_ID || isUnlocked(id)).sort(
-    (a, b) =>
-      Number(!isUnlocked(a)) - Number(!isUnlocked(b)) ||
-      JOSISTAS[a].name.localeCompare(JOSISTAS[b].name, undefined, { sensitivity: 'base' }),
-  );
+  const shown = [...playableIds(useRosterMode()), BOSS_ID]
+    .filter((id) => id !== BOSS_ID || isUnlocked(id))
+    .sort(
+      (a, b) =>
+        Number(!isUnlocked(a)) - Number(!isUnlocked(b)) ||
+        JOSISTAS[a].name.localeCompare(JOSISTAS[b].name, undefined, { sensitivity: 'base' }),
+    );
   return (
     <Screen>
       <Logo small>{stage ? t.title : t.endlessTitle}</Logo>

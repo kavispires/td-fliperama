@@ -34,7 +34,9 @@ export function storyBeforeStage(
   seen: readonly string[],
   hero: { id: CharacterId; name: string },
   stageIndex: number,
-  names: { stage: string; boss: string; caged: Friend | null },
+  names: { stage: string; boss: string; caged: Friend | null; partner?: Friend | null },
+  /** Every friend in play (the prologue's party and cages, the tower's lead-up). */
+  roster: readonly CharacterId[] = CHARACTER_IDS,
 ): Story {
   const slides: StorySlide[] = [];
   const keys: string[] = [];
@@ -43,7 +45,7 @@ export function storyBeforeStage(
     keys.push('prologue');
     const [party, chaos, cages] = t.prologue;
     slides.push(
-      { title: party.title, text: party.text(hero.name), portraits: CHARACTER_IDS.map((id) => friend(id)) },
+      { title: party.title, text: party.text(hero.name), portraits: roster.map((id) => friend(id)) },
       {
         title: chaos.title,
         text: chaos.text(hero.name),
@@ -56,17 +58,14 @@ export function storyBeforeStage(
       {
         title: cages.title,
         text: cages.text(hero.name),
-        portraits: [
-          friend(hero.id),
-          ...CHARACTER_IDS.filter((id) => id !== hero.id).map((id) => friend(id, true)),
-        ],
+        portraits: [friend(hero.id), ...roster.filter((id) => id !== hero.id).map((id) => friend(id, true))],
       },
     );
   }
   if (!names.caged) {
     const [rooftop, yvolanda] = t.towerBefore;
     slides.push(
-      { title: rooftop.title, text: rooftop.text, portraits: CHARACTER_IDS.map((id) => friend(id)) },
+      { title: rooftop.title, text: rooftop.text, portraits: roster.map((id) => friend(id)) },
       {
         title: yvolanda.title,
         text: yvolanda.text,
@@ -74,10 +73,16 @@ export function storyBeforeStage(
       },
     );
   } else {
+    const { partner } = names;
+    const line = t.stage[spec.id as Exclude<StageId, 'tower'>](names.boss, names.caged.name);
     slides.push({
       title: t.stageTitle(stageIndex + 1, names.stage),
-      text: t.stage[spec.id as Exclude<StageId, 'tower'>](names.boss, names.caged.name),
-      portraits: [{ art: { kind: 'boss', id: spec.bossId } }, friend(names.caged.id, true)],
+      text: partner ? `${line} ${t.alsoCaged(partner.name)}` : line,
+      portraits: [
+        { art: { kind: 'boss', id: spec.bossId } },
+        friend(names.caged.id, true),
+        ...(partner ? [friend(partner.id, true)] : []),
+      ],
     });
   }
   return { slides, keys, ending: 'stage' };
@@ -91,7 +96,8 @@ export function storyAfterStage(
   t: StoryText,
   seen: readonly string[],
   stageIndex: number,
-  names: { stage: string; boss: string; rescued: Friend | null },
+  names: { stage: string; boss: string; rescued: Friend | null; partner?: Friend | null },
+  roster: readonly CharacterId[] = CHARACTER_IDS,
 ): Story {
   const spec = STAGES[stageIndex];
   if (!names.rescued) {
@@ -99,7 +105,7 @@ export function storyAfterStage(
     return {
       slides: [
         { ...fall, portraits: [{ art: { kind: 'boss', id: 'yvolanda', frame: 'burst' } }] },
-        { ...together, portraits: CHARACTER_IDS.map((id) => friend(id)) },
+        { ...together, portraits: roster.map((id) => friend(id)) },
       ],
       keys: ['ending'],
       ending: 'continue',
@@ -107,11 +113,18 @@ export function storyAfterStage(
   }
   const key = `after:${spec.id}`;
   const rescued = names.rescued.name;
+  const { partner } = names;
   const line = seen.includes(key)
     ? t.freedAgain(rescued)
     : t.freed[spec.id as Exclude<StageId, 'tower'>](rescued, names.boss);
   return {
-    slides: [{ title: t.freedTitle(rescued), text: line, portraits: [friend(names.rescued.id)] }],
+    slides: [
+      {
+        title: partner ? t.freedPairTitle(rescued, partner.name) : t.freedTitle(rescued),
+        text: partner ? `${line} ${t.alsoFreed(partner.name)}` : line,
+        portraits: [friend(names.rescued.id), ...(partner ? [friend(partner.id)] : [])],
+      },
+    ],
     keys: [key],
     ending: 'continue',
   };

@@ -110,6 +110,21 @@ const PERKS_PT: Record<CharacterId, PerkText> = {
     perkSummary: 'A mais rápida de todos: velocidade 4,5, máxima 6,0.',
     tradeOff: 'Mochila pequena: no máximo 5 bombas e alcance 5.',
   },
+  alessia: {
+    perkName: 'Artilheira',
+    perkSummary: 'Pés rápidos e já começa com o Chute de Bomba.',
+    tradeOff: 'Limites menores: 6 bombas e alcance 6.',
+  },
+  liana: {
+    perkName: 'Pico de Açúcar',
+    perkSummary: 'Se livra das maldições da Caveira duas vezes mais rápido; ímã de moedas de 1,5 casa.',
+    tradeOff: 'Começa com alcance 1; alcance máximo 6.',
+  },
+  mateus: {
+    perkName: 'Peso-Pesado',
+    perkSummary: 'Começa com a Luva de Força e alcance 3.',
+    tradeOff: 'Lento; velocidade máxima 5,0.',
+  },
 };
 
 const ARENAS_PT: Record<ArenaTheme, NamedText> = {

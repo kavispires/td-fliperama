@@ -1,3 +1,4 @@
+import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
 import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -12,7 +13,7 @@ import {
   recordTimeTrial,
   type Trophy,
 } from '../engine/progression';
-import { PLAYABLE_IDS, RACER_IDS } from '../engine/racers';
+import { ALL_PLAYABLE_IDS, ALL_RACER_IDS } from '../engine/racers';
 import { CUP_IDS, TRACK_IDS } from '../engine/tracks';
 import type { CupId, EngineClass, ItemType, RacerId, TrackId } from '../engine/types';
 
@@ -64,13 +65,18 @@ interface SaveStore extends SaveData {
   setVolume: (channel: VolumeChannel, value: number) => void;
   /** Erases progress and setup (back to "Who are you?"); keeps sound and touch settings. */
   resetSave: () => void;
+  /**
+   * The hub switched rosters: back to "Who are you?" with no recruits, cleared courses, boss win or
+   * Party Mode, tagged with the new roster. Keeps best times, cup trophies and every setting.
+   */
+  resetForRoster: (mode: RosterMode) => void;
 }
 
 export const DEFAULT_SETUP: RaceSetup = {
   racer: null,
   cc: '100cc',
   equalStats: false,
-  trackId: 'bias_pitch',
+  trackId: 'soccer_pitch',
   cup: 'cup_1',
   rainbow8: false,
 };
@@ -105,13 +111,22 @@ const TROPHIES: readonly Trophy[] = ['gold', 'silver', 'bronze'];
 const ms = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
 
+/** Track ids from before a rename, mapped to the current ones. */
+const LEGACY_TRACK_IDS: Readonly<Record<string, TrackId>> = {
+  bias_pitch: 'soccer_pitch',
+  sertao_dustway: 'rural_lands',
+};
+const legacyTrack = (id: unknown) => (typeof id === 'string' ? (LEGACY_TRACK_IDS[id] ?? id) : id);
+const legacyKey = (track: TrackId) =>
+  Object.keys(LEGACY_TRACK_IDS).find((old) => LEGACY_TRACK_IDS[old] === track);
+
 /** Fills every missing or invalid field so older or hand-edited saves still load. */
 export function sanitizeProgress(raw: unknown): Progress {
   const saved = record(raw);
-  const starterId = oneOf(saved.starterId, PLAYABLE_IDS, null);
+  const starterId = oneOf(saved.starterId, ALL_PLAYABLE_IDS, null);
   const racers = Array.isArray(saved.unlockedRacers) ? saved.unlockedRacers : [];
-  const unlockedRacers = RACER_IDS.filter((id) => racers.includes(id) || id === starterId);
-  const tracks = Array.isArray(saved.clearedTracks) ? saved.clearedTracks : [];
+  const unlockedRacers = ALL_RACER_IDS.filter((id) => racers.includes(id) || id === starterId);
+  const tracks = Array.isArray(saved.clearedTracks) ? saved.clearedTracks.map(legacyTrack) : [];
   const cupTrophies: Record<string, Trophy> = {};
   const trophies = record(saved.cupTrophies);
   for (const cup of CUP_IDS)
@@ -123,12 +138,14 @@ export function sanitizeProgress(raw: unknown): Progress {
   const times = record(saved.bestTimesMs);
   for (const track of TRACK_IDS)
     for (const cc of CC_CLASSES) {
-      const entry = record(times[`${track}_${cc}`]);
+      const old = legacyKey(track);
+      const entry = record(times[`${track}_${cc}`] ?? (old ? times[`${old}_${cc}`] : undefined));
       const lap = ms(entry.lap);
       const total = ms(entry.total);
       if (lap && total) bestTimesMs[`${track}_${cc}`] = { lap, total };
     }
   return {
+    rosterMode: savedRosterMode(saved.rosterMode),
     starterId,
     unlockedRacers: starterId ? unlockedRacers : [],
     clearedTracks: TRACK_IDS.filter((id) => tracks.includes(id)),
@@ -150,10 +167,10 @@ export function sanitizeItems(raw: unknown): ItemType[] {
 export function sanitizeSetup(raw: unknown): RaceSetup {
   const saved = record(raw);
   return {
-    racer: oneOf(saved.racer, RACER_IDS, null),
+    racer: oneOf(saved.racer, ALL_RACER_IDS, null),
     cc: oneOf(saved.cc, CC_CLASSES, DEFAULT_SETUP.cc),
     equalStats: saved.equalStats === true,
-    trackId: oneOf(saved.trackId, TRACK_IDS, DEFAULT_SETUP.trackId),
+    trackId: oneOf(legacyTrack(saved.trackId), TRACK_IDS, DEFAULT_SETUP.trackId),
     cup: oneOf(saved.cup, CUP_IDS, DEFAULT_SETUP.cup),
     rainbow8: saved.rainbow8 === true,
   };
@@ -181,7 +198,10 @@ export const useSaveStore = create<SaveStore>()(
         ...initialSave,
         chooseStarter: (id) =>
           set({
-            progress: { ...defaultProgress(id), unlockAllPartyMode: get().progress.unlockAllPartyMode },
+            progress: {
+              ...defaultProgress(id, get().progress.rosterMode),
+              unlockAllPartyMode: get().progress.unlockAllPartyMode,
+            },
             setup: { ...get().setup, racer: id },
           }),
         setSetup: (setup) => set({ setup: sanitizeSetup({ ...get().setup, ...setup }) }),
@@ -206,12 +226,23 @@ export const useSaveStore = create<SaveStore>()(
           const { muted, musicVolume, effectsVolume, autoGas, enabledItems } = get();
           set({
             ...initialSave,
-            progress: defaultProgress(),
+            progress: defaultProgress(null, get().progress.rosterMode),
             muted,
             musicVolume,
             effectsVolume,
             autoGas,
             enabledItems,
+          });
+        },
+        resetForRoster: (mode) => {
+          const { progress, setup } = get();
+          set({
+            progress: {
+              ...defaultProgress(null, mode),
+              cupTrophies: { ...progress.cupTrophies },
+              bestTimesMs: { ...progress.bestTimesMs },
+            },
+            setup: { ...setup, racer: null, rainbow8: false },
           });
         },
       };

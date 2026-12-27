@@ -21,6 +21,9 @@ const STYLES: Partial<Record<CharacterId, BossExitStyle>> = {
   astephanie: 'poof',
   maris: 'blast_off',
   flaviane: 'topple',
+  alessia: 'blast_off',
+  liana: 'poof',
+  mateus: 'topple',
 };
 
 export function bossExitStyle(id: CharacterId): BossExitStyle {

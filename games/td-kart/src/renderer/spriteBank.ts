@@ -16,6 +16,7 @@ import {
 } from './proceduralFallback';
 import {
   customRows,
+  frameSpan,
   SHEET_LAYOUTS,
   type SheetKey,
   sheetName,
@@ -99,9 +100,17 @@ export function mockSheet(key: SheetKey): HTMLCanvasElement {
   return c;
 }
 
+/** Whether a cell of a keyed sheet is fully transparent. */
+function cellBlank(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): boolean {
+  const { data } = ctx.getImageData(x, y, w, h);
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 0) return false;
+  return true;
+}
+
 /**
  * A custom PNG keyed onto a sheet-sized canvas. A PNG with fewer rows than the sheet (drawn before new
- * frames were added) keeps its scale, and the frames it lacks are painted procedurally below it.
+ * frames were added) keeps its scale, and the frames it lacks are painted procedurally below it. A named
+ * frame whose cell the PNG left blank (a spare cell that later got a frame) is painted procedurally too.
  */
 export function customSheetCanvas(
   key: SheetKey,
@@ -109,16 +118,27 @@ export function customSheetCanvas(
 ): { canvas: HTMLCanvasElement; proceduralFrames: number } {
   const { width, height } = sheetSize(key.kind);
   const layout = SHEET_LAYOUTS[key.kind];
-  const rows = customRows(key.kind, img.width, img.height);
-  if (rows >= layout.rows) return { canvas: keyedCanvas(img, width, height), proceduralFrames: 0 };
+  const rows = Math.min(customRows(key.kind, img.width, img.height), layout.rows);
   const keyed = keyedCanvas(img, width, rows * layout.cell);
   const c = makeCanvas(width, height);
-  const ctx = c.getContext('2d') as Ctx2D | null;
+  const ctx = c.getContext('2d', { willReadFrequently: true }) as Ctx2D | null;
   if (!ctx) return { canvas: keyed, proceduralFrames: 0 };
   ctx.drawImage(keyed, 0, 0);
   const from = rows * layout.cols;
   paintMock(ctx, key, from);
-  return { canvas: c, proceduralFrames: Math.max(0, layout.frames.length - from) };
+  let proceduralFrames = Math.max(0, layout.frames.length - from);
+  let mock: HTMLCanvasElement | null = null;
+  layout.frames.forEach((frame, i) => {
+    if (i >= from || !frame) return;
+    const x = (i % layout.cols) * layout.cell;
+    const y = Math.floor(i / layout.cols) * layout.cell;
+    const w = layout.cell * frameSpan(frame);
+    if (!cellBlank(ctx as CanvasRenderingContext2D, x, y, w, layout.cell)) return;
+    mock ??= mockSheet(key);
+    ctx.drawImage(mock, x, y, w, layout.cell, x, y, w, layout.cell);
+    proceduralFrames++;
+  });
+  return { canvas: c, proceduralFrames };
 }
 
 export class SpriteBank {

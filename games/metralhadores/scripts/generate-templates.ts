@@ -12,7 +12,7 @@ import { ENEMIES } from '../src/engine/enemies';
 import { MAP_NODES } from '../src/engine/overworld';
 import { STAGES } from '../src/engine/stages';
 import type { BossId, EnemyKind } from '../src/engine/types';
-import { MAP_SIZE, paintMapScenery } from '../src/renderer/overworld';
+import { MAP_SIZE, paintMapScenery } from '../src/renderer/mapScenery';
 import type { Ctx2D } from '../src/renderer/procedural';
 import { paintGunSheet, paintPickupSheet } from '../src/renderer/procedural';
 import { GUN_SHEET, PICKUP_SHEET, type SheetKey, sheetSize } from '../src/renderer/sheets';

@@ -165,13 +165,41 @@ function hairBack(ctx: Ctx2D, look: ChibiLook, view: View): void {
         ctx.fill();
       }
       break;
+    case 'ponytail':
+      for (let i = 0; i < 10; i++) {
+        const a = Math.PI * (0.85 + (i / 9) * 1.3);
+        circle(ctx, HEAD_X + Math.cos(a) * 29, HEAD_Y - 3 + Math.sin(a) * 29, 9);
+        ctx.fill();
+      }
+      // The tall puff on top.
+      for (const [dx, dy, r] of [
+        [0, -42, 15],
+        [-10, -50, 10],
+        [10, -50, 10],
+        [0, -58, 10],
+      ] as const) {
+        circle(ctx, HEAD_X + dx + (view === 'right' ? -8 : 0), HEAD_Y + dy, r);
+        ctx.fill();
+      }
+      break;
+    case 'bob':
+      roundRectPath(ctx, HEAD_X - 34, HEAD_Y - 8, 68, 28 + 8, 16);
+      ctx.fill();
+      break;
     case 'short':
+    case 'bald':
       break;
   }
 }
 
 /** Hair drawn over the head, clipped to it. */
 function hairFront(ctx: Ctx2D, look: ChibiLook, view: View): void {
+  if (look.hairStyle === 'bald') {
+    ctx.fillStyle = rgba('#ffffff', 0.3);
+    ellipse(ctx, HEAD_X - 9, HEAD_Y - 16, 9, 5, -0.4);
+    ctx.fill();
+    return;
+  }
   ctx.save();
   circle(ctx, HEAD_X, HEAD_Y, HEAD_R);
   ctx.clip();
@@ -229,6 +257,48 @@ function hairFront(ctx: Ctx2D, look: ChibiLook, view: View): void {
     ctx.quadraticCurveTo(HEAD_X + 24, HEAD_Y - 12, HEAD_X + 26, HEAD_Y + 2);
     ctx.stroke();
   }
+}
+
+function beard(ctx: Ctx2D, look: ChibiLook, view: View): void {
+  ctx.save();
+  circle(ctx, HEAD_X, HEAD_Y, HEAD_R + 1);
+  ctx.clip();
+  ctx.fillStyle = look.hair;
+  ctx.beginPath();
+  if (view === 'down') {
+    ctx.moveTo(HEAD_X - HEAD_R, HEAD_Y + 4);
+    ctx.quadraticCurveTo(HEAD_X - 20, HEAD_Y + 18, HEAD_X - 8, HEAD_Y + 16);
+    ctx.quadraticCurveTo(HEAD_X, HEAD_Y + 13, HEAD_X + 8, HEAD_Y + 16);
+    ctx.quadraticCurveTo(HEAD_X + 20, HEAD_Y + 18, HEAD_X + HEAD_R, HEAD_Y + 4);
+  } else {
+    ctx.moveTo(HEAD_X - 2, HEAD_Y + 6);
+    ctx.quadraticCurveTo(HEAD_X + 14, HEAD_Y + 18, HEAD_X + HEAD_R, HEAD_Y + 10);
+  }
+  ctx.lineTo(HEAD_X + HEAD_R, HEAD_Y + HEAD_R + 4);
+  ctx.lineTo(HEAD_X - HEAD_R, HEAD_Y + HEAD_R + 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function bow(ctx: Ctx2D, color: string, view: View): void {
+  const x = view === 'right' ? HEAD_X - 6 : HEAD_X + 18;
+  const y = HEAD_Y - 24;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = darken(color, 0.4);
+  ctx.lineWidth = 2;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + side * 12, y - 8);
+    ctx.lineTo(x + side * 12, y + 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  circle(ctx, x, y, 4);
+  ctx.fill();
+  ctx.stroke();
 }
 
 function eye(ctx: Ctx2D, x: number, y: number, face: Pose['face']): void {
@@ -494,8 +564,10 @@ export function drawChibiFrame(ctx: Ctx2D, look: ChibiLook, frame: CharacterFram
     ctx.stroke();
   }
   hairFront(ctx, look, view);
+  if (look.beard && view !== 'up') beard(ctx, look, view);
   if (view === 'down') faceDown(ctx, look, pose.face);
   else if (view === 'right') faceRight(ctx, look, pose.face);
+  if (look.bow) bow(ctx, look.bow, view);
 
   ctx.restore();
 }

@@ -321,6 +321,32 @@ function drawHairBack(ctx: Ctx2D, look: FighterAppearance, head: [number, number
       }
       break;
     }
+    case 'ponytail': {
+      for (const [x, y, r] of [
+        [-9, -3, 6],
+        [-8, -14, 7],
+        [-13, -20, 6],
+        [-4, -21, 6],
+        [-9, -26, 5],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'bob': {
+      ctx.beginPath();
+      ctx.moveTo(-10, -6);
+      ctx.quadraticCurveTo(-14, 6, -11, 10);
+      ctx.lineTo(-1, 9);
+      ctx.quadraticCurveTo(-2, 4, 2, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
     case 'shoulder': {
       ctx.beginPath();
       ctx.moveTo(-10, -6);
@@ -369,9 +395,17 @@ function drawHairFront(ctx: Ctx2D, look: FighterAppearance, head: [number, numbe
   switch (look.hairStyle) {
     case 'afro':
       break;
+    case 'bald':
+      // A shine on the scalp.
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(-2, -8, 4, 2, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'ponytail':
     case 'med_curly':
     case 'tight_curly': {
-      const r = look.hairStyle === 'tight_curly' ? 5 : 4.5;
+      const r = look.hairStyle === 'tight_curly' || look.hairStyle === 'ponytail' ? 5 : 4.5;
       for (const [x, y] of [
         [-6, -8],
         [0, -10],
@@ -400,6 +434,20 @@ function drawHairFront(ctx: Ctx2D, look: FighterAppearance, head: [number, numbe
         ctx.quadraticCurveTo(2, -8, 6, -4);
         ctx.stroke();
       }
+    }
+  }
+  if (look.bow) {
+    ctx.fillStyle = look.bow;
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 1;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(-5, -11);
+      ctx.lineTo(-5 + side * 5, -15);
+      ctx.lineTo(-5 + side * 5, -7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     }
   }
   ctx.restore();
@@ -433,6 +481,17 @@ function drawFace(ctx: Ctx2D, look: FighterAppearance, head: [number, number], t
     ctx.lineTo(8, -5);
   }
   ctx.stroke();
+  if (look.hasBeard) {
+    ctx.fillStyle = look.hair;
+    ctx.beginPath();
+    ctx.moveTo(-6, 0);
+    ctx.quadraticCurveTo(-4, 10, 3, 11);
+    ctx.quadraticCurveTo(9, 10, 10.5, 2);
+    ctx.lineTo(9, 3.5);
+    ctx.quadraticCurveTo(6, 2, 2, 3.5);
+    ctx.closePath();
+    ctx.fill();
+  }
   // Mouth.
   ctx.beginPath();
   if (look.expression === 'smile') {

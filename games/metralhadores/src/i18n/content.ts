@@ -36,12 +36,18 @@ const GUNS: Record<Language, Record<CharacterId, { name: string; quirk: string }
     flaviane: { name: 'Assault Rifle', quirk: 'Thermos carbine firing hot bean tracers.' },
     maris: { name: 'Dual SMGs', quirk: 'Twin machine pistols. +20% speed, quicker dash.' },
     didigo: { name: 'Tri-Shotgun', quirk: 'Three-prong benjamin muzzle: a wide 3-pellet blast.' },
-    bia: { name: 'Grenade Launcher', quirk: 'Bouncing soccer rounds that explode on the second hop.' },
+    bia: { name: 'Confetti Star Cannon', quirk: 'A wide circus burst of four popping confetti stars.' },
     mariana: { name: 'Harpoon Sniper', quirk: 'Full-screen steel spikes that ignore shields and armour.' },
     marcelo: { name: 'Bazooka', quirk: 'Chunky D20 rockets. Every 6th shot: NAT 20 double damage.' },
     drica: { name: 'Flamethrower', quirk: 'Short-range orange-purple fire that keeps burning.' },
     astephanie: { name: 'Burst Rifle', quirk: 'Three-round bursts of razor card flechettes.' },
     kavis: { name: 'Piercing Rifle', quirk: 'Sonic beams that pass through every mutant in line.' },
+    alessia: { name: 'Grenade Launcher', quirk: 'Bouncing soccer rounds that explode on the second hop.' },
+    liana: {
+      name: 'Gumball Pop-Blaster',
+      quirk: 'Rapid gumballs that ricochet on to two more mutants. +15% speed, quicker dash.',
+    },
+    mateus: { name: 'Heavy Minigun', quirk: 'A bullet hose with big knockback. -15% speed, slower dash.' },
   },
   pt: {
     flaviane: { name: 'Fuzil de Assalto', quirk: 'Carabina-garrafa térmica atirando grãos de café quentes.' },
@@ -50,7 +56,7 @@ const GUNS: Record<Language, Record<CharacterId, { name: string; quirk: string }
       quirk: 'Duas pistolas automáticas. +20% de velocidade e esquiva rápida.',
     },
     didigo: { name: 'Tri-Escopeta', quirk: 'Cano de benjamim com três pinos: rajada larga de 3 bagos.' },
-    bia: { name: 'Lança-Granadas', quirk: 'Bolas de futebol que explodem no segundo quique.' },
+    bia: { name: 'Canhão de Confete', quirk: 'Rajada circense de quatro estrelas de confete que estouram.' },
     mariana: {
       name: 'Arpão de Precisão',
       quirk: 'Espetos de aço de tela inteira que ignoram escudos e armadura.',
@@ -59,6 +65,15 @@ const GUNS: Record<Language, Record<CharacterId, { name: string; quirk: string }
     drica: { name: 'Lança-Chamas', quirk: 'Fogo laranja e roxo de curto alcance que continua queimando.' },
     astephanie: { name: 'Fuzil de Rajada', quirk: 'Rajadas de três cartas afiadas.' },
     kavis: { name: 'Fuzil Perfurante', quirk: 'Feixes sônicos que atravessam todos os mutantes da fila.' },
+    alessia: { name: 'Lança-Granadas', quirk: 'Bolas de futebol que explodem no segundo quique.' },
+    liana: {
+      name: 'Lança-Chiclete',
+      quirk: 'Chicletes rápidos que ricocheteiam em mais dois mutantes. +15% de velocidade, esquiva rápida.',
+    },
+    mateus: {
+      name: 'Metralhadora Giratória',
+      quirk: 'Mangueira de balas com muito empurrão. -15% de velocidade, esquiva lenta.',
+    },
   },
 };
 

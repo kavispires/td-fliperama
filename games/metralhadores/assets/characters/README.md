@@ -1,6 +1,6 @@
 # Friend sheets
 
-One sheet per friend, saved as `<id>.png`: `flaviane`, `maris`, `didigo`, `bia`, `mariana`, `marcelo`, `drica`, `astephanie`, `kavis`. Missing sheets use the procedural figure.
+One sheet per friend, saved as `<id>.png`: `flaviane`, `maris`, `didigo`, `bia`, `mariana`, `marcelo`, `drica`, `astephanie`, `kavis`, plus the Extended Roster's `alessia`, `liana` and `mateus`. Missing sheets use the procedural figure.
 
 - **Size:** 512×512 px, a 4×4 grid of 128×128 cells:
 

@@ -35,11 +35,11 @@ export const games: GameEntry[] = [
   },
   {
     id: 'bia-pop',
-    title: 'Bia Pop!',
+    title: 'Girls Pop!',
     inspiredBy: 'Super Pang',
     tagline: {
-      en: 'Help Bia harpoon bouncing balloons into ever-smaller pieces across ten stages or an endless panic.',
-      pt: 'Ajude a Bia a arpoar balões quicantes em pedaços cada vez menores ao longo de dez fases ou num pânico sem fim.',
+      en: 'Help Bia and the girls harpoon bouncing balloons into ever-smaller pieces across ten stages or an endless panic.',
+      pt: 'Ajude a Bia e as meninas a arpoar balões quicantes em pedaços cada vez menores ao longo de dez fases ou num pânico sem fim.',
     },
     tags: {
       en: ['Arcade', 'Action', 'Endless mode'],

@@ -1,3 +1,4 @@
+import type { RosterMode } from '@shared/rosterMode';
 import type { JosistaId, JosistaSpec } from './types';
 
 /**
@@ -48,7 +49,7 @@ export const JOSISTAS: Record<JosistaId, JosistaSpec> = {
     name: 'Didigo',
     jerseyNumber: 4,
     role: 'Safety',
-    color: '#1D4ED8',
+    color: '#1E3A8A',
     perkName: 'Surge Protector',
     perkDescription:
       'Keeps 50% of your combo after a miss; blocks 1 accidental tap on Deixa ficar or 1 collect fumble.',
@@ -116,6 +117,42 @@ export const JOSISTAS: Record<JosistaId, JosistaSpec> = {
     description:
       'Light skin, long layered dark straight-wavy hair with side-swept bangs, small silver oval studs. Permanent annoyed scowl: never smiles, even when cheering! Matte-black sleeveless mock-neck top, fingerless gloves.',
   },
+  alessia: {
+    id: 'alessia',
+    name: 'Alessia',
+    jerseyNumber: 11,
+    role: 'Timing',
+    color: '#EC4899',
+    perkName: 'Fast Break',
+    perkDescription: 'Widens the Perfect window by +12 ms on verses faster than the opening tempo.',
+    captainBoostDescription: '+18 ms.',
+    description:
+      '10-year-old girl, brown skin, puffy curly hair in a tall ponytail. Hot-pink and white soccer jersey with lime trim.',
+  },
+  liana: {
+    id: 'liana',
+    name: 'Liana',
+    jerseyNumber: 12,
+    role: 'Safety',
+    color: '#F9A8D4',
+    perkName: 'Sweet Forgiveness',
+    perkDescription: 'Forgives 1 missed beat per cup (shared across its three stages) as a Good.',
+    captainBoostDescription: '2 forgives per cup.',
+    description:
+      '6-year-old girl, brown skin, girly cheek-length bob with a lilac bow. Pastel pink and lilac frilly dress, a lollipop beside her.',
+  },
+  mateus: {
+    id: 'mateus',
+    name: 'Mateus',
+    jerseyNumber: 13,
+    role: 'Chaos',
+    color: '#E2E8F0',
+    perkName: 'Iron Wall',
+    perkDescription: 'On Reverse and boss-foul verses: +25% score and a miss keeps half your combo.',
+    captainBoostDescription: '+40% score.',
+    description:
+      'Big, bald man with light brown skin and a full beard. Plain white T-shirt with charcoal seams, arms crossed like a bouncer.',
+  },
   kafladidristemarmaris: {
     id: 'kafladidristemarmaris',
     name: 'Kafladidristemarmaris',
@@ -147,7 +184,14 @@ export const PLAYABLE_IDS: readonly JosistaId[] = [
 export const BOSS_ID: JosistaId = 'kafladidristemarmaris';
 /** The eight friends who fuse into the boss (his name is built from theirs: Ka·fla·di·dri·ste·mar·ma·ris). */
 export const FUSION_MEMBERS: readonly JosistaId[] = PLAYABLE_IDS.filter((id) => id !== 'bia');
-export const ALL_JOSISTA_IDS: readonly JosistaId[] = [...PLAYABLE_IDS, BOSS_ID];
+/** The Extended Roster's three, in the order the cup finales recruit them. */
+export const EXTENDED_JOSISTAS: readonly JosistaId[] = ['alessia', 'liana', 'mateus'];
+export const ALL_JOSISTA_IDS: readonly JosistaId[] = [...PLAYABLE_IDS, ...EXTENDED_JOSISTAS, BOSS_ID];
+
+/** The playable Josistas on offer: the classic 9, or 12 with the hub's Extended Roster on. */
+export function playableIds(mode: RosterMode): readonly JosistaId[] {
+  return mode === 'extended' ? [...PLAYABLE_IDS, ...EXTENDED_JOSISTAS] : PLAYABLE_IDS;
+}
 
 /** The LNEJ Rookie Stand-in: a numbered #00 training mannequin with a neutral ball and no perk. */
 export const ROOKIE = { name: 'Rookie', jerseyNumber: 0, color: '#CBD5E1' } as const;

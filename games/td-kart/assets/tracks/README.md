@@ -1,6 +1,6 @@
 # Course floors
 
-A custom floor replaces the procedurally baked one, saved as `<id>.png` or `<id>.jpg` directly in this folder: `bias_pitch`, `marigold_hollow`, `espresso_boulevard`, `circuit_plaza`, `thunderboard_speedway`, `critical_roll_keep`, `frost_ring_arena`, `amethyst_rift`, `cinder_grudge_circuit`, `fliperama_prism`.
+A custom floor replaces the procedurally baked one, saved as `<id>.png` or `<id>.jpg` directly in this folder: `soccer_pitch`, `marigold_hollow`, `coconut_boardwalk`, `espresso_boulevard`, `morro_sprint`, `circuit_plaza`, `rural_lands`, `thunderboard_speedway`, `frost_ring_arena`, `critical_roll_keep`, `amethyst_rift`, `cinder_grudge_circuit`, `fliperama_prism`.
 
 - **Size:** 1024×1024 px (larger squares are scaled down), opaque, one pixel per world unit (north up).
 - **Paint only the look.** Surfaces (road, offroad, boost pads, jumps, void) still come from the course

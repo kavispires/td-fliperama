@@ -20,7 +20,7 @@ export const SEAT_POSES: readonly SeatPose[] = [
   'cheer',
 ];
 
-/** The balls & FX sheet, 512 × 512 (4 × 4), in reading order. */
+/** The balls & FX sheet, 512 × 640 (4 × 5), in reading order; row 5 is the Extended Roster's balls. */
 export const BALL_FX_FRAMES = [
   'ball_bia',
   'ball_drica',
@@ -38,6 +38,9 @@ export const BALL_FX_FRAMES = [
   'impact_spark',
   'ref_flag',
   'whistle_star',
+  'ball_alessia',
+  'ball_liana',
+  'ball_mateus',
 ] as const;
 export type BallFxFrame = (typeof BALL_FX_FRAMES)[number];
 
@@ -47,11 +50,11 @@ export type SheetKey = { kind: 'character'; id: SeatOccupant } | { kind: 'balls_
  * Character sheet: 1024 × 1536 (4 × 6). Rows 1–2 are the front view (North; South when it turns to the camera),
  * rows 3–4 the same poses in side view facing right (West as drawn, mirrored for East), rows 5–6 the back view
  * (South, facing into the table) of the first six poses, then the UI `portrait` bust and a spare cell the game
- * doesn't use. Balls & FX: 512 × 512.
+ * doesn't use. Balls & FX: 512 × 640 (a 512 × 512 sheet from before the Extended Roster still loads).
  */
 export const SHEET_LAYOUTS = {
   character: { cols: 4, rows: 6, cell: CHAR_CELL },
-  balls_fx: { cols: 4, rows: 4, cell: CELL },
+  balls_fx: { cols: 4, rows: 5, cell: CELL },
 } as const;
 
 /** The first side-view frame of a character sheet. */
@@ -144,6 +147,7 @@ export function poseIndex(pose: SeatPose): number {
   return SEAT_POSES.indexOf(pose);
 }
 
+/** The ball's cell on the balls sheet. */
 export function ballFrame(skin: SeatOccupant): BallFxFrame {
   if (skin === 'rookie') return 'ball_rookie';
   if (skin === 'kafladidristemarmaris') return 'ball_kafla_rainbow';

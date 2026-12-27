@@ -2,7 +2,7 @@ import { DOGS, DogPicture } from '@shared/dogs';
 import { useTranslation } from '@shared/i18n';
 import { biaPopText } from '../i18n/text';
 
-/** dog-3 is Bia's cheerleader. */
+/** dog-3 is the girls' cheerleader. */
 export const PRAISE_DOG = DOGS[2];
 
 export interface Praise {
@@ -11,22 +11,26 @@ export interface Praise {
   line: number;
 }
 
-/** dog-3 pops up from the arena's bottom-right corner after a stage clear and cheers Bia on. */
+/** dog-3 pops up from the arena's bottom-right corner after a stage clear and cheers the player on. */
 export function DogPraise({
   praise,
+  name,
   paused,
   onDone,
 }: {
   praise: Praise;
+  /** Who is playing (Bia, Alessia or Liana). */
+  name: string;
   paused: boolean;
   onDone: () => void;
 }) {
   const t = useTranslation(biaPopText).dog;
-  const line = t.praise[praise.line % t.praise.length];
+  const lines = t.praise(name);
+  const line = lines[praise.line % lines.length];
   return (
     <div
       role="img"
-      aria-label={`${t.label(PRAISE_DOG.name)}: ${line}`}
+      aria-label={`${t.label(PRAISE_DOG.name, name)}: ${line}`}
       data-paused={paused}
       onAnimationEnd={(event) => {
         if (event.target === event.currentTarget) onDone();

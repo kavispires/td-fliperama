@@ -1,6 +1,6 @@
 # Racer sheets
 
-One sheet per racer, saved as `<id>/sheet.png`: `bia`, `drica`, `flaviane`, `didigo`, `kavis`, `marcelo`, `maris`, `astephanie`, `mariana`, plus `kafladidristemarmaris` for the secret boss (for example `kavis/sheet.png`; the game draws the boss larger).
+One sheet per racer, saved as `<id>/sheet.png`: `bia`, `drica`, `flaviane`, `didigo`, `kavis`, `marcelo`, `maris`, `astephanie`, `mariana`, the Extended Roster's `alessia`, `liana` and `mateus`, plus `kafladidristemarmaris` for the secret boss (for example `kavis/sheet.png`; the game draws the boss larger).
 
 - **Size:** 512×512 px, a 4×4 grid of 128×128 cells.
 - **Background:** transparent, or solid `#FF00FF` magenta.

@@ -1,9 +1,9 @@
 import type { Localized } from '@shared/i18n';
+import type { GirlId, GirlOutfit } from '../engine/girls';
 import type { GameSpeed } from '../engine/types';
-import type { BiaSkin } from '../renderer/biaSprite';
 
 /**
- * Every player-facing string in Bia Pop!'s UI. Score numbers drawn on the canvas need no translation. Stage and pickup names live in `content.ts`.
+ * Every player-facing string in Girls Pop!'s UI (the folder and save key still say bia-pop). Score numbers drawn on the canvas need no translation. Stage and pickup names live in `content.ts`.
  */
 const en = {
   speed: {
@@ -11,9 +11,20 @@ const en = {
     options: { slow: 'Slow', normal: 'Normal', fast: 'Faster' } satisfies Record<GameSpeed, string>,
   },
   title: {
-    tagline: 'Pop every balloon with Bia',
+    tagline: (name: string) => `Pop every balloon with ${name}`,
     outfit: 'Outfit',
-    skins: { dress: 'Dress', shorts: 'Shorts' } satisfies Record<BiaSkin, string>,
+    girl: 'Player',
+    girls: { bia: 'Bia', alessia: 'Alessia', liana: 'Liana' } satisfies Record<GirlId, string>,
+    skins: {
+      dress: 'Dress',
+      shorts: 'Shorts',
+      jersey: 'Jersey',
+    } satisfies Record<GirlOutfit, string>,
+    /** Per-girl outfit names where they differ from `skins`. */
+    outfitNames: {
+      alessia: { dress: 'Sporty dress' },
+      liana: { dress: 'Frilly dress', shorts: 'Overalls' },
+    } as Partial<Record<GirlId, Partial<Record<GirlOutfit, string>>>>,
     tour: 'Tour',
     tourBlurb: 'Ten stages, a 99-second clock, blocks, ladders and prizes.',
     startFrom: 'Start from stage',
@@ -62,7 +73,7 @@ const en = {
     pause: 'Pause',
   },
   touch: { up: 'Up', down: 'Down', left: 'Left', right: 'Right', fire: 'Fire', fireLabel: 'FIRE' },
-  arena: 'Bia Pop! arena',
+  arena: 'Girls Pop! arena',
   controls: {
     action: 'Action',
     keyboard: 'Keyboard',
@@ -83,7 +94,7 @@ const en = {
       'Each pop splits a balloon into two smaller ones until the tiniest vanish. Hexagons ignore gravity and ricochet in straight lines. Gold balloons are special: a clock freezes everything, a star pops the whole screen.',
     scoring: 'Scoring',
     scoringText:
-      'Pop the same size in a row for ×2, ×4 and ×8 combos. Clearing a Tour stage adds 100 points per second left, plus a bonus if Bia didn’t lose a life. Extra lives at 50,000, 150,000 and every 200,000.',
+      'Pop the same size in a row for ×2, ×4 and ×8 combos. Clearing a Tour stage adds 100 points per second left, plus a bonus if you didn’t lose a life. Extra lives at 50,000, 150,000 and every 200,000.',
     panic: 'Panic',
     panicText:
       'Balloons never stop. Pops fill the rainbow gauge; each full gauge is a new level with faster, heavier waves. The arena glows red when it gets crowded.',
@@ -92,8 +103,14 @@ const en = {
     done: 'Got it',
   },
   dog: {
-    praise: ['Good job, Bia!', 'Way to go, Bia!', 'Bia, you rock!', 'Super Bia!', 'Pop star!'],
-    label: (dog: string) => `${dog} cheers for Bia`,
+    praise: (name: string) => [
+      `Good job, ${name}!`,
+      `Way to go, ${name}!`,
+      `${name}, you rock!`,
+      `Super ${name}!`,
+      'Pop star!',
+    ],
+    label: (dog: string, name: string) => `${dog} cheers for ${name}`,
   },
 };
 
@@ -107,9 +124,15 @@ export const biaPopText: Localized<BiaPopText> = {
       options: { slow: 'Lenta', normal: 'Normal', fast: 'Rápida' },
     },
     title: {
-      tagline: 'Estoure todos os balões com a Bia',
+      tagline: (name) => `Estoure todos os balões com a ${name}`,
       outfit: 'Roupa',
-      skins: { dress: 'Vestido', shorts: 'Shortinho' },
+      girl: 'Jogadora',
+      girls: { bia: 'Bia', alessia: 'Alessia', liana: 'Liana' },
+      skins: { dress: 'Vestido', shorts: 'Shortinho', jersey: 'Uniforme' },
+      outfitNames: {
+        alessia: { dress: 'Vestido esportivo' },
+        liana: { dress: 'Vestido de babados', shorts: 'Jardineira' },
+      },
       tour: 'Turnê',
       tourBlurb: 'Dez fases, um relógio de 99 segundos, blocos, escadas e prêmios.',
       startFrom: 'Começar da fase',
@@ -165,7 +188,7 @@ export const biaPopText: Localized<BiaPopText> = {
       fire: 'Atirar',
       fireLabel: 'FOGO',
     },
-    arena: 'Arena do Bia Pop!',
+    arena: 'Arena do Girls Pop!',
     controls: {
       action: 'Ação',
       keyboard: 'Teclado',
@@ -186,7 +209,7 @@ export const biaPopText: Localized<BiaPopText> = {
         'Cada estouro divide o balão em dois menores, até os menorzinhos sumirem. Hexágonos ignoram a gravidade e ricocheteiam em linha reta. Balões dourados são especiais: o relógio congela tudo e a estrela estoura a tela inteira.',
       scoring: 'Pontuação',
       scoringText:
-        'Estoure balões do mesmo tamanho em sequência para combos de ×2, ×4 e ×8. Completar uma fase da Turnê dá 100 pontos por segundo restante, mais um bônus se a Bia não perdeu nenhuma vida. Vidas extras com 50.000, 150.000 e a cada 200.000.',
+        'Estoure balões do mesmo tamanho em sequência para combos de ×2, ×4 e ×8. Completar uma fase da Turnê dá 100 pontos por segundo restante, mais um bônus se você não perdeu nenhuma vida. Vidas extras com 50.000, 150.000 e a cada 200.000.',
       panic: 'Pânico',
       panicText:
         'Os balões nunca param. Cada estouro enche o medidor arco-íris; medidor cheio é um novo nível, com ondas mais rápidas e pesadas. A arena fica vermelha quando lota.',
@@ -195,8 +218,14 @@ export const biaPopText: Localized<BiaPopText> = {
       done: 'Entendi',
     },
     dog: {
-      praise: ['Muito bem, Bia!', 'Arrasou, Bia!', 'Bia, você é demais!', 'Super Bia!', 'Estrela do pop!'],
-      label: (dog) => `${dog} comemora com a Bia`,
+      praise: (name) => [
+        `Muito bem, ${name}!`,
+        `Arrasou, ${name}!`,
+        `${name}, você é demais!`,
+        `Super ${name}!`,
+        'Estrela do pop!',
+      ],
+      label: (dog, name) => `${dog} comemora com a ${name}`,
     },
   },
 };

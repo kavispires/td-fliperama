@@ -1,3 +1,4 @@
+import type { RosterMode } from '@shared/rosterMode';
 import type { CharacterId } from './types';
 
 export type CharacterSpec = {
@@ -7,9 +8,11 @@ export type CharacterSpec = {
   color: string;
   skin: string;
   hair: string;
+  /** Procedural-art touch: a curly ponytail puff, a hair bow, or a bald head with a beard. */
+  style?: 'ponytail' | 'bow' | 'bald';
 };
 
-/** The nine friends in unlock order (spec §5): Flaviane starts, Stages 1–8 rescue the rest. */
+/** The nine Classic friends in unlock order (spec §5): Flaviane starts, Stages 1–8 rescue the rest. */
 export const CHARACTER_IDS: readonly CharacterId[] = [
   'flaviane',
   'maris',
@@ -21,6 +24,16 @@ export const CHARACTER_IDS: readonly CharacterId[] = [
   'astephanie',
   'kavis',
 ];
+
+/** The Extended Roster's three friends (only with the hub's switch on). */
+export const EXTENDED_CHARACTER_IDS: readonly CharacterId[] = ['alessia', 'liana', 'mateus'];
+
+export const ALL_CHARACTER_IDS: readonly CharacterId[] = [...CHARACTER_IDS, ...EXTENDED_CHARACTER_IDS];
+
+/** The friends in play under the hub's roster mode. */
+export function charactersFor(mode: RosterMode): readonly CharacterId[] {
+  return mode === 'extended' ? ALL_CHARACTER_IDS : CHARACTER_IDS;
+}
 
 export const STARTER: CharacterId = 'flaviane';
 
@@ -34,6 +47,16 @@ export const CHARACTERS: Record<CharacterId, CharacterSpec> = {
   drica: { id: 'drica', name: 'Drica', color: '#F97316', skin: '#c48660', hair: '#2b1b12' },
   astephanie: { id: 'astephanie', name: 'AStephanie', color: '#9333EA', skin: '#e9b896', hair: '#1a1210' },
   kavis: { id: 'kavis', name: 'Kavis', color: '#10B981', skin: '#d29a70', hair: '#1d1612' },
+  alessia: {
+    id: 'alessia',
+    name: 'Alessia',
+    color: '#EC4899',
+    skin: '#9a6440',
+    hair: '#1f140d',
+    style: 'ponytail',
+  },
+  liana: { id: 'liana', name: 'Liana', color: '#F9A8D4', skin: '#a26a45', hair: '#24170f', style: 'bow' },
+  mateus: { id: 'mateus', name: 'Mateus', color: '#F8FAFC', skin: '#c08a62', hair: '#2b1d14', style: 'bald' },
 };
 
 /** Alphabetical, case- and accent-insensitive (every name list). */

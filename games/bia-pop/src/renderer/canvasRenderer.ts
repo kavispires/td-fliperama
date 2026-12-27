@@ -1,7 +1,9 @@
 import { ARENA_BOTTOM, ARENA_LEFT, ARENA_RIGHT, ARENA_TOP, LOGICAL_WIDTH } from '../engine/constants';
+import type { Look } from '../engine/girls';
 import { isInDanger } from '../engine/simulation';
 import type { BalloonColor, GameEvent, GameState, Theme } from '../engine/types';
-import { type BiaSkin, drawBiaSprite } from './biaSprite';
+import { drawBiaSprite } from './biaSprite';
+import { drawGirl } from './girlFallback';
 import {
   BALLOON_PALETTE,
   drawBackdrop,
@@ -40,7 +42,7 @@ const MAX_PARTICLES = 500;
 
 export class CanvasRenderer {
   /** Which outfit Bia wears this session. */
-  skin: BiaSkin = 'dress';
+  look: Look = { girl: 'bia', outfit: 'dress' };
   private readonly ctx: CanvasRenderingContext2D;
   private particles: Particle[] = [];
   private backdrop: HTMLCanvasElement | null = null;
@@ -227,8 +229,10 @@ export class CanvasRenderer {
     const { player } = state;
     const playerX = lerp(player.prevX, player.x);
     const playerY = lerp(player.prevY, player.y);
-    if (!drawBiaSprite(ctx, player, state.phase, playerX, playerY, time, this.skin))
-      drawPlayer(ctx, player, playerX, playerY, time);
+    if (!drawBiaSprite(ctx, player, state.phase, playerX, playerY, time, this.look)) {
+      if (this.look.girl === 'bia') drawPlayer(ctx, player, playerX, playerY, time);
+      else drawGirl(ctx, player, this.look, playerX, playerY, time);
+    }
     drawShield(ctx, player, playerX, playerY, time);
 
     const frozen = state.freezeTimer > 0;

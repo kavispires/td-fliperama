@@ -325,7 +325,7 @@ describe('Biotônico Fontoura', () => {
 
 describe('Trophy Room horde', () => {
   it('spawns only the picked mutants, has no boss or cage, and wins after the last lock', () => {
-    const s = makeGame({ stageIndex: 3, horde: ['benjasapo', 'cervejego'], rescues: 'kavis' });
+    const s = makeGame({ stageIndex: 3, horde: ['benjasapo', 'cervejego'], rescues: ['kavis'] });
     expect(s.stage.horde).toBe(true);
     expect(s.stage.rescues).toBeNull();
     const seen = new Set<string>();

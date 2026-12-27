@@ -14,6 +14,8 @@ import {
   isNodeUnlocked,
   NODE_POSITIONS,
   nodeBoss,
+  nodeCount,
+  nodeLabel,
 } from '../engine/overworld';
 import type { CharacterId, SaveData } from '../engine/types';
 import { arenaName, themeName } from '../i18n/content';
@@ -225,7 +227,9 @@ export function OverworldView({
     const rect = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * VIEW_WIDTH;
     const y = ((event.clientY - rect.top) / rect.height) * WORLD_HEIGHT;
-    const hit = NODE_POSITIONS.findIndex((p) => Math.hypot(p.x - x, p.y - 8 - y) < 18);
+    const hit = NODE_POSITIONS.findIndex(
+      (p, i) => i < nodeCount(save) && Math.hypot(p.x - x, p.y - 8 - y) < 18,
+    );
     if (hit < 0 || !isNodeUnlocked(save, hit)) return;
     if (hit === node) onFight(hit);
     else {
@@ -257,7 +261,7 @@ export function OverworldView({
           />
           <div className="pointer-events-none absolute top-[1.5cqw] left-[1.5cqw] rounded-lg bg-black/60 px-[1.5cqw] py-[1cqw] text-[clamp(9px,2.2cqw,15px)] leading-tight">
             <p className="font-display font-black text-accent-bright">
-              {node === FINAL_NODE ? t.castle : t.node(node + 1)}
+              {node === FINAL_NODE ? t.castle : t.node(nodeLabel(save, node))}
             </p>
             {info && boss && (
               <p className="font-black" style={{ color: info.color }}>
@@ -269,7 +273,15 @@ export function OverworldView({
               </p>
             )}
             <p className="flex items-center gap-1 text-white/75">
-              {!unlocked ? (node === FINAL_NODE ? t.castleLocked : t.locked) : cleared ? t.cleared : null}
+              {!unlocked
+                ? node === FINAL_NODE
+                  ? save.rosterMode === 'extended'
+                    ? t.castleLockedBranches
+                    : t.castleLocked
+                  : t.locked
+                : cleared
+                  ? t.cleared
+                  : null}
               {boss && save.noHitBossIds.includes(boss) && (
                 <span className="inline-flex items-center gap-0.5 text-amber-300">
                   <Star className="size-[1em] fill-current" aria-hidden="true" /> {t.noHit}

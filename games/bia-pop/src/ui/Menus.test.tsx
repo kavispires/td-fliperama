@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { CONTROLS_STORAGE_KEY, setControls } from '@shared/controls';
 import { LANGUAGE_STORAGE_KEY } from '@shared/i18n';
+import { ROSTER_STORAGE_KEY, setRosterMode } from '@shared/rosterMode';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { activeLook } from '../engine/girls';
 import type { HudSnapshot } from '../engine/types';
 import { LEGACY_STORAGE_KEY, useSaveStore } from '../state/useSaveStore';
 import { HowToPlay, PhaseOverlay, TitleScreen } from './Menus';
@@ -113,7 +115,8 @@ describe('reset progress', () => {
         onHowTo={vi.fn()}
         onSettings={vi.fn()}
         onReset={onReset}
-        onSkin={vi.fn()}
+        onGirl={vi.fn()}
+        onOutfit={vi.fn()}
       />,
     );
 
@@ -136,7 +139,7 @@ describe('reset progress', () => {
 
 describe('outfit picker', () => {
   it('marks the saved outfit and picks the other one', () => {
-    const onSkin = vi.fn();
+    const onOutfit = vi.fn();
     render(
       <TitleScreen
         save={{ ...useSaveStore.getState(), skin: 'dress' }}
@@ -145,11 +148,47 @@ describe('outfit picker', () => {
         onHowTo={vi.fn()}
         onSettings={vi.fn()}
         onReset={vi.fn()}
-        onSkin={onSkin}
+        onGirl={vi.fn()}
+        onOutfit={onOutfit}
       />,
     );
+    expect(screen.queryByRole('group', { name: 'Player' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Dress' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Shorts' }));
-    expect(onSkin).toHaveBeenCalledWith('shorts');
+    expect(onOutfit).toHaveBeenCalledWith('bia', 'shorts');
+  });
+});
+
+describe('Extended Roster girls', () => {
+  afterEach(() => localStorage.removeItem(ROSTER_STORAGE_KEY));
+
+  it('lets Alessia or Liana play, each with her own outfits', () => {
+    setRosterMode('extended');
+    const onGirl = vi.fn();
+    const onOutfit = vi.fn();
+    render(
+      <TitleScreen
+        save={{ ...useSaveStore.getState(), girl: 'liana', outfits: { alessia: 'jersey', liana: 'dress' } }}
+        onStart={vi.fn()}
+        onDemo={vi.fn()}
+        onHowTo={vi.fn()}
+        onSettings={vi.fn()}
+        onReset={vi.fn()}
+        onGirl={onGirl}
+        onOutfit={onOutfit}
+      />,
+    );
+    expect(screen.getByText('Pop every balloon with Liana')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Liana' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Overalls' }));
+    expect(onOutfit).toHaveBeenCalledWith('liana', 'shorts');
+    fireEvent.click(screen.getByRole('button', { name: 'Alessia' }));
+    expect(onGirl).toHaveBeenCalledWith('alessia');
+  });
+
+  it('quietly plays Bia when the Extended Roster is off', () => {
+    const save = { girl: 'alessia', skin: 'shorts', outfits: { alessia: 'dress', liana: 'dress' } } as const;
+    expect(activeLook(save, 'classic')).toEqual({ girl: 'bia', outfit: 'shorts' });
+    expect(activeLook(save, 'extended')).toEqual({ girl: 'alessia', outfit: 'dress' });
   });
 });

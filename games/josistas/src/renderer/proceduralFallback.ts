@@ -163,8 +163,35 @@ const FRONT_HANDS: Record<SeatPose, [number, number, number, number]> = {
   cheer: [56, 22, 200, 22],
 };
 
+/** Alessia's tall curly ponytail puff, drawn behind the head. */
+function ponytailPuff(ctx: Ctx2D, x: number, y: number, c: string): void {
+  for (const [dx, dy, r] of [
+    [0, 8, 20],
+    [-14, -4, 15],
+    [14, -4, 15],
+    [0, -16, 15],
+  ] as const)
+    circle(ctx, x + dx, y + dy, r, c);
+}
+
+/** Liana's hair bow. */
+function hairBow(ctx: Ctx2D, x: number, y: number, color: string): void {
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + side * 18, y - 12);
+    ctx.lineTo(x + side * 18, y + 12);
+    ctx.closePath();
+    outlined(ctx, color, 3);
+  }
+  ctx.beginPath();
+  ctx.arc(x, y, 6, 0, Math.PI * 2);
+  outlined(ctx, color, 3);
+}
+
 function frontHairBack(ctx: Ctx2D, look: Look, cx: number, cy: number): void {
   const c = look.hairColor;
+  if (look.ponytail) ponytailPuff(ctx, cx, cy - 70, c);
   switch (look.hair) {
     case 'long':
     case 'layered':
@@ -236,6 +263,7 @@ function frontHairTop(ctx: Ctx2D, look: Look, cx: number, cy: number): void {
       break;
   }
   if (look.hat) hat(ctx, cx, cy - 28, 112, 58, 6);
+  if (look.bow) hairBow(ctx, cx + 34, cy - 36, look.bow);
 }
 
 function frontFace(ctx: Ctx2D, look: Look, pose: SeatPose, cx: number, cy: number): void {
@@ -395,6 +423,7 @@ const SIDE_ARMS: Record<
 
 function sideHairBack(ctx: Ctx2D, look: Look, hx: number, hy: number): void {
   const c = look.hairColor;
+  if (look.ponytail) ponytailPuff(ctx, hx - 18, hy - 66, c);
   switch (look.hair) {
     case 'long':
     case 'layered':
@@ -484,6 +513,7 @@ function sideHairTop(ctx: Ctx2D, look: Look, hx: number, hy: number): void {
       break;
   }
   if (look.hat) hat(ctx, hx - 4, hy - 32, 104, 52, -26);
+  if (look.bow) hairBow(ctx, hx - 26, hy - 38, look.bow);
 }
 
 function sideFace(ctx: Ctx2D, look: Look, pose: SeatPose, hx: number, hy: number): void {
@@ -691,6 +721,8 @@ function backHair(ctx: Ctx2D, look: Look, cx: number, cy: number): void {
     ctx.stroke();
   }
   if (look.hat) hat(ctx, cx, cy - 28, 112, 58, -6);
+  if (look.ponytail) ponytailPuff(ctx, cx, cy - 62, c);
+  if (look.bow) hairBow(ctx, cx - 30, cy - 36, look.bow);
 }
 
 function paintBack(ctx: Ctx2D, look: Look, pose: SeatPose): void {

@@ -2,7 +2,7 @@ import { useTranslation } from '@shared/i18n';
 import { MenuButton, Screen } from '@shared/ui/kit';
 import { useEffect, useRef } from 'react';
 import { BOSSES } from '../engine/bosses';
-import { CHARACTER_IDS } from '../engine/characters';
+import { ALL_CHARACTER_IDS } from '../engine/characters';
 import { ENEMIES } from '../engine/enemies';
 import type { BossId, EnemyKind } from '../engine/types';
 import { metralhadoresText } from '../i18n/text';
@@ -39,7 +39,7 @@ export function SpriteInspector({ onClose }: { onClose: () => void }) {
     <Screen>
       <h2 className="font-display text-3xl font-black text-accent-bright">{t.heading}</h2>
       <div className="flex flex-wrap justify-center gap-2">
-        {CHARACTER_IDS.map((id) => (
+        {ALL_CHARACTER_IDS.map((id) => (
           <Sheet key={id} sheetKey={{ kind: 'player', id }} label={id} />
         ))}
         {(Object.keys(ENEMIES) as EnemyKind[]).map((id) => (

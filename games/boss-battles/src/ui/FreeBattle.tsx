@@ -1,7 +1,8 @@
 import { useTranslation } from '@shared/i18n';
+import { useRosterMode } from '@shared/rosterMode';
 import { MenuButton, Screen } from '@shared/ui/kit';
 import { useState } from 'react';
-import { CHARACTERS, FINAL_BOSS_ID, REGULAR_IDS } from '../engine/characters';
+import { CHARACTERS, FINAL_BOSS_ID, regularIds } from '../engine/characters';
 import type { CharacterId } from '../engine/types';
 import { bossBattlesText } from '../i18n/text';
 import { heroOrder, SwapHero } from './ChooseHero';
@@ -21,7 +22,8 @@ export function FreeBattle({
 }) {
   const t = useTranslation(bossBattlesText).free;
   const [bossId, setBossId] = useState<CharacterId | null>(null);
-  const bosses: CharacterId[] = [...heroOrder(REGULAR_IDS), FINAL_BOSS_ID];
+  const mode = useRosterMode();
+  const bosses: CharacterId[] = [...heroOrder(regularIds(mode)), FINAL_BOSS_ID];
   return (
     <Screen>
       <div className="text-center">

@@ -2,19 +2,22 @@ import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
 import { useLanguage, useTranslation } from '@shared/i18n';
+import { RosterGuard } from '@shared/RosterGuard';
 import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { Pause, Smartphone } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/soundEngine';
 import { battleSong, type SongId } from './audio/soundtrack';
-import { CHARACTERS, FINAL_BOSS_ID, REGULAR_IDS } from './engine/characters';
+import { CHARACTERS, FINAL_BOSS_ID, regularIds } from './engine/characters';
 import {
   type ClearOutcome,
   FINAL_NODE,
   isNodeUnlocked,
   nextNode,
   nodeBoss,
+  nodeCount,
+  nodeSlot,
   playableIds,
 } from './engine/overworld';
 import { freshSeed } from './engine/prng';
@@ -58,8 +61,11 @@ const FREE_BATTLE_SLOT = 5;
 
 type ScreenId = 'title' | 'overworld' | 'free' | 'sprites';
 
-/** `free`: a Free Battle (nothing is saved); `demo`: the autopilot plays (nothing is saved). */
-type Session = { id: number; config: BattleConfig; demo?: boolean; free?: boolean };
+/**
+ * `free`: a Free Battle (nothing is saved); `demo`: the autopilot plays (nothing is saved); `node`: the map
+ * node being fought (retries go back to it).
+ */
+type Session = { id: number; config: BattleConfig; demo?: boolean; free?: boolean; node?: number };
 
 /** What the end-of-fight card shows (recorded exactly once per session). */
 type Result =
@@ -67,7 +73,19 @@ type Result =
   | { sessionId: number; kind: 'free_won'; time: number; score: number }
   | { sessionId: number; kind: 'lost' };
 
+/** A save from the other roster mode waits behind the shared reset prompt. */
 export function App() {
+  const rosterMode = useSaveStore((s) => s.save.rosterMode);
+  const hasProgress = useSaveStore((s) => s.save.starterId !== null);
+  const resetForRoster = useSaveStore((s) => s.resetForRoster);
+  return (
+    <RosterGuard savedMode={rosterMode} hasProgress={hasProgress} onReset={resetForRoster}>
+      <BossBattles />
+    </RosterGuard>
+  );
+}
+
+function BossBattles() {
   const store = useSaveStore();
   const { save } = store;
   useLanguage();
@@ -203,7 +221,8 @@ export function App() {
       showBanner(text.banners.vs(CHARACTERS[bossId].name), 'vs');
       setSession({
         id: sessionCount.current,
-        config: { heroId: hero, bossId, slot: node + 1, seed: freshSeed(), startPhase },
+        config: { heroId: hero, bossId, slot: nodeSlot(node), seed: freshSeed(), startPhase },
+        node,
       });
     },
     [sound, showBanner, text],
@@ -225,12 +244,14 @@ export function App() {
   const startDemo = () => {
     const state = useSaveStore.getState().save;
     const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
-    const nodes = Array.from({ length: FINAL_NODE + 1 }, (_, i) => i).filter((i) => isNodeUnlocked(state, i));
+    const nodes = Array.from({ length: nodeCount(state) }, (_, i) => i).filter((i) =>
+      isNodeUnlocked(state, i),
+    );
     const node = pick(nodes.length ? nodes : [0]);
     const bossId = nodeBoss(state, node);
     if (!bossId) return;
     const heroes = playableIds(state).filter((id) => id !== bossId);
-    const hero = pick(heroes.length ? heroes : REGULAR_IDS.filter((id) => id !== bossId));
+    const hero = pick(heroes.length ? heroes : regularIds(state.rosterMode).filter((id) => id !== bossId));
     sound.unlock();
     sessionCount.current += 1;
     setHud(null);
@@ -240,7 +261,7 @@ export function App() {
     showBanner(text.banners.vs(CHARACTERS[bossId].name), 'vs');
     setSession({
       id: sessionCount.current,
-      config: { heroId: hero, bossId, slot: node + 1, seed: freshSeed() },
+      config: { heroId: hero, bossId, slot: nodeSlot(node), seed: freshSeed() },
       demo: true,
     });
   };
@@ -511,7 +532,7 @@ export function App() {
     if (session.free) launchFree(config.bossId, config.heroId);
     else {
       toOverworld();
-      fight(config.slot - 1, config.startPhase);
+      fight(session.node ?? config.slot - 1, config.startPhase);
     }
   };
   if (finished?.kind === 'free_won') {
@@ -553,7 +574,7 @@ export function App() {
       />
     );
   } else if (finished?.kind === 'lost') {
-    const node = config.slot - 1;
+    const node = session.node ?? config.slot - 1;
     overlay = (
       <DefeatOverlay
         bossId={config.bossId}

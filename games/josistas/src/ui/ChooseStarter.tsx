@@ -1,6 +1,7 @@
 import { useTranslation } from '@shared/i18n';
+import { useRosterMode } from '@shared/rosterMode';
 import { Logo, Screen } from '@shared/ui/kit';
-import { JOSISTAS, PLAYABLE_IDS } from '../engine/josistas';
+import { JOSISTAS, playableIds } from '../engine/josistas';
 import type { JosistaId } from '../engine/types';
 import { josistasText } from '../i18n/text';
 
@@ -16,7 +17,7 @@ export function ChooseStarter({ onPick }: { onPick: (id: JosistaId) => void }) {
         <p className="mt-1 text-white/70">{t.intro}</p>
       </div>
       <div className="grid w-full max-w-2xl grid-cols-3 gap-3">
-        {[...PLAYABLE_IDS]
+        {[...playableIds(useRosterMode())]
           .sort((a, b) =>
             JOSISTAS[a].name.localeCompare(JOSISTAS[b].name, undefined, { sensitivity: 'base' }),
           )

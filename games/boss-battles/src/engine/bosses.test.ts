@@ -3,7 +3,7 @@ import { BOSS_DOWN_TIME } from './bossExit';
 import { bossVulnerable, ctxOf } from './bosses';
 import { AXE_X, BARRIER_X, setupFinalPhase } from './bosses/finalBoss';
 import { moveIds } from './bosses/regularBosses';
-import { FINAL_BOSS_ID, REGULAR_IDS } from './characters';
+import { ALL_REGULAR_IDS, FINAL_BOSS_ID } from './characters';
 import { ARENA_LEFT, ARENA_RIGHT, FLOOR_Y } from './constants';
 import { cheatWin, createBattle, damageBoss, drainEvents, stepBattle } from './simulation';
 import { fighting, godMode, input, makeBattle, run, runUntil } from './testHelpers';
@@ -40,7 +40,7 @@ function clearPhase(s: BattleState): void {
 const attacks = (events: GameEvent[]) =>
   new Set(events.flatMap((e) => (e.type === 'attack' || e.type === 'telegraph' ? [e.move] : [])));
 
-describe.each(REGULAR_IDS)('%s', (id) => {
+describe.each(ALL_REGULAR_IDS)('%s', (id) => {
   it('cycles through every move in all three phases, then is beaten', () => {
     const s = fighting(makeBattle({ bossId: id, heroId: id === 'kavis' ? 'bia' : 'kavis', slot: 8 }));
     for (const phase of [1, 2, 3]) {

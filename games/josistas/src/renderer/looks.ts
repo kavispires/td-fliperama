@@ -18,6 +18,10 @@ export interface Look {
   scowl?: boolean;
   blush?: boolean;
   bangs?: boolean;
+  /** A tall curly puff on top (Alessia). */
+  ponytail?: boolean;
+  /** Hair-bow colour (Liana). */
+  bow?: string;
   /** The Rookie mannequin: smooth head, no face. */
   mannequin?: boolean;
   number: number;
@@ -31,7 +35,7 @@ export const LOOKS: Record<SeatOccupant, Look> = {
     skin: '#f2cfb2',
     hair: 'short',
     hairColor: '#2b1d14',
-    shirt: '#1d4ed8',
+    shirt: '#1e3a8a',
     beard: true,
     glasses: true,
     number: 4,
@@ -63,6 +67,24 @@ export const LOOKS: Record<SeatOccupant, Look> = {
     scowl: true,
     number: 9,
   },
+  alessia: {
+    skin: '#8d5a3b',
+    hair: 'curls',
+    hairColor: '#1c120c',
+    ponytail: true,
+    shirt: '#ec4899',
+    number: 11,
+  },
+  liana: {
+    skin: '#9a6644',
+    hair: 'bob',
+    hairColor: '#24170f',
+    bow: '#d8b4fe',
+    shirt: '#f9a8d4',
+    blush: true,
+    number: 12,
+  },
+  mateus: { skin: '#c48a62', hair: 'none', hairColor: '#2b1d14', shirt: '#f8fafc', beard: true, number: 13 },
   kafladidristemarmaris: {
     skin: '#dcaa82',
     hair: 'mane',

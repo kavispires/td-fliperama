@@ -2,6 +2,7 @@ import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
 import { useLanguage, useTranslation } from '@shared/i18n';
+import { RosterGuard } from '@shared/RosterGuard';
 import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { Pause, Smartphone } from 'lucide-react';
@@ -9,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/soundEngine';
 import type { SongId } from './audio/soundtrack';
 import { BOSS_NAMES } from './engine/bosses';
-import { CHARACTERS } from './engine/characters';
+import { CHARACTERS, charactersFor } from './engine/characters';
 import { newestStage } from './engine/overworld';
 import { freshSeed } from './engine/prng';
 import {
@@ -87,7 +88,7 @@ type Kills = Partial<Record<Foe, number>>;
 /** Story slides on screen: `onFinish` runs once they're done or skipped; `back` leaves before a stage. */
 type StoryPlay = { id: number; story: Story; onFinish: () => void; back?: () => void };
 
-/** The save's part of a run: who is in the cage, the friend's Biotônico level and whether a bottle waits. */
+/** The save's part of a run: who is in the cage(s), the friend's Biotônico level and whether a bottle waits. */
 function runExtras(save: SaveData, characterId: CharacterId, stageIndex: number) {
   return {
     rescues: stageRescue(save, stageIndex),
@@ -97,6 +98,17 @@ function runExtras(save: SaveData, characterId: CharacterId, stageIndex: number)
 }
 
 export function App() {
+  const rosterMode = useSaveStore((state) => state.save.rosterMode);
+  const hasProgress = useSaveStore((state) => state.save.who !== null);
+  const resetForRoster = useSaveStore((state) => state.resetForRoster);
+  return (
+    <RosterGuard savedMode={rosterMode} hasProgress={hasProgress} onReset={resetForRoster}>
+      <Metralhadores />
+    </RosterGuard>
+  );
+}
+
+function Metralhadores() {
   const store = useSaveStore();
   const { save } = store;
   const language = useLanguage();
@@ -293,11 +305,13 @@ export function App() {
 
   const names = (stageIndex: number) => {
     const spec = STAGES[stageIndex];
-    const friendId = stageRescue(useSaveStore.getState().save, stageIndex);
+    const [friendId, partnerId] = stageRescue(useSaveStore.getState().save, stageIndex);
+    const named = (id: CharacterId | undefined) => (id ? { id, name: CHARACTERS[id].name } : null);
     return {
       stage: stageName(language, spec.id),
       boss: BOSS_NAMES[spec.bossId],
-      friend: friendId ? { id: friendId, name: CHARACTERS[friendId].name } : null,
+      friend: named(friendId),
+      partner: named(partnerId),
     };
   };
 
@@ -307,13 +321,14 @@ export function App() {
     if (!isStageUnlocked(state, stageIndex)) return;
     const open = playableCharacters(state);
     const heroId = open.includes(state.selectedCharacter) ? state.selectedCharacter : open[0];
-    const { stage, boss, friend } = names(stageIndex);
+    const { stage, boss, friend, partner } = names(stageIndex);
     const slides = storyBeforeStage(
       text.story,
       state.storySeen,
       { id: heroId, name: CHARACTERS[heroId].name },
       stageIndex,
-      { stage, boss, caged: friend },
+      { stage, boss, caged: friend, partner },
+      charactersFor(state.rosterMode),
     );
     setStory({
       story: slides,
@@ -412,9 +427,14 @@ export function App() {
         case 'boss_defeated':
           if (state.stage.rescues) showBanner(b.smash, 'good');
           break;
-        case 'rescue':
-          showBanner(b.rescued(CHARACTERS[e.characterId].name.toUpperCase()), 'good');
+        case 'rescue': {
+          const name = CHARACTERS[e.characterId].name.toUpperCase();
+          showBanner(
+            e.partnerId ? b.rescuedPair(name, CHARACTERS[e.partnerId].name.toUpperCase()) : b.rescued(name),
+            'good',
+          );
           break;
+        }
         case 'player_down':
           showBanner(b.down, 'bad');
           break;
@@ -441,7 +461,7 @@ export function App() {
               // Hordes are just for fun: no progress, no best score, no story.
               const outcome = {
                 save: useSaveStore.getState().save,
-                rescued: null,
+                rescued: [],
                 newlyUnlocked: false,
                 newBest: false,
                 gameComplete: false,
@@ -454,13 +474,16 @@ export function App() {
               setMapNode(Math.min(FINAL_STAGE, e.stageIndex + (outcome.gameComplete ? 0 : 1)));
               setResult({ sessionId: session.id, kind: 'won', outcome, stats, kills, tonicKept });
               if (outcome.gameComplete) setShowVictory(true);
-              const { stage, boss, friend } = names(e.stageIndex);
+              const { stage, boss, friend, partner } = names(e.stageIndex);
+              const after = useSaveStore.getState().save;
               setStory({
-                story: storyAfterStage(text.story, useSaveStore.getState().save.storySeen, e.stageIndex, {
-                  stage,
-                  boss,
-                  rescued: friend,
-                }),
+                story: storyAfterStage(
+                  text.story,
+                  after.storySeen,
+                  e.stageIndex,
+                  { stage, boss, rescued: friend, partner },
+                  charactersFor(after.rosterMode),
+                ),
                 onFinish: () => {},
               });
             }

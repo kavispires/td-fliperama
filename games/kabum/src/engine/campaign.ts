@@ -2,8 +2,9 @@
  * Campaign data and unlock rules: 16 stages that introduce power-ups, friends and arenas one at a time,
  * ending with the boss. Pure functions so the menus, the save store and tests share one source of truth.
  */
+import type { RosterMode } from '@shared/rosterMode';
 import { ARENA_IDS } from './arenas';
-import { CHARACTER_IDS } from './characters';
+import { rosterIds } from './characters';
 import { CURSE_TYPES, POWERUP_TYPES } from './powerups';
 import { seedFrom, shuffle } from './prng';
 import type {
@@ -66,8 +67,6 @@ export const STAGES: readonly StageDef[] = [
 
 export const STAGE_COUNT = STAGES.length;
 export const BOSS_STAGE = STAGE_COUNT;
-/** Stages 1–8 each bring one new friend (everyone but the player), recruited the first time the stage is cleared. */
-export const NEWCOMER_STAGES = CHARACTER_IDS.length - 1;
 export const BATTLE_UNLOCK_STAGE = 2;
 export const COIN_RUSH_UNLOCK_STAGE = 3;
 export const GENTLE_CURSES: readonly CurseType[] = ['snail', 'mini_blast', 'no_bomb'];
@@ -77,36 +76,75 @@ export function stageDef(id: number): StageDef {
   return def;
 }
 
-/** The 8 friends other than the player, in the fixed order the campaign introduces them. */
-export function rivalOrder(player: FriendId): FriendId[] {
-  return CHARACTER_IDS.filter((id) => id !== player);
+/**
+ * Who a campaign recruits from. Classic: the 8 other friends join on stages 1–8 in a fixed order. Extended:
+ * the 11 others join in a shuffled order on stage 1 plus 10 random stages among 2–15, fixed by `seed`.
+ */
+export interface CampaignRoster {
+  mode: RosterMode;
+  seed: string;
+}
+
+export const CLASSIC_ROSTER: CampaignRoster = { mode: 'classic', seed: '' };
+
+/** The friends other than the player, in the order the campaign introduces them. */
+export function rivalOrder(player: FriendId, roster: CampaignRoster = CLASSIC_ROSTER): FriendId[] {
+  const others = rosterIds(roster.mode).filter((id) => id !== player);
+  if (roster.mode === 'classic') return others;
+  return shuffle({ rngState: seedFrom(`${roster.seed}:order`) }, others);
+}
+
+/** The stage number each friend in `rivalOrder` joins on, ascending. */
+export function newcomerStages(player: FriendId, roster: CampaignRoster = CLASSIC_ROSTER): number[] {
+  const count = rivalOrder(player, roster).length;
+  if (roster.mode === 'classic') return Array.from({ length: count }, (_, i) => i + 1);
+  const regular = STAGES.filter((s) => !s.boss && s.id > 1).map((s) => s.id);
+  const picks = shuffle({ rngState: seedFrom(`${roster.seed}:stages`) }, regular).slice(0, count - 1);
+  return [1, ...picks.sort((x, y) => x - y)];
 }
 
 /** Friends recruited after clearing `cleared` stages. */
-export function recruitedFriends(player: FriendId, cleared: number): FriendId[] {
-  return rivalOrder(player).slice(0, Math.min(Math.max(cleared, 0), NEWCOMER_STAGES));
+export function recruitedFriends(
+  player: FriendId,
+  cleared: number,
+  roster: CampaignRoster = CLASSIC_ROSTER,
+): FriendId[] {
+  const stages = newcomerStages(player, roster);
+  return rivalOrder(player, roster).filter((_, i) => stages[i] <= cleared);
 }
 
-/** The friend a stage introduces (stages 1–8), or null. */
-export function stageNewcomer(id: number, player: FriendId): FriendId | null {
-  return id >= 1 && id <= NEWCOMER_STAGES ? rivalOrder(player)[id - 1] : null;
+/** The friend a stage introduces, or null. */
+export function stageNewcomer(
+  id: number,
+  player: FriendId,
+  roster: CampaignRoster = CLASSIC_ROSTER,
+): FriendId | null {
+  const index = newcomerStages(player, roster).indexOf(id);
+  return index < 0 ? null : rivalOrder(player, roster)[index];
 }
 
 /**
- * A stage's rivals: the newcomer first (stages 1–8) plus friends already met; later stages draw from the
- * whole recruited crew; the last stage is the boss.
+ * A stage's rivals: the newcomer first plus friends already met; stages without a newcomer draw from the
+ * crew met so far (topped up with upcoming friends if it is too small); the last stage is the boss.
  */
-export function stageRivals(id: number, player: FriendId, seed: string | number): CharacterId[] {
+export function stageRivals(
+  id: number,
+  player: FriendId,
+  seed: string | number,
+  roster: CampaignRoster = CLASSIC_ROSTER,
+): CharacterId[] {
   const def = stageDef(id);
   if (def.boss) return ['kafladidristemarmaris'];
-  const order = rivalOrder(player);
+  const order = rivalOrder(player, roster);
   const holder = { rngState: seedFrom(`${seed}:${id}`) };
-  const newcomer = stageNewcomer(id, player);
+  const newcomer = stageNewcomer(id, player, roster);
+  const met = recruitedFriends(player, id - 1, roster);
   if (newcomer) {
-    const met = shuffle(holder, order.slice(0, id - 1));
-    return [newcomer, ...met.slice(0, def.rivals - 1)];
+    return [newcomer, ...shuffle(holder, met).slice(0, def.rivals - 1)];
   }
-  return shuffle(holder, [...order]).slice(0, def.rivals);
+  const pool = shuffle(holder, met);
+  const upcoming = order.filter((f) => !met.includes(f));
+  return [...pool, ...upcoming].slice(0, def.rivals);
 }
 
 /** Every power-up introduced up to and including stage `id` (0 = none). */
@@ -129,8 +167,12 @@ export function firstArenaStage(arena: ArenaTheme): number {
 }
 
 /** Who the player may fight as: their starting character, plus every friend recruited so far. */
-export function campaignFighters(player: FriendId, cleared: number): FriendId[] {
-  return [player, ...recruitedFriends(player, cleared)];
+export function campaignFighters(
+  player: FriendId,
+  cleared: number,
+  roster: CampaignRoster = CLASSIC_ROSTER,
+): FriendId[] {
+  return [player, ...recruitedFriends(player, cleared, roster)];
 }
 
 /**
@@ -143,10 +185,11 @@ export function stageConfig(
   player: FriendId,
   seed: string | number,
   fighter: FriendId = player,
+  roster: CampaignRoster = CLASSIC_ROSTER,
 ): MatchConfig {
   const def = stageDef(id);
   const me = id === 1 ? player : fighter;
-  const rivals = stageRivals(id, player, seed).map((rival) => (rival === me ? player : rival));
+  const rivals = stageRivals(id, player, seed, roster).map((rival) => (rival === me ? player : rival));
   return {
     mode: def.mode,
     arena: def.arena,
@@ -196,10 +239,12 @@ export function campaignUnlocks(
   cleared: number,
   playedArenas: readonly ArenaTheme[],
   unlockAll = false,
+  roster: CampaignRoster = CLASSIC_ROSTER,
 ): Unlocks {
+  const ids = rosterIds(roster.mode);
   if (unlockAll || cleared >= STAGE_COUNT) {
     return {
-      characters: [...CHARACTER_IDS],
+      characters: [...ids],
       modes: ['battle', 'coin_rush'],
       arenas: [...ARENA_IDS],
       boxesArenas: [...ARENA_IDS],
@@ -210,14 +255,14 @@ export function campaignUnlocks(
       complete: true,
     };
   }
-  const recruited = new Set<FriendId>([player, ...recruitedFriends(player, cleared)]);
+  const recruited = new Set<FriendId>([player, ...recruitedFriends(player, cleared, roster)]);
   const modes: GameMode[] = [];
   if (cleared >= BATTLE_UNLOCK_STAGE) modes.push('battle');
   if (cleared >= COIN_RUSH_UNLOCK_STAGE) modes.push('coin_rush');
   const played = new Set<ArenaTheme>(['courtyard', ...playedArenas]);
   const boxes = new Set(STAGES.filter((s) => s.id <= cleared && s.layout === 'boxes').map((s) => s.arena));
   return {
-    characters: CHARACTER_IDS.filter((id) => recruited.has(id)),
+    characters: ids.filter((id) => recruited.has(id)),
     modes,
     arenas: ARENA_IDS.filter((id) => played.has(id)),
     boxesArenas: ARENA_IDS.filter((id) => boxes.has(id)),

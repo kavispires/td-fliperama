@@ -2,12 +2,14 @@ import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
 import { getLanguage } from '@shared/i18n';
+import { useRosterMode } from '@shared/rosterMode';
 import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/soundEngine';
 import { musicRate, stageTrack } from './audio/soundtrack';
 import { GAME_SPEED_SCALE } from './engine/constants';
+import { activeLook } from './engine/girls';
 import { STAGES } from './engine/stages';
 import type { GameEvent, GameMode, HudSnapshot } from './engine/types';
 import { biaPopText } from './i18n/text';
@@ -36,6 +38,8 @@ type Session = SessionOptions & { id: number };
 
 export function App() {
   const save = useSaveStore();
+  const rosterMode = useRosterMode();
+  const look = activeLook(save, rosterMode);
   const [session, setSession] = useState<Session | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -160,7 +164,7 @@ export function App() {
           setStageBonus(event.bonus);
           setPraise((last) => ({
             key: (last?.key ?? 0) + 1,
-            line: Math.floor(Math.random() * biaPopText.en.dog.praise.length),
+            line: Math.floor(Math.random() * biaPopText.en.dog.praise('').length),
           }));
           sound.bark(PRAISE_DOG.barkPitch, 0.35);
           store.reachStage(Math.min(STAGES.length - 1, state.stageIndex + 1));
@@ -197,7 +201,8 @@ export function App() {
           onDemo={startDemo}
           onSettings={() => setShowSettings(true)}
           onReset={save.resetSave}
-          onSkin={save.setSkin}
+          onGirl={save.setGirl}
+          onOutfit={save.setOutfit}
         />
         {showHowTo && <HowToPlay onClose={() => setShowHowTo(false)} />}
         {settings}
@@ -224,7 +229,7 @@ export function App() {
         key={session.id}
         controller={controller}
         sound={sound}
-        skin={save.skin}
+        look={look}
         onHud={setHud}
         onEvents={onEvents}
         header={
@@ -261,6 +266,7 @@ export function App() {
           <DogPraise
             key={praise.key}
             praise={praise}
+            name={biaPopText.en.title.girls[look.girl]}
             paused={hud?.phase === 'paused'}
             onDone={() => setPraise(null)}
           />

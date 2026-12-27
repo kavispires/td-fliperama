@@ -3,7 +3,7 @@ import { MenuButton } from '@shared/ui/kit';
 import { Download } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARENA_IDS, ARENAS } from '../engine/arenas';
-import { CHARACTER_IDS, CHARACTERS } from '../engine/characters';
+import { ALL_CHARACTER_IDS, CHARACTERS } from '../engine/characters';
 import { kabumText } from '../i18n/text';
 import { paintTemplate, sheetSize } from '../renderer/mockSheets';
 import type { Ctx2D } from '../renderer/procedural';
@@ -12,7 +12,7 @@ import { getSpriteBank, keyedCanvas } from '../renderer/spriteBank';
 import { useSpriteBankVersion } from './SpriteFrame';
 
 const SHEETS: { key: SheetKey; label: string }[] = [
-  ...[...CHARACTER_IDS, 'kafladidristemarmaris' as const].map((id) => ({
+  ...[...ALL_CHARACTER_IDS, 'kafladidristemarmaris' as const].map((id) => ({
     key: { kind: 'character', id } as SheetKey,
     label: CHARACTERS[id].name,
   })),

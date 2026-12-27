@@ -127,8 +127,9 @@ export const PICKUP_COLORS: Record<PickupKind, string> = {
 };
 
 /**
- * Every friend's gun on one sheet, a 4×3 grid of 128 px cells: the nine guns in roster order, then the three
- * muzzle flashes. Guns lie flat pointing right with the hand on `GUN_PIVOT`; the game rotates them to the aim.
+ * Every friend's gun on one sheet, a 4×4 grid of 128 px cells: the nine Classic guns in roster order, the
+ * three muzzle flashes, then the Extended Roster's three guns (an older 4×3 sheet still works; the new guns
+ * stay procedural). Guns lie flat pointing right with the hand on `GUN_PIVOT`; the game rotates them to the aim.
  */
 export const GUN_FRAMES = [
   'flaviane',
@@ -143,10 +144,13 @@ export const GUN_FRAMES = [
   'muzzle',
   'muzzle_sonic',
   'muzzle_flame',
+  'alessia',
+  'liana',
+  'mateus',
 ] as const;
 export type GunFrame = (typeof GUN_FRAMES)[number];
 export const GUN_PATH = 'guns/guns.png';
-export const GUN_SHEET = { width: 4 * CELL, height: 3 * CELL } as const;
+export const GUN_SHEET = { width: 4 * CELL, height: 4 * CELL } as const;
 /** Game px one gun cell covers (a friend is 34 px tall). */
 export const GUN_CELL = 28;
 /** Where the hand holds the gun, as a fraction of the cell; the barrel runs right along this line. */

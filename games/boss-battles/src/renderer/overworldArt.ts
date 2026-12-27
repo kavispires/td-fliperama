@@ -4,7 +4,7 @@
  * markers, flags and hero are always drawn on top by the game at `NODE_POSITIONS`.
  */
 import { VIEW_WIDTH, WORLD_HEIGHT } from '../engine/constants';
-import { NODE_COUNT, NODE_POSITIONS } from '../engine/overworld';
+import { BRANCH_TWINS, NODE_COUNT, NODE_POSITIONS } from '../engine/overworld';
 import type { Ctx2D } from './proceduralFallback';
 
 /** Map images are drawn at 2x the logical 480x270 view (any 16:9 size is scaled to fit). */
@@ -99,31 +99,47 @@ export function paintMapTemplate(ctx: Ctx2D): void {
   ctx.lineWidth = 1;
   ctx.setLineDash([2, 3]);
   ctx.beginPath();
-  NODE_POSITIONS.forEach(({ x, y }, i) => {
+  NODE_POSITIONS.slice(0, NODE_COUNT).forEach(({ x, y }, i) => {
     if (i) ctx.lineTo(x, y);
     else ctx.moveTo(x, y);
   });
   ctx.stroke();
+  // Extended Roster forks (nodes 10-12): the game draws these trails itself, so keep them clear.
+  ctx.strokeStyle = '#2563eb';
+  for (const [branch, twin] of Object.entries(BRANCH_TWINS)) {
+    const b = NODE_POSITIONS[Number(branch)];
+    const from = NODE_POSITIONS[twin - 1];
+    const to = NODE_POSITIONS[twin + 1];
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+  }
   ctx.setLineDash([]);
 
   ctx.textAlign = 'center';
-  for (let i = 0; i < NODE_COUNT; i++) {
+  for (let i = 0; i < NODE_POSITIONS.length; i++) {
     const { x, y } = NODE_POSITIONS[i];
     // Keep-clear zone: marker above the pad, flag to its right, patch tint around it.
     ctx.strokeStyle = 'rgba(220,38,38,0.6)';
     ctx.setLineDash([1.5, 1.5]);
     ctx.strokeRect(x - 22, y - 30, 44, 42);
     ctx.setLineDash([]);
-    ctx.fillStyle = '#dc2626';
+    ctx.fillStyle = i < NODE_COUNT ? '#dc2626' : '#2563eb';
     ctx.beginPath();
     ctx.ellipse(x, y, 9, 5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 7px sans-serif';
-    ctx.fillText(String(i + 1), x, y + 2.5);
+    ctx.fillText(i < NODE_COUNT ? String(i + 1) : `${BRANCH_TWINS[i] + 1}B`, x, y + 2.5);
     ctx.fillStyle = '#7f1d1d';
     ctx.font = '5px sans-serif';
-    ctx.fillText(`${i === NODE_COUNT - 1 ? 'castle ' : ''}(${x * MAP_SCALE}, ${y * MAP_SCALE})`, x, y + 18);
+    ctx.fillText(
+      `${i === NODE_COUNT - 1 ? 'castle ' : i >= NODE_COUNT ? 'fork ' : ''}(${x * MAP_SCALE}, ${y * MAP_SCALE})`,
+      x,
+      y + 18,
+    );
   }
 
   for (const area of MAP_COVERED) {

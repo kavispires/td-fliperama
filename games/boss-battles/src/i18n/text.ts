@@ -7,7 +7,8 @@ import type { Localized } from '@shared/i18n';
 const en = {
   title: {
     tagline: 'Friends · Bosses · Retro',
-    progress: (cleared: number, stars: number) => `Bosses cleared ${cleared} / 9 · No-Hit stars ${stars}`,
+    progress: (cleared: number, total: number, stars: number) =>
+      `Bosses cleared ${cleared} / ${total} · No-Hit stars ${stars}`,
     party: 'Party mode: every node and hero unlocked',
     play: 'Campaign',
     freeBattle: 'Free Battle',
@@ -38,9 +39,10 @@ const en = {
   },
   overworld: {
     heading: 'Island Map',
-    node: (n: number) => `Node ${n}`,
+    node: (n: string) => `Node ${n}`,
     castle: 'The Chaos Castle',
     castleLocked: 'Clear all 8 friends to open the Chaos Castle.',
+    castleLockedBranches: 'Clear every stop on the path (one side of each fork) to open the Chaos Castle.',
     locked: 'Locked',
     enter: 'Fight!',
     swapHero: 'Swap Hero',
@@ -180,7 +182,7 @@ const en = {
     ],
     corrupted: {
       didigo: 'Didigo’s cables crackle with corrupted current. He has taken over the power plant!',
-      bia: 'Bia’s soccer balls fly like cannonballs. She has taken over the stadium!',
+      bia: 'Bia’s juggling act has gone wild. The Ringmaster has taken over the big top!',
       marcelo: 'Marcelo’s dice roll nothing but doom. The dungeon is his now!',
       kavis: 'Kavis’s voice booms with Chaos. The concert stage is shaking!',
       drica: 'Drica’s witchcraft has turned wicked. Trouble is brewing in the conservatory!',
@@ -188,6 +190,9 @@ const en = {
       astephanie: 'AStephanie’s cards cut like blades. Her vault is sealed shut!',
       maris: 'Maris’s Pilates rings spin out of control. The studio has become a battlefield!',
       flaviane: 'Flaviane’s coffee boils with Chaos. The café is too hot to handle!',
+      alessia: 'Alessia’s soccer balls fly like cannonballs. She has taken over the stadium!',
+      liana: 'Liana’s sweets have turned sticky and sour. The Sugar Queen rules candy land!',
+      mateus: 'Mateus’s fists hit like thunder. Nobody walks down his alley today!',
     },
     corruptedTitle: (name: string) => `Corrupted ${name}`,
     freedTitle: (name: string) => `${name} is free!`,
@@ -229,7 +234,8 @@ export const bossBattlesText: Localized<BossBattlesText> = {
   pt: {
     title: {
       tagline: 'Amigos · Chefões · Retrô',
-      progress: (cleared, stars) => `Chefões vencidos ${cleared} / 9 · Estrelas sem dano ${stars}`,
+      progress: (cleared, total, stars) =>
+        `Chefões vencidos ${cleared} / ${total} · Estrelas sem dano ${stars}`,
       party: 'Modo festa: todas as fases e heróis liberados',
       play: 'Campanha',
       freeBattle: 'Batalha Livre',
@@ -263,6 +269,8 @@ export const bossBattlesText: Localized<BossBattlesText> = {
       node: (n) => `Fase ${n}`,
       castle: 'O Castelo do Caos',
       castleLocked: 'Vença os 8 amigos para abrir o Castelo do Caos.',
+      castleLockedBranches:
+        'Vença cada parada do caminho (um lado de cada bifurcação) para abrir o Castelo do Caos.',
       locked: 'Bloqueada',
       enter: 'Lutar!',
       swapHero: 'Trocar herói',
@@ -402,7 +410,7 @@ export const bossBattlesText: Localized<BossBattlesText> = {
       ],
       corrupted: {
         didigo: 'Os cabos do Didigo estalam com uma corrente corrompida. Ele tomou a usina!',
-        bia: 'As bolas da Bia voam como balas de canhão. Ela tomou o estádio!',
+        bia: 'O número de malabares da Bia saiu do controle. A Mestre de Picadeiro tomou o circo!',
         marcelo: 'Os dados do Marcelo só rolam desgraça. A masmorra agora é dele!',
         kavis: 'A voz do Kavis ecoa com o Caos. O palco do show está tremendo!',
         drica: 'A bruxaria da Drica virou maldade. Tem confusão fervendo na estufa!',
@@ -410,6 +418,9 @@ export const bossBattlesText: Localized<BossBattlesText> = {
         astephanie: 'As cartas da AStephanie cortam como lâminas. O cofre dela está trancado!',
         maris: 'Os anéis de Pilates da Maris giram sem controle. O estúdio virou um campo de batalha!',
         flaviane: 'O café da Flaviane ferve com o Caos. A cafeteria está quente demais!',
+        alessia: 'As bolas da Alessia voam como balas de canhão. Ela tomou o estádio!',
+        liana: 'Os doces da Liana ficaram grudentos e azedos. A Rainha do Açúcar manda na terra dos doces!',
+        mateus: 'Os punhos do Mateus batem como trovão. Hoje ninguém passa pelo beco dele!',
       },
       corruptedTitle: (name) => `${name} corrompido(a)`,
       freedTitle: (name) => `${name} está livre!`,

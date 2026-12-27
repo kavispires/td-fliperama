@@ -5,6 +5,7 @@ import {
   campaignUnlocks,
   cursePool,
   GENTLE_CURSES,
+  newcomerStages,
   newUnlocks,
   powerUpPool,
   recruitedFriends,
@@ -12,10 +13,11 @@ import {
   STAGE_COUNT,
   STAGES,
   stageConfig,
+  stageNewcomer,
   stageRivals,
   stageStatus,
 } from './campaign';
-import { CHARACTER_IDS, CHARACTERS } from './characters';
+import { ALL_CHARACTER_IDS, CHARACTER_IDS, CHARACTERS } from './characters';
 import {
   BASE_BOMBS,
   BASE_RANGE,
@@ -300,6 +302,33 @@ describe('campaign progress', () => {
       for (const r of rivals) expect(order).toContain(r);
     }
     expect(stageRivals(16, 'drica', 'x')).toEqual(['kafladidristemarmaris']);
+  });
+
+  it('Extended Roster: 11 recruits spread randomly over the 15 regular stages, stage 1 always one', () => {
+    const roster = { mode: 'extended', seed: 'abc' } as const;
+    const order = rivalOrder('drica', roster);
+    expect([...order].sort()).toEqual(ALL_CHARACTER_IDS.filter((id) => id !== 'drica').sort());
+    const stages = newcomerStages('drica', roster);
+    expect(stages).toHaveLength(11);
+    expect(stages[0]).toBe(1);
+    expect(new Set(stages).size).toBe(11);
+    expect(stages.every((id) => id >= 1 && id <= 15)).toBe(true);
+    expect(newcomerStages('drica', roster)).toEqual(stages);
+    const layouts = new Set(
+      ['s1', 's2', 's3', 's4', 's5'].map((seed) => newcomerStages('drica', { ...roster, seed }).join()),
+    );
+    expect(layouts.size).toBeGreaterThan(1);
+    for (let id = 1; id <= 15; id++) {
+      const rivals = stageRivals(id, 'drica', id, roster);
+      expect(rivals).toHaveLength(STAGES[id - 1].rivals);
+      expect(new Set(rivals).size).toBe(rivals.length);
+      const newcomer = stageNewcomer(id, 'drica', roster);
+      if (newcomer) expect(rivals[0]).toBe(newcomer);
+      expect(rivals).not.toContain('drica');
+    }
+    expect(recruitedFriends('drica', 15, roster)).toHaveLength(11);
+    expect(campaignUnlocks('drica', STAGE_COUNT, [], false, roster).characters).toEqual(ALL_CHARACTER_IDS);
+    expect(campaignUnlocks('drica', STAGE_COUNT, []).characters).toEqual(CHARACTER_IDS);
   });
 
   it('unlocks free play step by step', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAIN_DAMAGE_SCALE, EASY_TAP_GAP, FIGHT_BANNER_FRAMES, MAX_FIGHTER_DIST } from './constants';
-import { FIGHTER_IDS, FIGHTERS, FUSION_FIGHTER, isFighterId } from './fighters';
+import { ALL_FIGHTER_IDS, FIGHTER_IDS, FIGHTERS, FUSION_FIGHTER, isFighterId } from './fighters';
 import { EMPTY_INPUT } from './inputBuffer';
 import { getMove, isSpecialKind, UNIVERSAL_COMBO } from './moves';
 import { createMatch, toHudSnapshot } from './simulation';
@@ -62,6 +62,31 @@ describe('fighter roster', () => {
     expect(UNIVERSAL_COMBO.totalDamage).toBe(22);
   });
 
+  it('Extended Roster fighters: four distinct motions on the four buttons, kicks on kick buttons', () => {
+    for (const id of ALL_FIGHTER_IDS.filter((fighter) => !FIGHTER_IDS.includes(fighter))) {
+      const def = FIGHTERS[id];
+      expect(def.specials.map(({ button }) => button).sort()).toEqual(['hk', 'hp', 'lk', 'lp']);
+      expect(new Set(def.specials.map(({ motion }) => motion.join(''))).size).toBe(4);
+      for (const special of def.specials)
+        expect(getMove(special.moveId).kind).toBe(
+          special.button.endsWith('k') ? 'special_kick' : 'special_punch',
+        );
+    }
+    // Alessia kept Bia's soccer moveset; Bia's circus moves are new.
+    expect(FIGHTERS.alessia.specials.map(({ moveId }) => getMove(moveId).name)).toEqual([
+      'Hyper Sprint',
+      'Power Shot',
+      'Flying Header',
+      'Lightning Dribble',
+    ]);
+    expect(FIGHTERS.bia.specials.map(({ moveId }) => getMove(moveId).name)).toEqual([
+      'Juggle Toss',
+      'Cartwheel Rush',
+      'Trapeze Flip',
+      'Confetti Cannon',
+    ]);
+  });
+
   describe('Kafladidristemarmaris', () => {
     const encounter = () =>
       createMatch({ mode: 'versus_ai', p1: 'kavis', p2: 'fusion', stageId: 'sanctum', seed: 7 });
@@ -101,7 +126,7 @@ describe('fighter roster', () => {
   });
 
   it('keeps every special inside its balance band', () => {
-    for (const id of FIGHTER_IDS) {
+    for (const id of ALL_FIGHTER_IDS) {
       for (const special of FIGHTERS[id].specials) {
         const move = getMove(special.moveId);
         const type = move.effect?.type;
@@ -123,7 +148,7 @@ describe('fighter roster', () => {
 
 describe('specials', () => {
   it.each([1, -1] as const)('starts every listed special when facing %i', (facing) => {
-    for (const id of FIGHTER_IDS) {
+    for (const id of ALL_FIGHTER_IDS) {
       for (const special of FIGHTERS[id].specials) {
         const [x1, x2] = facing === 1 ? [300, 500] : [500, 300];
         const state = fightingMatch(id, 'kavis', { x1, x2 });

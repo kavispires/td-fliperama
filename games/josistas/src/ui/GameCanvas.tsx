@@ -32,6 +32,7 @@ function effectsFor(event: GameEvent, now: number): Fx[] {
   const at = { x: south.x, y: south.y - 75, born: now, life: FX_LIFE_MS };
   if (event.type === 'judged') {
     if (event.saved === 'frost') return [{ ...at, kind: 'frost' }];
+    if (event.saved === 'candy') return [{ ...at, kind: 'sparkle' }];
     if (event.judgment === 'perfect') return [{ ...at, kind: 'spark' }];
     if (event.judgment === 'good') return [{ ...at, kind: 'ring' }];
     return [{ ...at, kind: 'puff' }];

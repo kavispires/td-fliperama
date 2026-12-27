@@ -2,7 +2,7 @@ import { TONIC_DAMAGE, TONIC_MAX, TONIC_SPEED } from './constants';
 import type { CharacterId, Player, WeaponSpec } from './types';
 
 /**
- * The nine signature guns (spec §5). DPS is kept within ~10% of Flaviane's 65 so every friend can clear
+ * The twelve signature guns (spec §5, plus the Extended Roster). DPS is kept within ~10% of Flaviane's 65 so every friend can clear
  * every stage; the quirks (splash, pierce, burn, crits) decide where each one shines.
  */
 export const WEAPONS: Record<CharacterId, WeaponSpec> = {
@@ -45,18 +45,18 @@ export const WEAPONS: Record<CharacterId, WeaponSpec> = {
     moveSpeedMult: 1,
     dashCooldown: 0.85,
   },
+  // Wide circus burst for swarms: four confetti stars that pop in small bursts.
   bia: {
     id: 'bia',
-    shot: 'soccer',
-    damage: 30,
-    fireRate: 1.4,
-    range: 270,
-    projectileSpeed: 300,
-    pellets: 1,
-    spreadDeg: 0,
-    splashRadius: 52,
-    bounces: 1,
-    knockback: 0,
+    shot: 'confetti',
+    damage: 13,
+    fireRate: 1.25,
+    range: 240,
+    projectileSpeed: 420,
+    pellets: 4,
+    spreadDeg: 26,
+    splashRadius: 24,
+    knockback: 45,
     moveSpeedMult: 1,
     dashCooldown: 0.85,
   },
@@ -133,6 +133,51 @@ export const WEAPONS: Record<CharacterId, WeaponSpec> = {
     knockback: 20,
     moveSpeedMult: 1,
     dashCooldown: 0.85,
+  },
+  // Extended Roster. Alessia inherited Bia's old bouncing soccer grenade launcher.
+  alessia: {
+    id: 'alessia',
+    shot: 'soccer',
+    damage: 30,
+    fireRate: 1.4,
+    range: 270,
+    projectileSpeed: 300,
+    pellets: 1,
+    spreadDeg: 0,
+    splashRadius: 52,
+    bounces: 1,
+    knockback: 0,
+    moveSpeedMult: 1,
+    dashCooldown: 0.85,
+  },
+  // Gumball Pop-Blaster: quick gumballs that ricochet on to two more mutants.
+  liana: {
+    id: 'liana',
+    shot: 'gumball',
+    damage: 12,
+    fireRate: 5.5,
+    range: 290,
+    projectileSpeed: 460,
+    pellets: 1,
+    spreadDeg: 10,
+    bounces: 2,
+    knockback: 18,
+    moveSpeedMult: 1.15,
+    dashCooldown: 0.7,
+  },
+  // Heavy Minigun: a slow, unstoppable bullet hose.
+  mateus: {
+    id: 'mateus',
+    shot: 'minigun',
+    damage: 5.2,
+    fireRate: 13,
+    range: 330,
+    projectileSpeed: 560,
+    pellets: 1,
+    spreadDeg: 9,
+    knockback: 45,
+    moveSpeedMult: 0.85,
+    dashCooldown: 1.0,
   },
 };
 

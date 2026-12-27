@@ -8,18 +8,31 @@ import {
   defaultProgress,
   isCcUnlocked,
   isCupOpen,
+  isRacerUnlocked,
   isTrackUnlocked,
   playableCc,
   pointsForRank,
   recordTimeTrial,
+  trackOwner,
 } from './progression';
-import { BOSS_ID, PLAYABLE_IDS } from './racers';
+import { ALL_PLAYABLE_IDS, BOSS_ID, PLAYABLE_IDS } from './racers';
 import { CUP_TRACKS, TRACK_IDS, TRACKS } from './tracks';
 
 describe('ownerless courses', () => {
+  it("Classic: the Extended friends' courses (pitch, Morro, Frost) have no owner", () => {
+    expect(trackOwner('soccer_pitch', 'classic')).toBeUndefined();
+    expect(trackOwner('morro_sprint', 'classic')).toBeUndefined();
+    expect(trackOwner('frost_ring_arena', 'classic')).toBeUndefined();
+    expect(trackOwner('rural_lands', 'classic')).toBe('bia');
+    expect(trackOwner('cinder_grudge_circuit', 'classic')).toBe('maris');
+    expect(trackOwner('soccer_pitch', 'extended')).toBe('alessia');
+    expect(trackOwner('morro_sprint', 'extended')).toBe('mateus');
+    expect(trackOwner('frost_ring_arena', 'extended')).toBe('liana');
+    expect(TRACKS.soccer_pitch.name).toBe('Soccer Pitch');
+  });
+
   it('recruit nobody and open for Single Race once cleared top-3 in a Grand Prix', () => {
     const p = defaultProgress('kavis');
-    expect(TRACKS.morro_sprint.ownerId).toBeUndefined();
     expect(isTrackUnlocked(p, 'morro_sprint')).toBe(false);
     const fourth = applyGpRace(p, 'morro_sprint', 'kavis', 4);
     expect(isTrackUnlocked(p, 'morro_sprint')).toBe(false);
@@ -60,9 +73,20 @@ describe('Grand Prix scoring', () => {
       expect(field).toHaveLength(7);
       expect(field).not.toContain('kavis');
       expect(field).not.toContain(BOSS_ID);
-      for (const t of CUP_TRACKS[cup])
-        if (TRACKS[t].ownerId && TRACKS[t].ownerId !== 'kavis') expect(field).toContain(TRACKS[t].ownerId);
+      for (const t of CUP_TRACKS[cup]) {
+        const owner = trackOwner(t, 'classic');
+        if (owner && owner !== 'kavis') expect(field).toContain(owner);
+      }
+      expect(field.some((id) => !PLAYABLE_IDS.includes(id))).toBe(false);
     }
+  });
+
+  it('Extended: 7 rivals from the 12 friends, the cup owners always among them', () => {
+    const field = cupField('cup_2', 'kavis', 'extended', [...ALL_PLAYABLE_IDS].reverse());
+    expect(field).toHaveLength(7);
+    expect(field.slice(0, 3)).toEqual(['flaviane', 'mateus', 'didigo']);
+    expect(field).not.toContain('kavis');
+    expect(new Set(field).size).toBe(7);
   });
 });
 
@@ -70,30 +94,50 @@ describe('recruiting and unlocks', () => {
   it('starts with only the chosen racer', () => {
     const p = defaultProgress('maris');
     expect(p.unlockedRacers).toEqual(['maris']);
-    expect(isTrackUnlocked(p, 'frost_ring_arena')).toBe(true);
-    expect(isTrackUnlocked(p, 'bias_pitch')).toBe(false);
+    expect(isTrackUnlocked(p, 'cinder_grudge_circuit')).toBe(true);
+    expect(isTrackUnlocked(p, 'rural_lands')).toBe(false);
   });
 
   it('top 3 on a rival course recruits them; 4th advances without recruiting; 5th retries', () => {
     const p = defaultProgress('kavis');
-    const fourth = applyGpRace(p, 'bias_pitch', 'kavis', 4);
+    const fourth = applyGpRace(p, 'rural_lands', 'kavis', 4);
     expect(fourth).toMatchObject({ advance: true, recruited: null });
-    const fifth = applyGpRace(p, 'bias_pitch', 'kavis', 5);
+    const fifth = applyGpRace(p, 'rural_lands', 'kavis', 5);
     expect(fifth.advance).toBe(false);
-    const third = applyGpRace(p, 'bias_pitch', 'kavis', 3);
+    const third = applyGpRace(p, 'rural_lands', 'kavis', 3);
     expect(third.recruited).toBe('bia');
     expect(p.unlockedRacers).toContain('bia');
-    expect(isTrackUnlocked(p, 'bias_pitch')).toBe(true);
-    expect(applyGpRace(p, 'bias_pitch', 'kavis', 1).recruited).toBeNull();
+    expect(isTrackUnlocked(p, 'rural_lands')).toBe(true);
+    expect(applyGpRace(p, 'rural_lands', 'kavis', 1).recruited).toBeNull();
   });
 
   it('top 3 on your own course marks it cleared', () => {
     const p = defaultProgress('bia');
-    expect(applyGpRace(p, 'bias_pitch', 'bia', 2)).toMatchObject({
+    expect(applyGpRace(p, 'rural_lands', 'bia', 2)).toMatchObject({
       recruited: null,
-      homeCleared: 'bias_pitch',
+      homeCleared: 'rural_lands',
     });
-    expect(p.clearedTracks).toContain('bias_pitch');
+    expect(p.clearedTracks).toContain('rural_lands');
+  });
+
+  it('Extended: the pitch, Morro and Frost recruit Alessia, Mateus and Liana; Rainbow needs all 12', () => {
+    const p = defaultProgress('kavis', 'extended');
+    expect(applyGpRace(p, 'soccer_pitch', 'kavis', 1).recruited).toBe('alessia');
+    expect(applyGpRace(p, 'morro_sprint', 'kavis', 2).recruited).toBe('mateus');
+    expect(applyGpRace(p, 'frost_ring_arena', 'kavis', 3).recruited).toBe('liana');
+    for (const t of TRACK_IDS) if (t !== 'fliperama_prism') applyGpRace(p, t, 'kavis', 2);
+    expect([...p.unlockedRacers].sort()).toEqual([...ALL_PLAYABLE_IDS].sort());
+    expect(isCupOpen(p, 'rainbow')).toBe(true);
+  });
+
+  it('Party Mode only opens the active roster', () => {
+    const classic = defaultProgress('kavis');
+    classic.unlockAllPartyMode = true;
+    expect(isRacerUnlocked(classic, 'drica')).toBe(true);
+    expect(isRacerUnlocked(classic, 'liana')).toBe(false);
+    const extended = defaultProgress('kavis', 'extended');
+    extended.unlockAllPartyMode = true;
+    expect(isRacerUnlocked(extended, 'liana')).toBe(true);
   });
 
   it('the full loop: recruit all 8 friends, open Rainbow Road, beat the boss', () => {
@@ -132,9 +176,9 @@ describe('records', () => {
 
   it('tracks best lap and total separately', () => {
     const p = defaultProgress('kavis');
-    expect(recordTimeTrial(p, 'bias_pitch', '100cc', 20000, 62000)).toEqual({ lap: true, total: true });
-    expect(recordTimeTrial(p, 'bias_pitch', '100cc', 19000, 63000)).toEqual({ lap: true, total: false });
-    expect(p.bestTimesMs.bias_pitch_100cc).toEqual({ lap: 19000, total: 62000 });
+    expect(recordTimeTrial(p, 'soccer_pitch', '100cc', 20000, 62000)).toEqual({ lap: true, total: true });
+    expect(recordTimeTrial(p, 'soccer_pitch', '100cc', 19000, 63000)).toEqual({ lap: true, total: false });
+    expect(p.bestTimesMs.soccer_pitch_100cc).toEqual({ lap: 19000, total: 62000 });
   });
 });
 

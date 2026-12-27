@@ -4,7 +4,7 @@ import type { BattleConfig, BattleState, InputState } from './types';
 
 /** Shared fixtures for the engine tests. */
 export function makeBattle(overrides: Partial<BattleConfig> = {}): BattleState {
-  return createBattle({ heroId: 'kavis', bossId: 'bia', slot: 5, seed: 1234, ...overrides });
+  return createBattle({ heroId: 'kavis', bossId: 'alessia', slot: 5, seed: 1234, ...overrides });
 }
 
 export function input(patch: Partial<InputState> = {}): InputState {

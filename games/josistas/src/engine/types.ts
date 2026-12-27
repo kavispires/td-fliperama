@@ -12,6 +12,9 @@ export type JosistaId =
   | 'maris'
   | 'astephanie'
   | 'mariana'
+  | 'alessia'
+  | 'liana'
+  | 'mateus'
   | 'kafladidristemarmaris';
 
 export type SeatOccupant = JosistaId | 'rookie';
@@ -147,6 +150,12 @@ export type ActivePerks = {
   /** Perfect Bota!/Zá! multiplier (Mariana): 1, 2 or 2.5. */
   emphasisMultiplier: number;
   wildcardActive: boolean;
+  /** Extra Perfect window on verses faster than the stage's opening tempo (Alessia). */
+  fastWindowBonusMs: number;
+  /** Misses forgiven per cup run, shared across its stages (Liana). */
+  cupMissForgives: number;
+  /** Score bonus on Reverse and boss-foul verses, which also keep half the combo on a miss (Mateus). */
+  chaosScoreBonus: number;
 };
 
 export type BallState = {
@@ -236,7 +245,7 @@ export type GameEvent =
       judgment: Judgment;
       emphasis: boolean;
       /** A miss rescued by a perk. */
-      saved?: 'frost' | 'd20';
+      saved?: 'frost' | 'd20' | 'candy';
       roll?: number;
       points: number;
     }
@@ -280,6 +289,8 @@ export type MatchResult = {
   /** League: the stage's 3 target colours and those collected (empty in Endless). */
   targetColours: BallColour[];
   colours: BallColour[];
+  /** Liana's cup forgives spent so far this cup run, this match included. */
+  forgiven: number;
 };
 
 export type SaveData = {

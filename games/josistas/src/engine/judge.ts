@@ -17,11 +17,13 @@ export interface JudgeState {
   /** Raw misses before any rescue (Endless counts real misses only). */
   frostUsed: number;
   holdBlocksUsed: number;
+  /** Liana's cup forgives spent this cup run (starts at what earlier stages used). */
+  candyUsed: number;
   /** National Team Hype, 0..1. */
   hype: number;
 }
 
-export function createJudgeState(): JudgeState {
+export function createJudgeState(candyUsed = 0): JudgeState {
   return {
     cursor: 0,
     streak: 0,
@@ -32,6 +34,7 @@ export function createJudgeState(): JudgeState {
     misses: 0,
     frostUsed: 0,
     holdBlocksUsed: 0,
+    candyUsed,
     hype: 0,
   };
 }
@@ -51,7 +54,7 @@ function pointsFor(judgment: Judgment, event: BeatEvent, perks: ActivePerks, str
   if (judgment === 'miss') return 0;
   const base = judgment === 'perfect' ? POINTS_PERFECT : POINTS_GOOD;
   const slam = judgment === 'perfect' && event.isEmphasis ? perks.emphasisMultiplier : 1;
-  return Math.round(base * streakMultiplier(perks, streak) * slam);
+  return Math.round(base * streakMultiplier(perks, streak) * slam * (1 + perks.chaosScoreBonus));
 }
 
 function hit(state: JudgeState, event: BeatEvent, judgment: 'perfect' | 'good', perks: ActivePerks): number {
@@ -66,7 +69,7 @@ function hit(state: JudgeState, event: BeatEvent, judgment: 'perfect' | 'good', 
   return points;
 }
 
-/** A miss, unless Marcelo's d20 or Maris's Frost Cushion rescues it as a Good. */
+/** A miss, unless Marcelo's d20, Maris's Frost Cushion or Liana's cup forgive rescues it as a Good. */
 function miss(chart: Chart, state: JudgeState, event: BeatEvent, rng: Rng): GameEvent[] {
   const perks = perksFor(chart, event);
   const out: GameEvent[] = [];
@@ -87,6 +90,12 @@ function miss(chart: Chart, state: JudgeState, event: BeatEvent, rng: Rng): Game
     out.push(judgedEvent(event, 'good', points, 'frost'));
     return out;
   }
+  if (state.candyUsed < perks.cupMissForgives) {
+    state.candyUsed += 1;
+    const points = hit(state, event, 'good', perks);
+    out.push(judgedEvent(event, 'good', points, 'candy'));
+    return out;
+  }
   event.judged = 'miss';
   state.misses += 1;
   state.streak = perks.keepHalfComboOnMiss ? Math.floor(state.streak / 2) : 0;
@@ -100,7 +109,7 @@ function judgedEvent(
   event: BeatEvent,
   judgment: Judgment,
   points: number,
-  saved?: 'frost' | 'd20',
+  saved?: 'frost' | 'd20' | 'candy',
   roll?: number,
 ): GameEvent {
   return {

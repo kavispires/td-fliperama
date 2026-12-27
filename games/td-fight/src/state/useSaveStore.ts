@@ -1,11 +1,14 @@
+import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { FIGHTER_IDS, isFighterId } from '../engine/fighters';
+import { isFighterId, rosterFighterIds } from '../engine/fighters';
 import type { FighterId } from '../engine/types';
 
 export const STORAGE_KEY = 'td-fight:v1';
 
 export interface SaveData {
+  /** The hub roster this save was played with (missing = classic). */
+  rosterMode: RosterMode;
   playerId: FighterId | null;
   unlockedIds: FighterId[];
   bossDefeated: boolean;
@@ -36,9 +39,12 @@ interface SaveStore extends SaveData {
   setExaggeratedBlood: (on: boolean) => void;
   setEasySpecials: (on: boolean) => void;
   resetSave: () => void;
+  /** The hub's roster changed: a fresh ladder (who you are, recruits, Party Mode); keeps records and settings. */
+  resetForRoster: (mode: RosterMode) => void;
 }
 
 export const initialSave: SaveData = {
+  rosterMode: 'classic',
   playerId: null,
   unlockedIds: [],
   bossDefeated: false,
@@ -51,10 +57,14 @@ export const initialSave: SaveData = {
   easySpecials: false,
 };
 
-/** Fighters selectable right now (everyone in Unlock All mode). */
-export function availableFighters(save: Pick<SaveData, 'unlockedIds' | 'unlockAllPartyMode'>): FighterId[] {
-  if (save.unlockAllPartyMode) return [...FIGHTER_IDS];
-  return FIGHTER_IDS.filter((id) => save.unlockedIds.includes(id));
+/** Fighters selectable right now (everyone on the active roster in Unlock All mode). */
+export function availableFighters(
+  save: Pick<SaveData, 'unlockedIds' | 'unlockAllPartyMode'>,
+  mode: RosterMode = 'classic',
+): FighterId[] {
+  const ids = rosterFighterIds(mode);
+  if (save.unlockAllPartyMode) return [...ids];
+  return ids.filter((id) => save.unlockedIds.includes(id));
 }
 
 export const useSaveStore = create<SaveStore>()(
@@ -74,15 +84,26 @@ export const useSaveStore = create<SaveStore>()(
       setExaggeratedBlood: (on) => set({ exaggeratedBlood: on }),
       setEasySpecials: (on) => set({ easySpecials: on }),
       resetSave: () => {
-        const { muted, musicVolume, effectsVolume, exaggeratedBlood, easySpecials } = get();
-        set({ ...initialSave, muted, musicVolume, effectsVolume, exaggeratedBlood, easySpecials });
+        const { muted, musicVolume, effectsVolume, exaggeratedBlood, easySpecials, rosterMode } = get();
+        set({
+          ...initialSave,
+          rosterMode,
+          muted,
+          musicVolume,
+          effectsVolume,
+          exaggeratedBlood,
+          easySpecials,
+        });
       },
+      resetForRoster: (rosterMode) =>
+        set({ rosterMode, playerId: null, unlockedIds: [], unlockAllPartyMode: false }),
     }),
     {
       name: STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
       partialize: ({
+        rosterMode,
         playerId,
         unlockedIds,
         bossDefeated,
@@ -94,6 +115,7 @@ export const useSaveStore = create<SaveStore>()(
         exaggeratedBlood,
         easySpecials,
       }) => ({
+        rosterMode,
         playerId,
         unlockedIds,
         bossDefeated,
@@ -110,6 +132,7 @@ export const useSaveStore = create<SaveStore>()(
         return {
           ...current,
           ...saved,
+          rosterMode: savedRosterMode(saved.rosterMode),
           playerId: isFighterId(saved.playerId) ? saved.playerId : null,
           unlockedIds: Array.isArray(saved.unlockedIds) ? saved.unlockedIds.filter(isFighterId) : [],
           musicVolume: volumePercent(saved.musicVolume),

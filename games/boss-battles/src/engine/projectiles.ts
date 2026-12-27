@@ -1,5 +1,5 @@
 /**
- * Projectile physics (spec §7). Player shots are the nine signature projectiles plus Chaos Shot;
+ * Projectile physics (spec §7). Player shots are the friends' signature projectiles plus Chaos Shot;
  * boss hazards reuse the same behaviours. Pure: callers pass the battle state and an id source.
  */
 import type { ProjectileKind } from './characters';
@@ -8,7 +8,7 @@ import { ARENA_LEFT, ARENA_RIGHT, D20_CRIT_CHANCE, PROJECTILE_GRAVITY, SHOT_DAMA
 import { pick, random } from './prng';
 import type { BattleState, CharacterId, Facing, Projectile, ProjectileBehavior } from './types';
 
-/** The nine single-hero kinds Chaos Shot draws from. */
+/** The nine classic single-hero kinds Chaos Shot draws from (the fusion ignores the Extended Roster). */
 export const CHAOS_POOL: readonly Exclude<ProjectileKind, 'chaos'>[] = [
   'bolt',
   'soccer',
@@ -157,6 +157,34 @@ export function spawnPlayerShot(
       break;
     case 'mug':
       makeProjectile(s, { ...base, behavior: 'flutter', vx: 120 * facing, vy: -95, radius: 6, ttl: 2.4 });
+      break;
+    case 'pin':
+      makeProjectile(s, {
+        ...base,
+        behavior: 'arc',
+        vx: 175 * facing,
+        vy: -270,
+        gravity: PROJECTILE_GRAVITY,
+        radius: 5,
+        ttl: 3,
+      });
+      break;
+    case 'gumball':
+      makeProjectile(s, {
+        ...base,
+        behavior: 'bounce',
+        vx: 165 * facing,
+        vy: -190,
+        gravity: PROJECTILE_GRAVITY,
+        radius: 6,
+        bouncesLeft: 6,
+        bounceVy: 300,
+        ttl: 3.2,
+      });
+      break;
+    case 'haymaker':
+      // A short, heavy straight punch wave that swells as it flies.
+      makeProjectile(s, { ...base, behavior: 'grow', vx: 240 * facing, radius: 5, amp: 11, ttl: 1.3 });
       break;
   }
   return kind;

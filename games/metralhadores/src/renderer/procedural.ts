@@ -120,12 +120,34 @@ type Face = { eyes: 'open' | 'shut' | 'x'; mouth: 'line' | 'smile' | 'open' | 'w
 /** The side-on head every in-game friend frame shares (facing right). */
 function friendHead(ctx: Ctx2D, id: CharacterId, x: number, y: number, face: Face) {
   const c = CHARACTERS[id];
+  if (c.style === 'ponytail') {
+    // A tall puff of curls on the crown.
+    for (const [dx, dy, r] of [
+      [-6, -20, 7],
+      [2, -24, 8],
+      [-12, -16, 6],
+    ] as const)
+      ellipse(ctx, x + dx, y + dy, r, r, c.hair, '');
+  }
   ellipse(ctx, x, y, 14, 15, c.skin);
-  ctx.beginPath();
-  ctx.ellipse(x, y - 7, 15, 10, 0, Math.PI, Math.PI * 2);
-  ctx.fillStyle = c.hair;
-  ctx.fill();
-  box(ctx, x - 15, y - 10, 6, 16, c.hair, 3, '');
+  if (c.style !== 'bald') {
+    ctx.beginPath();
+    ctx.ellipse(x, y - 7, 15, 10, 0, Math.PI, Math.PI * 2);
+    ctx.fillStyle = c.hair;
+    ctx.fill();
+    box(ctx, x - 15, y - 10, 6, 16, c.hair, 3, '');
+  } else {
+    // Bald with a full beard.
+    ctx.beginPath();
+    ctx.ellipse(x + 2, y + 7, 12, 8, 0, 0, Math.PI);
+    ctx.fillStyle = c.hair;
+    ctx.fill();
+    ellipse(ctx, x - 4, y - 10, 4, 2, '#ffffff55', '');
+  }
+  if (c.style === 'bow') {
+    poly(ctx, [x - 4, y - 16, x - 12, y - 22, x - 12, y - 10], '#d8b4fe', '');
+    poly(ctx, [x - 4, y - 16, x + 4, y - 22, x + 4, y - 10], '#d8b4fe', '');
+  }
   if (face.eyes === 'open') ellipse(ctx, x + 6, y, 2.2, 2.6, '#111827', '');
   else if (face.eyes === 'shut') line(ctx, x + 3.5, y, x + 8.5, y + 1, '#111827', 1.8);
   else {
@@ -260,13 +282,32 @@ function paintFriendPortrait(ctx: Ctx2D, id: CharacterId, sad = false) {
   ctx.lineJoin = 'round';
   box(ctx, 18, 72, 64, 40, c.color, 18);
   box(ctx, 43, 60, 14, 16, c.skin, 4);
+  if (c.style === 'ponytail')
+    for (const [x, y, r] of [
+      [42, 8, 10],
+      [56, 6, 11],
+      [50, 14, 9],
+    ] as const)
+      ellipse(ctx, x, y, r, r, c.hair, '');
   ellipse(ctx, 50, 44, 23, 26, c.skin);
-  ctx.beginPath();
-  ctx.ellipse(50, 33, 25, 18, 0, Math.PI, Math.PI * 2);
-  ctx.fillStyle = c.hair;
-  ctx.fill();
-  box(ctx, 25, 26, 7, 26, c.hair, 4, '');
-  box(ctx, 68, 26, 7, 26, c.hair, 4, '');
+  if (c.style === 'bald') {
+    ctx.beginPath();
+    ctx.ellipse(50, 56, 20, 14, 0, 0, Math.PI);
+    ctx.fillStyle = c.hair;
+    ctx.fill();
+    ellipse(ctx, 42, 26, 6, 3, '#ffffff55', '');
+  } else {
+    ctx.beginPath();
+    ctx.ellipse(50, 33, 25, 18, 0, Math.PI, Math.PI * 2);
+    ctx.fillStyle = c.hair;
+    ctx.fill();
+    box(ctx, 25, 26, 7, 26, c.hair, 4, '');
+    box(ctx, 68, 26, 7, 26, c.hair, 4, '');
+  }
+  if (c.style === 'bow') {
+    poly(ctx, [64, 18, 56, 10, 56, 26], '#d8b4fe');
+    poly(ctx, [64, 18, 74, 10, 74, 26], '#d8b4fe');
+  }
   ellipse(ctx, 41, 45, 3, 3.6, '#111827', '');
   ellipse(ctx, 59, 45, 3, 3.6, '#111827', '');
   ellipse(ctx, 42, 44, 1, 1, '#fff', '');
@@ -1158,14 +1199,53 @@ export function paintGunSheet(ctx: Ctx2D) {
       box(ctx, 80, 38, 8, 24, '#f8fafc', 2);
       for (const y of [41, 50, 59]) ellipse(ctx, 88, y, 2.6, 2.6, '#111827', '');
     },
-    // Fat launcher tube with a soccer ball loaded in the mouth.
+    // Royal-blue circus cannon with red stripes and a gold bell spilling confetti stars.
     bia: () => {
-      box(ctx, 16, 40, 58, 20, '#1d4ed8', 8);
-      box(ctx, 22, 40, 6, 20, '#facc15', 1);
-      box(ctx, 50, 60, 14, 8, '#1e3a8a', 2);
-      grip(32, '#1e3a8a');
+      box(ctx, 14, 40, 56, 20, '#2563eb', 8);
+      for (const x of [24, 38, 52]) box(ctx, x, 40, 5, 20, '#dc2626', 1, '');
+      poly(ctx, [68, 38, 86, 32, 86, 68, 68, 62], '#facc15');
+      box(ctx, 44, 60, 14, 8, '#1e3a8a', 2);
+      grip(30, '#1e3a8a');
+      for (const [x, y, c] of [
+        [92, 36, '#ef4444'],
+        [95, 52, '#facc15'],
+        [91, 64, '#60a5fa'],
+      ] as const)
+        ellipse(ctx, x, y, 2.6, 2.6, c, '');
+    },
+    // Alessia's (once Bia's) fat launcher tube with a soccer ball loaded in the mouth, in hot pink.
+    alessia: () => {
+      box(ctx, 16, 40, 58, 20, '#ec4899', 8);
+      box(ctx, 22, 40, 6, 20, '#a3e635', 1);
+      box(ctx, 50, 60, 14, 8, '#9d174d', 2);
+      grip(32, '#9d174d');
       ellipse(ctx, 78, 50, 11, 11, '#f8fafc');
       poly(ctx, [78, 45, 82, 48, 80, 53, 76, 53, 74, 48], '#111827', '');
+    },
+    // A pastel gumball machine on a blaster grip: a glass globe of gumballs and a lollipop sight.
+    liana: () => {
+      box(ctx, 18, 46, 30, 12, '#d8b4fe', 4);
+      ellipse(ctx, 48, 42, 14, 14, '#e0f2fe', '#a78bfa');
+      for (const [x, y, c] of [
+        [43, 40, '#f472b6'],
+        [51, 37, '#facc15'],
+        [52, 46, '#38bdf8'],
+        [44, 48, '#a3e635'],
+      ] as const)
+        ellipse(ctx, x, y, 3.4, 3.4, c, '');
+      box(ctx, 60, 47, 24, 6, '#f9a8d4', 3);
+      grip(30, '#a78bfa');
+      line(ctx, 30, 46, 30, 32, '#f8fafc', 2);
+      ellipse(ctx, 30, 30, 5, 5, '#f472b6', '#9d174d');
+    },
+    // A heavy six-barrel minigun with a white housing and a belt feed.
+    mateus: () => {
+      box(ctx, 10, 40, 34, 22, '#e2e8f0', 6);
+      box(ctx, 14, 62, 18, 6, '#a16207', 2);
+      for (const y of [43, 47, 51, 55]) box(ctx, 44, y, 44, 3, '#475569', 1.5, '');
+      box(ctx, 84, 41, 6, 18, '#334155', 2);
+      box(ctx, 58, 39, 6, 22, '#94a3b8', 2);
+      grip(26, '#475569');
     },
     // Long harpoon sniper: scope on top and a barbed steel spike poking out.
     mariana: () => {

@@ -68,6 +68,8 @@ export interface Session {
   stage: StageDef | null;
   seats: SeatOccupant[];
   seed: string;
+  /** Liana's cup forgives already spent in this cup run. */
+  forgiven?: number;
   /** Demo mode: the autopilot plays and nothing is saved. */
   demo?: boolean;
 }
@@ -102,7 +104,12 @@ export class GameController {
     session: Session,
     { offsetMs = 0, cheats = false }: { offsetMs?: number; cheats?: boolean } = {},
   ) {
-    this.match = createMatch({ stage: session.stage, seats: session.seats, seed: session.seed });
+    this.match = createMatch({
+      stage: session.stage,
+      seats: session.seats,
+      seed: session.seed,
+      forgiven: session.forgiven,
+    });
     this.offsetSec = offsetMs / 1000;
     this.cheat = cheats && !session.demo ? new CheatCode(() => cheatWin(this.match)) : null;
     this.demo = !!session.demo;

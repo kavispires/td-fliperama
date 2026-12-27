@@ -1,4 +1,5 @@
 import { useLanguage } from '@shared/i18n';
+import { useRosterMode } from '@shared/rosterMode';
 import clsx from 'clsx';
 import { useState } from 'react';
 import { BOSS_NAME } from '../engine/boss';
@@ -8,7 +9,7 @@ import {
   EXTRA_STAGES,
   FUSION_STAGE,
   GENERIC_STAGES,
-  HOME_STAGES,
+  homeStages,
   STAGES,
   type StageInfo,
 } from '../engine/progression';
@@ -40,9 +41,9 @@ interface Props {
   onBack: () => void;
 }
 
-const STAGE_GROUPS: ['arenas' | 'home' | 'extra' | 'boss', StageInfo[]][] = [
+const stageGroups = (homes: StageInfo[]): ['arenas' | 'home' | 'extra' | 'boss', StageInfo[]][] => [
   ['arenas', GENERIC_STAGES],
-  ['home', HOME_STAGES],
+  ['home', homes],
   ['extra', EXTRA_STAGES],
   ['boss', STAGES.filter((stage) => stage.id === 'cosmic')],
 ];
@@ -59,6 +60,7 @@ export function CharacterSelect({
 }: Props) {
   const language = useLanguage();
   const t = tdFightText[language].select;
+  const rosterMode = useRosterMode();
   const [p1, setP1] = useState<FighterId>(available.includes(initialFighter) ? initialFighter : available[0]);
   const [p1Cpu, setP1Cpu] = useState(false);
   const demo = mode === 'versus_ai' && p1Cpu;
@@ -87,7 +89,7 @@ export function CharacterSelect({
           </div>
           <div className="mt-1 text-xs text-white/50">{t.stats(def.maxHp, def.speedMult.toFixed(2))}</div>
         </div>
-        <div className="grid flex-1 grid-cols-3 gap-2">
+        <div className={clsx('grid flex-1 gap-2', rosterOrder.length > 9 ? 'grid-cols-4' : 'grid-cols-3')}>
           {rosterOrder.map((id) => {
             const unlocked = available.includes(id);
             return (
@@ -163,7 +165,7 @@ export function CharacterSelect({
               onChange={(event) => setStageId(event.target.value as StageId)}
               className="rounded-lg border border-white/20 bg-ink px-2 py-1.5 text-white"
             >
-              {STAGE_GROUPS.map(([label, stages]) => (
+              {stageGroups(homeStages(rosterMode)).map(([label, stages]) => (
                 <optgroup key={label} label={t.stageGroups[label]}>
                   {stages.map((stage) => (
                     <option key={stage.id} value={stage.id}>

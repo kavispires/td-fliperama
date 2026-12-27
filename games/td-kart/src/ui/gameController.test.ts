@@ -3,7 +3,7 @@ import { GameController } from './gameController';
 
 const config = {
   mode: 'single_race',
-  trackId: 'bias_pitch',
+  trackId: 'soccer_pitch',
   cc: '100cc',
   playerRacer: 'kavis',
   cpuRacers: ['bia'],

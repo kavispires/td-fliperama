@@ -13,7 +13,7 @@ import {
 import { hazardPosition } from '../engine/items';
 import { BOSS_ID } from '../engine/racers';
 import { humanKart, trackOf } from '../engine/simulation';
-import { lanePoint, type Track } from '../engine/tracks';
+import { lanePoint, PROP_SIZE, type Track } from '../engine/tracks';
 import type { GameEvent, KartState, Projectile, RaceState } from '../engine/types';
 import { BillboardQueue } from './billboards';
 import { aimCamera, type Camera, makeCamera, type Projected, project, wrapAngle } from './camera';
@@ -195,7 +195,8 @@ export class RaceRenderer {
   }
 
   private queueProps(track: Track): void {
-    for (const p of track.scenery) this.queueObject(p.kind, p.x, p.y, 0, OBJECT_CELL_WORLD * 1.6);
+    for (const p of track.scenery)
+      this.queueObject(p.kind, p.x, p.y, 0, OBJECT_CELL_WORLD * 1.6 * (PROP_SIZE[p.kind] ?? 1));
     for (const p of track.obstacles) this.queueObject(p.kind, p.x, p.y, 0, OBJECT_CELL_WORLD * 1.3);
   }
 
@@ -221,15 +222,7 @@ export class RaceRenderer {
       if (h.kind === 'soccer_ball') {
         this.queueObject('soccer_ball', p.x, p.y, bounce, h.radius * 2.4);
       } else if (h.kind === 'beach_ball') {
-        if (!project(this.cam, p.x, p.y, bounce, this.tmp)) continue;
-        const spinAt = state.time * 4;
-        this.queue.custom(
-          this.tmp.sx,
-          this.tmp.sy,
-          h.radius * 2.2 * this.tmp.scale,
-          this.tmp.depth,
-          (ctx, b) => drawBeachBall(ctx, b.sx, b.sy - b.size / 2, b.size / 2, spinAt),
-        );
+        this.queueObject('beach_ball', p.x, p.y, bounce, h.radius * 2.6);
       } else {
         if (!project(this.cam, p.x, p.y, bounce, this.tmp)) continue;
         const t = this.time;
@@ -550,29 +543,4 @@ export function paintD20(ctx: Ctx2D, cx: number, cy: number, r: number, spin: nu
     ctx.fillText('20', 0, r * 0.05);
   }
   ctx.restore();
-}
-
-const BEACH_BALL_STRIPES = ['#ef4444', '#f8fafc', '#facc15', '#f8fafc', '#3b82f6', '#f8fafc'];
-
-/** Procedural striped beach ball (Coconut Boardwalk's rolling hazard). */
-function drawBeachBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, spin: number): void {
-  const n = BEACH_BALL_STRIPES.length;
-  for (let i = 0; i < n; i++) {
-    const a0 = spin + (i / n) * Math.PI * 2;
-    ctx.fillStyle = BEACH_BALL_STRIPES[i];
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.arc(x, y, r, a0, a0 + (Math.PI * 2) / n);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = Math.max(1, r * 0.12);
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = '#f8fafc';
-  ctx.beginPath();
-  ctx.arc(x, y, r * 0.22, 0, Math.PI * 2);
-  ctx.fill();
 }

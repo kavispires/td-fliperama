@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIXED_DT } from '../engine/constants';
-import { FIGHTER_IDS, FIGHTERS } from '../engine/fighters';
+import { ALL_FIGHTER_IDS, FIGHTERS } from '../engine/fighters';
 import { GameController } from './gameController';
 
 const setup = {
@@ -33,7 +33,7 @@ describe('CPU vs CPU demo', () => {
 });
 
 describe('Practice special buttons', () => {
-  it.each(FIGHTER_IDS)("perform every one of %s's specials", (id) => {
+  it.each(ALL_FIGHTER_IDS)("perform every one of %s's specials", (id) => {
     for (const { moveId, motion, button } of FIGHTERS[id].specials) {
       const controller = new GameController({
         setup: { ...setup, mode: 'practice', p1: id, p2: id === 'marcelo' ? 'mariana' : 'marcelo' },

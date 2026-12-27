@@ -1,8 +1,9 @@
 import { useTranslation } from '@shared/i18n';
+import { useRosterMode } from '@shared/rosterMode';
 import { Logo, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { Lock } from 'lucide-react';
-import { BOSS_ID, PLAYABLE_IDS, RACER_IDS, RACERS, racerStats } from '../engine/racers';
+import { ALL_RACER_IDS, BOSS_ID, inRoster, playableIds, RACERS, racerStats } from '../engine/racers';
 import type { RacerId, Stats } from '../engine/types';
 import { tdKartText } from '../i18n/text';
 import { SheetCell } from './SheetCell';
@@ -53,14 +54,14 @@ function RacerButton({
       aria-label={locked ? t.lockedRacer : racer.name}
       onClick={() => onPick(id)}
       className={clsx(
-        'group flex flex-col items-center gap-1 rounded-2xl border p-2 text-white transition focus-visible:outline-2 focus-visible:outline-accent-bright disabled:cursor-not-allowed',
+        'group flex flex-col items-center gap-1 rounded-2xl border p-1.5 text-center text-white sm:flex-row sm:gap-2 sm:text-left transition focus-visible:outline-2 focus-visible:outline-accent-bright disabled:cursor-not-allowed',
         selected
           ? 'border-accent bg-accent/20 shadow-[0_0_0_2px_var(--color-accent)]'
           : 'border-white/10 bg-white/5 enabled:hover:-translate-y-0.5 enabled:hover:border-accent/70 enabled:hover:bg-white/10',
       )}
     >
       <span
-        className="relative block aspect-square w-full max-w-24 overflow-hidden rounded-xl"
+        className="relative block size-12 shrink-0 overflow-hidden rounded-xl sm:size-14"
         style={{ background: `linear-gradient(160deg, ${racer.primaryColor}55, ${racer.secondaryColor}88)` }}
       >
         <SheetCell
@@ -74,16 +75,20 @@ function RacerButton({
           </span>
         )}
       </span>
-      <span className="font-display text-sm leading-tight font-black break-all sm:text-base">
+      <span className="min-w-0 max-w-full font-display text-xs leading-tight font-black break-words sm:text-base">
         {locked ? '???' : racer.name}
       </span>
     </button>
   );
 }
 
-/** First launch: "Who are you?" as a 3x3 grid of names only; the pick is the only unlocked racer. */
+/**
+ * First launch: "Who are you?" as a grid of names only (3x3, or 4x3 with the Extended Roster); the
+ * pick is the only unlocked racer.
+ */
 export function ChooseRacer({ onPick }: { onPick: (id: RacerId) => void }) {
   const t = useTranslation(tdKartText).choose;
+  const ids = playableIds(useRosterMode());
   return (
     <Screen>
       <Logo>TD Kart</Logo>
@@ -91,8 +96,8 @@ export function ChooseRacer({ onPick }: { onPick: (id: RacerId) => void }) {
         <h2 className="font-display text-3xl font-black text-white">{t.heading}</h2>
         <p className="mt-1 text-white/70">{t.intro}</p>
       </div>
-      <div className="grid w-full max-w-2xl grid-cols-3 gap-3">
-        {[...PLAYABLE_IDS].sort(byName).map((id, index) => (
+      <div className={`grid w-full max-w-2xl gap-3 ${ids.length > 9 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+        {[...ids].sort(byName).map((id, index) => (
           <button
             key={id}
             type="button"
@@ -108,7 +113,6 @@ export function ChooseRacer({ onPick }: { onPick: (id: RacerId) => void }) {
   );
 }
 
-/** The roster row on setup screens: every racer, locked ones as silhouettes. */
 const byName = (a: RacerId, b: RacerId) =>
   RACERS[a].name.localeCompare(RACERS[b].name, undefined, { sensitivity: 'base' });
 
@@ -117,6 +121,7 @@ export function pickerOrder(ids: readonly RacerId[], isUnlocked: (id: RacerId) =
   return [...ids].sort((a, b) => Number(!isUnlocked(a)) - Number(!isUnlocked(b)) || byName(a, b));
 }
 
+/** The roster on the setup screen: profile cards 3 per row, locked racers as silhouettes. */
 export function RacerPicker({
   value,
   isUnlocked,
@@ -126,12 +131,13 @@ export function RacerPicker({
   isUnlocked: (id: RacerId) => boolean;
   onPick: (id: RacerId) => void;
 }) {
+  const mode = useRosterMode();
   const ids = pickerOrder(
-    RACER_IDS.filter((id) => id !== BOSS_ID || isUnlocked(id)),
+    ALL_RACER_IDS.filter((id) => inRoster(id, mode) && (id !== BOSS_ID || isUnlocked(id))),
     isUnlocked,
   );
   return (
-    <div className="grid w-full grid-cols-5 gap-2 sm:grid-cols-10">
+    <div className="grid w-full grid-cols-3 gap-2">
       {ids.map((id) => (
         <RacerButton key={id} id={id} locked={!isUnlocked(id)} selected={id === value} onPick={onPick} />
       ))}

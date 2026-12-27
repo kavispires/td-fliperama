@@ -142,6 +142,16 @@ export class SoundEngine {
       case 'soccer':
         this.tone(180, 320, 0.1, 'triangle', 0.14);
         break;
+      case 'confetti':
+        this.tone(320, 900, 0.08, 'square', 0.08);
+        this.hiss(0.1, 0.08, 2500);
+        break;
+      case 'gumball':
+        this.tone(600, 1100, 0.05, 'sine', 0.08);
+        break;
+      case 'minigun':
+        this.tone(900, 400, 0.03, 'square', 0.04);
+        break;
       case 'harpoon':
         this.tone(2400, 300, 0.18, 'sawtooth', 0.08);
         this.hiss(0.12, 0.1, 4000);
