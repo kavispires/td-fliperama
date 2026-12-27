@@ -34,7 +34,7 @@ export const games: GameEntry[] = [
     poster: 'td-fight/poster.jpg',
   },
   {
-    id: 'bia-pop',
+    id: 'girls-pop',
     title: 'Girls Pop!',
     inspiredBy: 'Super Pang',
     tagline: {
@@ -46,7 +46,7 @@ export const games: GameEntry[] = [
       pt: ['Arcade', 'Ação', 'Modo infinito'],
     },
     accent: '#38bdf8',
-    poster: 'bia-pop/poster.jpg',
+    poster: 'girls-pop/poster.jpg',
   },
   {
     id: 'hotline-pizza',

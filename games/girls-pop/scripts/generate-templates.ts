@@ -1,6 +1,6 @@
 /**
  * Writes Bia's sprite-sheet template and, if it is missing, the placeholder cover poster.
- * Run with `yarn templates:bia-pop`.
+ * Run with `yarn templates:girls-pop`.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -138,6 +138,6 @@ function posterPlaceholder(): Buffer {
 
 write('../assets/bia/_template/sheet_template.png', sheetTemplate());
 
-const poster = '../../../public/bia-pop/poster.jpg';
-if (existsSync(resolve(here, poster))) console.log('Kept the existing public/bia-pop/poster.jpg');
+const poster = '../../../public/girls-pop/poster.jpg';
+if (existsSync(resolve(here, poster))) console.log('Kept the existing public/girls-pop/poster.jpg');
 else write(poster, posterPlaceholder());

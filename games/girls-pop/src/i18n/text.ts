@@ -3,7 +3,7 @@ import type { GirlId, GirlOutfit } from '../engine/girls';
 import type { GameSpeed } from '../engine/types';
 
 /**
- * Every player-facing string in Girls Pop!'s UI (the folder and save key still say bia-pop). Score numbers drawn on the canvas need no translation. Stage and pickup names live in `content.ts`.
+ * Every player-facing string in Girls Pop!'s UI. Score numbers drawn on the canvas need no translation. Stage and pickup names live in `content.ts`.
  */
 const en = {
   speed: {
@@ -22,7 +22,6 @@ const en = {
     } satisfies Record<GirlOutfit, string>,
     /** Per-girl outfit names where they differ from `skins`. */
     outfitNames: {
-      alessia: { dress: 'Sporty dress' },
       liana: { dress: 'Frilly dress', shorts: 'Overalls' },
     } as Partial<Record<GirlId, Partial<Record<GirlOutfit, string>>>>,
     tour: 'Tour',
@@ -130,7 +129,6 @@ export const biaPopText: Localized<BiaPopText> = {
       girls: { bia: 'Bia', alessia: 'Alessia', liana: 'Liana' },
       skins: { dress: 'Vestido', shorts: 'Shortinho', jersey: 'Uniforme' },
       outfitNames: {
-        alessia: { dress: 'Vestido esportivo' },
         liana: { dress: 'Vestido de babados', shorts: 'Jardineira' },
       },
       tour: 'Turnê',

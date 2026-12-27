@@ -20,6 +20,6 @@ With the hub's **Extended roster** on, Alessia and Liana can play too (`../aless
 | 2   | run 3 · run 4 · climb 1 · climb 2                 |
 | 3   | shoot (arm up) · fall · hit · cheer (stage clear) |
 
-`_template/sheet_template.png` is a labeled guide with a stick figure in each pose; draw over it and save it as one of the outfit sheets above. Regenerate the guide with `yarn templates:bia-pop`. The layout lives in `src/renderer/biaSheet.ts`.
+`_template/sheet_template.png` is a labeled guide with a stick figure in each pose; draw over it and save it as one of the outfit sheets above. Regenerate the guide with `yarn templates:girls-pop`. The layout lives in `src/renderer/biaSheet.ts`.
 
-The cover poster is `public/bia-pop/poster.jpg` (1024×1024 JPEG, shown on the hub card and behind the title menu). The current one is a placeholder: replace the file to swap in the real art. `yarn templates:bia-pop` only writes the placeholder when that file is missing.
+The cover poster is `public/girls-pop/poster.jpg` (1024×1024 JPEG, shown on the hub card and behind the title menu). Replace the file to swap the art. `yarn templates:girls-pop` only writes the placeholder when that file is missing.

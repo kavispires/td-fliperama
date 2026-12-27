@@ -32,7 +32,7 @@ import { drawGirlPortrait } from '../renderer/girlFallback';
 import type { SaveData } from '../state/useSaveStore';
 import { PickupIcon } from './GameHud';
 
-export const POSTER_URL = `${import.meta.env.BASE_URL}bia-pop/poster.jpg`;
+export const POSTER_URL = `${import.meta.env.BASE_URL}girls-pop/poster.jpg`;
 
 function useNumber(): (value: number) => string {
   const language = useLanguage();

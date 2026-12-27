@@ -5,4 +5,4 @@ Alessia plays Girls Pop! when the hub's **Extended roster** is on. Same layout, 
 - **`sheet-jersey.png`**: her hot-pink and white soccer kit (the default).
 - **`sheet-dress.png`**: a casual sporty dress.
 
-She's 10, with brown skin and puffy curly hair in a tall ponytail; signature colour hot pink `#ec4899` with white and lime. Until a sheet lands she's drawn procedurally (`src/renderer/girlFallback.ts`).
+She's 10, with brown skin and puffy curly hair in a tall ponytail; signature colour hot pink `#ec4899` with white and lime. A missing sheet falls back to the procedural girl (`src/renderer/girlFallback.ts`).

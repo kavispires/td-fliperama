@@ -5,9 +5,17 @@ import { type GirlId, type GirlOutfit, isGirl, isOutfitOf } from '../engine/girl
 import type { GameMode, GameSpeed } from '../engine/types';
 import { BIA_SKINS, type BiaSkin } from '../renderer/biaSprite';
 
-export const STORAGE_KEY = 'bia-pop:v1';
-/** Saves from when the game was called Pop Rush; read once if there is no Bia Pop! save yet. */
-export const LEGACY_STORAGE_KEY = 'pop-rush:v1';
+export const STORAGE_KEY = 'girls-pop:v1';
+/** Saves from when the game was Bia Pop!, then Pop Rush; the newest one is read if there is no Girls Pop! save yet. */
+export const LEGACY_STORAGE_KEYS = ['bia-pop:v1', 'pop-rush:v1'] as const;
+
+function readLegacySave(): string | null {
+  for (const key of LEGACY_STORAGE_KEYS) {
+    const value = localStorage.getItem(key);
+    if (value !== null) return value;
+  }
+  return null;
+}
 
 export interface SaveData {
   highScores: Record<GameMode, number>;
@@ -94,7 +102,7 @@ export const useSaveStore = create<SaveStore>()(
       setSpeed: (speed) => set({ speed }),
       resetSave: () => {
         const { muted, musicVolume, effectsVolume, skin, girl, outfits, speed } = get();
-        localStorage.removeItem(LEGACY_STORAGE_KEY);
+        for (const key of LEGACY_STORAGE_KEYS) localStorage.removeItem(key);
         set({ ...initialSave, muted, musicVolume, effectsVolume, skin, girl, outfits, speed });
       },
     }),
@@ -102,7 +110,7 @@ export const useSaveStore = create<SaveStore>()(
       name: STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => ({
-        getItem: (name) => localStorage.getItem(name) ?? localStorage.getItem(LEGACY_STORAGE_KEY),
+        getItem: (name) => localStorage.getItem(name) ?? readLegacySave(),
         setItem: (name, value) => localStorage.setItem(name, value),
         removeItem: (name) => localStorage.removeItem(name),
       })),

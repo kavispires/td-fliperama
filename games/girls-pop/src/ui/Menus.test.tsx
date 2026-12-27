@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { activeLook } from '../engine/girls';
 import type { HudSnapshot } from '../engine/types';
-import { LEGACY_STORAGE_KEY, useSaveStore } from '../state/useSaveStore';
+import { LEGACY_STORAGE_KEYS, STORAGE_KEY, useSaveStore } from '../state/useSaveStore';
 import { HowToPlay, PhaseOverlay, TitleScreen } from './Menus';
 
 afterEach(() => {
@@ -100,7 +100,8 @@ describe('how to play', () => {
 
 describe('reset progress', () => {
   it('asks first, then erases scores and stages but keeps sound settings and the outfit', () => {
-    localStorage.setItem(LEGACY_STORAGE_KEY, '{"state":{"furthestStage":4},"version":1}');
+    for (const key of LEGACY_STORAGE_KEYS)
+      localStorage.setItem(key, '{"state":{"furthestStage":4},"version":1}');
     const store = useSaveStore.getState();
     store.reachStage(4);
     store.recordRun('tour', 12000);
@@ -133,7 +134,18 @@ describe('reset progress', () => {
     expect(save.highScores.tour).toBe(0);
     expect(save.musicVolume).toBe(40);
     expect(save.skin).toBe('shorts');
-    expect(localStorage.getItem(LEGACY_STORAGE_KEY)).toBeNull();
+    for (const key of LEGACY_STORAGE_KEYS) expect(localStorage.getItem(key)).toBeNull();
+  });
+});
+
+describe('save migration', () => {
+  it('reads a Bia Pop! save, ahead of an older Pop Rush one, when there is no Girls Pop! save', async () => {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.setItem('bia-pop:v1', '{"state":{"furthestStage":6},"version":1}');
+    localStorage.setItem('pop-rush:v1', '{"state":{"furthestStage":2},"version":1}');
+    await useSaveStore.persist.rehydrate();
+    expect(useSaveStore.getState().furthestStage).toBe(6);
+    useSaveStore.getState().resetSave();
   });
 });
 

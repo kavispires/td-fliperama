@@ -39,7 +39,7 @@ describe('Hub', () => {
 
     const biaPop = screen.getByRole('link', { name: /^Girls Pop!/ });
     expect(within(biaPop).getByText('Inspired by Super Pang')).toBeVisible();
-    expect(biaPop).toHaveAttribute('href', '/games/bia-pop/');
+    expect(biaPop).toHaveAttribute('href', '/games/girls-pop/');
   });
 
   it('shows the TD Fight poster on a single-player card', () => {

@@ -81,7 +81,7 @@ export default defineConfig({
       },
       {
         extends: true,
-        test: { name: 'bia-pop', include: ['games/bia-pop/src/**/*.test.{ts,tsx}'], environment: 'node' },
+        test: { name: 'girls-pop', include: ['games/girls-pop/src/**/*.test.{ts,tsx}'], environment: 'node' },
       },
       {
         extends: true,
