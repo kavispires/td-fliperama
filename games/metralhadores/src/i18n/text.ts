@@ -37,9 +37,8 @@ const en = {
     range: 'Range',
     speed: 'Speed',
     tonic: (level: number, max: number) => `Biotônico ${level}/${max}`,
-    tonicTier: (n: number) => `Bottle ${n}`,
     tonicHint:
-      'Find the bottle in a stage and clear it with the same friend to grow stronger for good. (Never on their first stage.)',
+      'Find the bottle in a stage and clear it with the same character to grow stronger for good. (Never on their first stage.)',
     record: (kills: number, hearts: string) => `${kills} smashed · ${hearts} ♥ lost`,
     go: 'Go!',
     fight: 'Fight!',
@@ -153,7 +152,7 @@ const en = {
   },
   /** One Biotônico upgrade, piece by piece (`n` is a percentage unless noted). */
   perks: {
-    heart: '+1 ♥',
+    heart: (n: number) => `+${n} ♥`,
     damage: (n: number) => `+${n}% damage`,
     fireRate: (n: number) => `+${n}% fire rate`,
     range: (px: number) => `+${px} range`,
@@ -367,9 +366,8 @@ const pt: MetralhadoresText = {
     range: 'Alcance',
     speed: 'Corrida',
     tonic: (level, max) => `Biotônico ${level}/${max}`,
-    tonicTier: (n) => `Frasco ${n}`,
     tonicHint:
-      'Ache o frasco de uma fase e conclua a fase com o mesmo amigo para ficar mais forte de vez. (Nunca na primeira fase dele.)',
+      'Ache o frasco de uma fase e conclua a fase com o mesmo personagem para ficar mais forte de vez. (Nunca na primeira fase dele.)',
     record: (kills, hearts) => `${kills} detonados · ${hearts} ♥ perdidos`,
     go: 'Vai!',
     fight: 'Pra cima!',
@@ -481,14 +479,14 @@ const pt: MetralhadoresText = {
     full: '+500 pontos',
   },
   perks: {
-    heart: '+1 ♥',
+    heart: (n) => `+${n} ♥`,
     damage: (n) => `+${n}% dano`,
     fireRate: (n) => `+${n}% velocidade`,
     range: (px) => `+${px} alcance`,
     moveSpeed: (n) => `+${n}% corrida`,
     dashCooldown: (n) => `esquiva ${n}% mais rápida`,
     projectileSpeed: (n) => `tiro ${n}% mais rápido`,
-    pellets: (n) => `+${n} ${n === 1 ? 'bago' : 'bagos'}`,
+    pellets: (n) => `+${n} ${n === 1 ? 'bala' : 'balas'}`,
     pierce: (n) => `atravessa +${n}`,
     ricochets: (n) => `+${n} ricochete`,
     bounces: (n) => `+${n} quique`,

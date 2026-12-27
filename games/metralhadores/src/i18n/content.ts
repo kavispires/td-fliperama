@@ -57,7 +57,7 @@ const GUNS: Record<Language, Record<CharacterId, { name: string; quirk: string }
     },
     didigo: {
       name: 'Tri-Escopeta',
-      quirk: 'Cano de benjamim com três pinos: rajada concentrada de 3 bagos.',
+      quirk: 'Cano de benjamim com três pinos: rajada concentrada de 3 balas.',
     },
     bia: { name: 'Canhão de Confete', quirk: 'Rajada circense de cinco estrelas de confete que estouram.' },
     mariana: {

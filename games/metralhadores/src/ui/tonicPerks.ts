@@ -34,9 +34,12 @@ const ORDER: readonly (keyof TonicPerk)[] = [
   'dashCooldown',
 ];
 
-/** What one Biotônico bottle does for a friend, as short pieces: "+1 ♥", "+15% fire rate", "+1 pellet"… */
-export function perkParts(perk: TonicPerk, labels: Labels): string[] {
-  const parts = [labels.heart];
+/**
+ * What Biotônico does for a friend, as short pieces: "+1 ♥", "+15% fire rate", "+1 pellet"… One bottle's perk
+ * by default; pass a `tonicTotal` and the bottle count for the sum so far.
+ */
+export function perkParts(perk: TonicPerk, labels: Labels, bottles = 1): string[] {
+  const parts = [labels.heart(bottles)];
   for (const key of ORDER) {
     const value = perk[key];
     if (!value) continue;
@@ -48,4 +51,5 @@ export function perkParts(perk: TonicPerk, labels: Labels): string[] {
   return parts;
 }
 
-export const perkText = (perk: TonicPerk, labels: Labels) => perkParts(perk, labels).join(' · ');
+export const perkText = (perk: TonicPerk, labels: Labels, bottles = 1) =>
+  perkParts(perk, labels, bottles).join(' · ');

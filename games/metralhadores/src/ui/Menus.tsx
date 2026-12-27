@@ -21,7 +21,7 @@ import {
   tonicLevel,
 } from '../engine/progress';
 import type { CharacterId, SaveData } from '../engine/types';
-import { playerWeapon, TONIC_UPGRADES, WEAPONS } from '../engine/weapons';
+import { playerWeapon, tonicTotal, WEAPONS } from '../engine/weapons';
 import { gunInfo } from '../i18n/content';
 import { type MetralhadoresText, metralhadoresText } from '../i18n/text';
 import { foeArt, foeName } from './foes';
@@ -346,13 +346,11 @@ export function CharacterSelect({
           <StatBar label={t.range} value={w.range / MAX_STATS.range} />
           <StatBar label={t.speed} value={w.moveSpeedMult / MAX_STATS.speed} />
           <p className="mt-1 font-display text-sm font-black text-orange-300">{t.tonic(tonic, TONIC_MAX)}</p>
-          <ol className="flex flex-col gap-0.5 text-left text-xs">
-            {TONIC_UPGRADES[selected].map((perk, i) => (
-              <li key={i} className={i < tonic ? 'font-bold text-orange-200' : 'text-white/50'}>
-                {t.tonicTier(i + 1)}: {perkText(perk, perks)}
-              </li>
-            ))}
-          </ol>
+          {tonic > 0 && (
+            <p className="text-left text-xs font-bold text-orange-200">
+              {perkText(tonicTotal(selected, tonic), perks, tonic)}
+            </p>
+          )}
           {tonic === 0 && <p className="text-xs text-white/70">{t.tonicHint}</p>}
           <p className="mt-1 text-xs text-white/70 tabular-nums">
             {t.record(
