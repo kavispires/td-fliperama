@@ -1,5 +1,5 @@
 import { useTranslation } from '@shared/i18n';
-import { MenuButton, Overlay, Screen } from '@shared/ui/kit';
+import { type ActionIcon, MenuButton, Overlay, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { Trophy as TrophyIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -11,7 +11,13 @@ import { tdKartText } from '../i18n/text';
 import { formatTime, ordinal } from './Hud';
 import { SheetCell } from './SheetCell';
 
-export type ResultAction = { label: string; onClick: () => void; primary?: boolean; back?: boolean };
+export type ResultAction = {
+  label: string;
+  onClick: () => void;
+  primary?: boolean;
+  back?: boolean;
+  icon?: ActionIcon;
+};
 
 function Portrait({ id, sad }: { id: RacerId; sad?: boolean }) {
   return (
@@ -115,6 +121,7 @@ export function ResultsOverlay({
             key={a.label}
             primary={a.primary}
             back={a.back}
+            icon={a.icon}
             autoFocus={a.primary || (i === 0 && !actions.some((x) => x.primary))}
             onClick={a.onClick}
           >
@@ -214,7 +221,7 @@ export function Podium({
           </li>
         ))}
       </ol>
-      <MenuButton primary autoFocus onClick={onContinue}>
+      <MenuButton primary autoFocus onClick={onContinue} icon="next">
         {t.continue}
       </MenuButton>
     </Screen>

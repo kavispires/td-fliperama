@@ -49,7 +49,7 @@ export function SpriteInspector({ onClose }: { onClose: () => void }) {
           <Sheet key={id} sheetKey={{ kind: 'boss', id }} label={id} />
         ))}
       </div>
-      <MenuButton primary autoFocus back onClick={onClose}>
+      <MenuButton primary autoFocus back onClick={onClose} icon="close">
         {t.close}
       </MenuButton>
     </Screen>

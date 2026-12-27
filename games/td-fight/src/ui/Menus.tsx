@@ -1,23 +1,23 @@
 import { useControls } from '@shared/controls';
-import { DEMO_TEXT } from '@shared/demo';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
 import { rosterOrder as sharedRosterOrder } from '@shared/rosterOrder';
 import { type Binding, ControlBadge, ControlsTable, Keycap, XboxButton } from '@shared/ui/controls';
 import {
+  type ActionIcon,
   type AudioPreferences,
   Logo as KitLogo,
   SettingsModal as KitSettingsModal,
   MenuButton,
   Overlay,
   Screen,
-  SettingsButton,
   PauseMenu as SharedPauseMenu,
   TitleBackdrop,
+  TitleExtras,
   type VolumeChannel,
 } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { Droplet, Gamepad2, HelpCircle, MonitorPlay, ScanEye, Swords, Trophy, Zap } from 'lucide-react';
+import { Droplet, Gamepad2, Swords, Trophy, Zap } from 'lucide-react';
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
 import { BOSS_NAME } from '../engine/boss';
 import { EASY_TAPS } from '../engine/constants';
@@ -159,7 +159,6 @@ interface TitleProps {
 export function TitleScreen(props: TitleProps) {
   const { save } = props;
   const t = useTranslation(tdFightText).title;
-  const demo = useTranslation(DEMO_TEXT);
   const [confirmReset, setConfirmReset] = useState(false);
   const player = save.playerId ? FIGHTERS[save.playerId] : null;
   const lockedModesHint = !props.onQuickMatch || !props.onPractice ? 'locked-modes-hint' : undefined;
@@ -214,26 +213,12 @@ export function TitleScreen(props: TitleProps) {
             {t.lockedModes}
           </p>
         )}
-        <div className={clsx('grid gap-3', props.onInspector ? 'grid-cols-4' : 'grid-cols-3')}>
-          <MenuButton onClick={props.onHowTo} className="px-2! text-sm!">
-            <span className="inline-flex items-center gap-1.5">
-              <HelpCircle className="size-4" aria-hidden="true" /> {t.howToPlay}
-            </span>
-          </MenuButton>
-          <MenuButton onClick={props.onDemo} className="px-2! text-sm!">
-            <span className="inline-flex items-center gap-1.5">
-              <MonitorPlay className="size-4" aria-hidden="true" /> {demo.button}
-            </span>
-          </MenuButton>
-          <SettingsButton onClick={props.onSettings} className="px-2! text-sm!" />
-          {props.onInspector && (
-            <MenuButton onClick={props.onInspector} className="px-2! text-sm!">
-              <span className="inline-flex items-center gap-1.5">
-                <ScanEye className="size-4" aria-hidden="true" /> {t.sprites}
-              </span>
-            </MenuButton>
-          )}
-        </div>
+        <TitleExtras
+          onHowTo={props.onHowTo}
+          onDemo={props.onDemo}
+          onSettings={props.onSettings}
+          onSprites={props.onInspector}
+        />
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-center gap-4 text-sm text-white/70">
         {props.onPartyMode && (
@@ -391,10 +376,10 @@ export function LadderIntro({
         ))}
       </div>
       <div className="flex gap-3">
-        <MenuButton primary autoFocus onClick={onFight}>
+        <MenuButton primary autoFocus onClick={onFight} icon="fight">
           {t.fight}
         </MenuButton>
-        <MenuButton back onClick={onQuit}>
+        <MenuButton back onClick={onQuit} icon="quit">
           {t.quitRun}
         </MenuButton>
       </div>
@@ -606,6 +591,8 @@ export function MatchEnd({
   onPrimary,
   secondaryLabel,
   onSecondary,
+  primaryIcon,
+  secondaryIcon,
 }: {
   won: boolean;
   title: string;
@@ -614,6 +601,8 @@ export function MatchEnd({
   onPrimary: () => void;
   secondaryLabel: string;
   onSecondary: () => void;
+  primaryIcon: ActionIcon;
+  secondaryIcon: ActionIcon;
 }) {
   return (
     <Overlay inputDelay={MODAL_INPUT_DELAY}>
@@ -622,10 +611,10 @@ export function MatchEnd({
       </h2>
       {quip && <p className="text-white/80 italic">“{quip}”</p>}
       <div className="flex flex-wrap justify-center gap-2">
-        <MenuButton primary autoFocus onClick={onPrimary}>
+        <MenuButton primary autoFocus icon={primaryIcon} onClick={onPrimary}>
           {primaryLabel}
         </MenuButton>
-        <MenuButton back onClick={onSecondary}>
+        <MenuButton back icon={secondaryIcon} onClick={onSecondary}>
           {secondaryLabel}
         </MenuButton>
       </div>
@@ -648,7 +637,7 @@ export function UnlockModal({ id, onContinue }: { id: FighterId; onContinue: () 
       <p className="text-white/70">
         {text.archetype} · {text.powerName}
       </p>
-      <MenuButton primary autoFocus onClick={onContinue}>
+      <MenuButton primary autoFocus onClick={onContinue} icon="next">
         {t.continue}
       </MenuButton>
     </Overlay>
@@ -670,7 +659,7 @@ export function ArcadeVictory({ player, onDone }: { player: FighterId; onDone: (
         {t.kicked(def.name, BOSS_NAME)} “{fighterText(player, language).victoryQuip}”
       </p>
       <p className="text-white/60">{t.rosterNote(BOSS_NAME)}</p>
-      <MenuButton primary autoFocus back onClick={onDone}>
+      <MenuButton primary autoFocus back onClick={onDone} icon="home">
         {t.backToTitle}
       </MenuButton>
     </Screen>
@@ -739,7 +728,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           })}
         </div>
         <div className="mt-5 text-right">
-          <MenuButton primary autoFocus back onClick={onClose}>
+          <MenuButton primary autoFocus back onClick={onClose} icon="done">
             {t.gotIt}
           </MenuButton>
         </div>

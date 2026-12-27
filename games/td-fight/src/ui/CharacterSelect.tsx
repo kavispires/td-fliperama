@@ -209,6 +209,7 @@ export function CharacterSelect({
 
       <div className="flex gap-3">
         <MenuButton
+          icon={mode === 'arcade' ? 'play' : demo ? 'demo' : 'fight'}
           primary
           autoFocus
           onClick={() =>
@@ -217,7 +218,7 @@ export function CharacterSelect({
         >
           {mode === 'arcade' ? t.startRun : demo ? t.watch : t.fight}
         </MenuButton>
-        <MenuButton back onClick={onBack}>
+        <MenuButton back onClick={onBack} icon="back">
           {t.back}
         </MenuButton>
       </div>

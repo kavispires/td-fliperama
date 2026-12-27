@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { ArrowLeft, Brain, Lock, Music, Sparkles, Star, Trophy, Zap } from 'lucide-react';
+import { ArrowLeft, Brain, Home, Lock, Music, Sparkles, Star, Trophy, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { PortraitIcon } from '../art/Portrait';
 import { ToppingIcon } from '../art/ToppingIcon';
@@ -221,7 +221,7 @@ export function CityMap({
     <main className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-6 px-4 pb-20 pt-6">
       <header className="flex flex-wrap items-center gap-4">
         <button type="button" className={SECONDARY} onClick={onBack}>
-          <ArrowLeft size={16} /> Title
+          <Home size={16} /> Title
         </button>
         <h2 className="font-display text-4xl font-black italic">Pick a town</h2>
         <div className="ml-auto">

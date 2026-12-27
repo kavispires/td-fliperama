@@ -1,19 +1,14 @@
-import { DEMO_TEXT } from '@shared/demo';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
-import { MenuButton, Overlay, PauseMenu, Screen, SettingsButton, TitleBackdrop } from '@shared/ui/kit';
+import { MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
 import clsx from 'clsx';
 import {
   ArrowRight,
   ClipboardList,
   Crown,
-  HelpCircle,
   Home,
-  Image,
   Infinity as InfinityIcon,
   Map as MapIcon,
-  MonitorPlay,
-  RotateCcw,
   Star,
   Trophy,
 } from 'lucide-react';
@@ -75,7 +70,6 @@ export function TitleScreen(props: TitleProps) {
   const text = useTranslation(josistasText);
   const t = text.title;
   const controls = useControlsText();
-  const demo = useTranslation(DEMO_TEXT);
   const [confirmReset, setConfirmReset] = useState(false);
   const won = roster.clearedStages.includes(BOSS_STAGE);
   return (
@@ -105,26 +99,12 @@ export function TitleScreen(props: TitleProps) {
             )}
           </span>
         </MenuButton>
-        <div className="grid grid-cols-3 gap-3">
-          <MenuButton onClick={props.onDemo} className="px-2! text-sm!">
-            <span className="inline-flex items-center gap-1.5">
-              <MonitorPlay className="size-4" aria-hidden="true" /> {demo.button}
-            </span>
-          </MenuButton>
-          <MenuButton onClick={props.onHowTo} className="px-2! text-sm!">
-            <span className="inline-flex items-center gap-1.5">
-              <HelpCircle className="size-4" aria-hidden="true" /> {t.howToPlay}
-            </span>
-          </MenuButton>
-          <SettingsButton onClick={props.onSettings} className="px-2! text-sm!" />
-        </div>
-        {props.onSprites && (
-          <MenuButton onClick={props.onSprites} className="py-1.5! text-sm!">
-            <span className="inline-flex items-center gap-1.5">
-              <Image className="size-4" aria-hidden="true" /> {t.sprites}
-            </span>
-          </MenuButton>
-        )}
+        <TitleExtras
+          onHowTo={props.onHowTo}
+          onDemo={props.onDemo}
+          onSettings={props.onSettings}
+          onSprites={props.onSprites}
+        />
       </div>
       <ControlsLine move={controls.move} rows={controls.summary} className="text-white/60" />
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-white/60">
@@ -219,7 +199,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         </ul>
       </section>
       <ControlsCard />
-      <MenuButton primary autoFocus back onClick={onClose}>
+      <MenuButton primary autoFocus back onClick={onClose} icon="close">
         {t.close}
       </MenuButton>
     </Overlay>
@@ -418,18 +398,17 @@ export function ResultOverlay({
         )}
         {onRetry && (
           <MenuButton
+            icon="retry"
             primary={retryPrimary}
             autoFocus={retryPrimary}
             onClick={onRetry}
             className={SMALL_BUTTON}
           >
-            <span className="inline-flex items-center gap-2">
-              <RotateCcw className="size-4" aria-hidden="true" /> {endless ? t.playAgain : t.retry}
-            </span>
+            {endless ? t.playAgain : t.retry}
           </MenuButton>
         )}
         {onSquad && (
-          <MenuButton onClick={onSquad} className={SMALL_BUTTON}>
+          <MenuButton onClick={onSquad} className={SMALL_BUTTON} icon="swap">
             {t.changeSquad}
           </MenuButton>
         )}
@@ -501,7 +480,7 @@ export function RecruitModal({
             </span>
           </MenuButton>
         )}
-        <MenuButton primary autoFocus back onClick={onClose} className={SMALL_BUTTON}>
+        <MenuButton primary autoFocus back onClick={onClose} className={SMALL_BUTTON} icon="next">
           {t.continue}
         </MenuButton>
       </div>
@@ -524,7 +503,7 @@ export function CupTrophyOverlay({ cup, onClose }: { cup: CupResult; onClose: ()
       </p>
       <p className="text-sm text-white/85">{t.average(Math.round(cup.average * 100))}</p>
       {cup.newBest && <p className="font-bold text-accent-bright">{t.newBest}</p>}
-      <MenuButton primary autoFocus back onClick={onClose}>
+      <MenuButton primary autoFocus back onClick={onClose} icon="next">
         {t.continue}
       </MenuButton>
     </Overlay>
@@ -538,7 +517,7 @@ export function VictoryOverlay({ onClose }: { onClose: () => void }) {
       <Trophy className="trophy-shine size-20 text-accent-bright" aria-hidden="true" />
       <p className={clsx(HEADING, 'text-accent-bright')}>{t.heading}</p>
       <p className="max-w-md text-sm text-white/85">{t.text}</p>
-      <MenuButton primary autoFocus back onClick={onClose}>
+      <MenuButton primary autoFocus back onClick={onClose} icon="next">
         {t.continue}
       </MenuButton>
     </Overlay>

@@ -17,6 +17,10 @@ const en = {
     restart: 'Restart',
     quit: 'Quit',
   },
+  title: {
+    howToPlay: 'How to play',
+    sprites: 'Sprites',
+  },
 };
 
 export const kitText: Localized<typeof en> = {
@@ -38,6 +42,10 @@ export const kitText: Localized<typeof en> = {
       resume: 'Continuar',
       restart: 'Recomeçar',
       quit: 'Sair',
+    },
+    title: {
+      howToPlay: 'Como jogar',
+      sprites: 'Sprites',
     },
   },
 };

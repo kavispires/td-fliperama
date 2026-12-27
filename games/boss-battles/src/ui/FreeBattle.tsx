@@ -52,7 +52,7 @@ export function FreeBattle({
           );
         })}
       </div>
-      <MenuButton back onClick={onBack}>
+      <MenuButton back onClick={onBack} icon="back">
         {t.back}
       </MenuButton>
       {bossId && (

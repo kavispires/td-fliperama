@@ -1,7 +1,7 @@
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { MenuButton, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { ArrowLeft, Lock, Play } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ARENA_IDS } from '../engine/arenas';
 import type { Unlocks } from '../engine/campaign';
@@ -250,15 +250,11 @@ export function MatchSetup({ setup, unlocks, human, onChange, onStart, onBack }:
         </div>
       </div>
       <div className="flex gap-3">
-        <MenuButton back onClick={onBack}>
-          <span className="inline-flex items-center gap-2">
-            <ArrowLeft className="size-4" aria-hidden="true" /> {t.back}
-          </span>
+        <MenuButton icon="back" back onClick={onBack}>
+          {t.back}
         </MenuButton>
-        <MenuButton primary onClick={onStart}>
-          <span className="inline-flex items-center gap-2">
-            <Play className="size-4" aria-hidden="true" /> {t.start}
-          </span>
+        <MenuButton icon="play" primary onClick={onStart}>
+          {t.start}
         </MenuButton>
       </div>
     </Screen>

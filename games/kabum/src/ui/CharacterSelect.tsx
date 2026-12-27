@@ -3,7 +3,7 @@ import type { RosterMode } from '@shared/rosterMode';
 import { rosterOrder } from '@shared/rosterOrder';
 import { MenuButton, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
+import { ArrowRight, Lock } from 'lucide-react';
 import { CHARACTERS, rosterIds } from '../engine/characters';
 import type { FriendId } from '../engine/types';
 import { perkText, powerUpText } from '../i18n/content';
@@ -167,10 +167,8 @@ export function CharacterSelect({ roster, selected, unlocked, onSelect, onNext, 
         </section>
       </div>
       <div className="flex gap-3">
-        <MenuButton back onClick={onBack}>
-          <span className="inline-flex items-center gap-2">
-            <ArrowLeft className="size-4" aria-hidden="true" /> {t.back}
-          </span>
+        <MenuButton icon="back" back onClick={onBack}>
+          {t.back}
         </MenuButton>
         <MenuButton primary onClick={onNext}>
           <span className="inline-flex items-center gap-2">

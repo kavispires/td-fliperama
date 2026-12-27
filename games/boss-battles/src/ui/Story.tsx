@@ -2,7 +2,7 @@ import { connectedGamepad, PAD_START, padPressed } from '@shared/gamepad';
 import { useTranslation } from '@shared/i18n';
 import { MenuButton, Overlay, PauseMenu } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { ArrowLeft, LogOut, Swords, Users } from 'lucide-react';
+import { Swords, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CHARACTERS } from '../engine/characters';
 import type { CharacterId } from '../engine/types';
@@ -86,18 +86,14 @@ export function StorySlides({
     </MenuButton>
   );
   const backButton = onBack && (
-    <MenuButton back={!menu} onClick={onBack}>
-      <span className="inline-flex items-center gap-2">
-        <ArrowLeft className="size-4" aria-hidden="true" /> {text.pause.backToMap}
-      </span>
+    <MenuButton icon="map" back={!menu} onClick={onBack}>
+      {text.pause.backToMap}
     </MenuButton>
   );
 
   const quitButton = onQuit && (
-    <MenuButton onClick={onQuit}>
-      <span className="inline-flex items-center gap-2">
-        <LogOut className="size-4" aria-hidden="true" /> {t.quit}
-      </span>
+    <MenuButton icon="quit" onClick={onQuit}>
+      {t.quit}
     </MenuButton>
   );
 
@@ -166,7 +162,7 @@ export function StorySlides({
         </MenuButton>
         {last && beforeFight && swapButton}
         {!last && (
-          <MenuButton back onClick={onDone}>
+          <MenuButton back onClick={onDone} icon="skip">
             {t.skip}
           </MenuButton>
         )}

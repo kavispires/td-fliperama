@@ -155,7 +155,7 @@ export function CupSelect({
           );
         })}
       </ol>
-      <MenuButton back onClick={onBack}>
+      <MenuButton back onClick={onBack} icon="back">
         {t.back}
       </MenuButton>
     </Screen>

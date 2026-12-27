@@ -559,7 +559,9 @@ function TdFight() {
                   : text.matchEnd.rematch
               }
               onPrimary={arcade ? nextLadder : retry}
+              primaryIcon={arcade ? 'next' : 'retry'}
               secondaryLabel={arcade ? text.matchEnd.quitRun : text.matchEnd.menu}
+              secondaryIcon={arcade ? 'quit' : 'home'}
               onSecondary={toTitle}
             />
           )}
@@ -572,7 +574,9 @@ function TdFight() {
               }
               primaryLabel={session.p1Cpu ? text.matchEnd.rematch : text.matchEnd.retryMatch}
               onPrimary={retry}
+              primaryIcon="retry"
               secondaryLabel={arcade ? text.matchEnd.returnToSelect : text.matchEnd.menu}
+              secondaryIcon={arcade ? 'back' : 'home'}
               onSecondary={arcade ? () => setScreen({ kind: 'select', mode: 'arcade' }) : toTitle}
             />
           )}

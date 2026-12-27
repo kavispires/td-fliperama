@@ -118,7 +118,7 @@ export function CalibrationModal({
           </MenuButton>
         )}
         <MenuButton onClick={() => onChange(0)}>{t.reset}</MenuButton>
-        <MenuButton primary autoFocus back onClick={onClose}>
+        <MenuButton primary autoFocus back onClick={onClose} icon="done">
           {t.done}
         </MenuButton>
       </div>

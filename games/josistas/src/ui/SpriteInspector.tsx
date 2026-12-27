@@ -189,7 +189,7 @@ export function SpriteInspector({ onClose }: { onClose: () => void }) {
           );
         })}
       </ul>
-      <MenuButton back autoFocus onClick={onClose}>
+      <MenuButton back autoFocus onClick={onClose} icon="back">
         {t.back}
       </MenuButton>
     </Screen>

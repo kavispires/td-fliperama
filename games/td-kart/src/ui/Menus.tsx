@@ -1,4 +1,3 @@
-import { DEMO_TEXT } from '@shared/demo';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import type { ControlRow } from '@shared/ui/controls';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
@@ -9,12 +8,12 @@ import {
   Overlay,
   PauseMenu,
   Screen,
-  SettingsButton,
   TitleBackdrop,
+  TitleExtras,
   type VolumeChannel,
 } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { Flag, HelpCircle, Lock, MonitorPlay, ScanEye, Timer, Trophy } from 'lucide-react';
+import { Flag, Lock, Timer, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { ITEM_TYPES } from '../engine/constants';
 import { isCupOpen, type Progress } from '../engine/progression';
@@ -65,7 +64,7 @@ export function HowToPlay({ autoGas, onClose }: { autoGas: boolean; onClose: () 
       </ul>
       <ItemList />
       <ControlsHelp autoGas={autoGas} />
-      <MenuButton primary autoFocus back onClick={onClose}>
+      <MenuButton primary autoFocus back onClick={onClose} icon="done">
         {t.gotIt}
       </MenuButton>
     </Overlay>
@@ -224,7 +223,6 @@ export function Title({
 }) {
   const t = useTranslation(tdKartText).title;
   const controls = useTranslation(tdKartText).controls;
-  const demo = useTranslation(DEMO_TEXT);
   const [confirm, setConfirm] = useState(false);
   const showdownOpen = isCupOpen(progress, 'rainbow');
   const party = progress.unlockAllPartyMode;
@@ -272,26 +270,13 @@ export function Title({
             {t.showdownLocked}
           </p>
         )}
-        <div className="flex flex-wrap justify-center gap-2 [@media(max-height:520px)]:col-span-2">
-          <MenuButton onClick={onHowTo}>
-            <span className="inline-flex items-center gap-1.5">
-              <HelpCircle className="size-4" aria-hidden="true" /> {t.howToPlay}
-            </span>
-          </MenuButton>
-          <MenuButton onClick={onDemo}>
-            <span className="inline-flex items-center gap-1.5">
-              <MonitorPlay className="size-4" aria-hidden="true" /> {demo.button}
-            </span>
-          </MenuButton>
-          <SettingsButton onClick={onSettings} />
-          {debugTools && (
-            <MenuButton onClick={onInspector}>
-              <span className="inline-flex items-center gap-1.5">
-                <ScanEye className="size-4" aria-hidden="true" /> {t.sprites}
-              </span>
-            </MenuButton>
-          )}
-        </div>
+        <TitleExtras
+          onHowTo={onHowTo}
+          onDemo={onDemo}
+          onSettings={onSettings}
+          onSprites={debugTools ? onInspector : undefined}
+          className="[@media(max-height:520px)]:col-span-2"
+        />
       </nav>
       <ControlsLine
         move={{ label: controls.steer, touch: controls.steerTouch }}

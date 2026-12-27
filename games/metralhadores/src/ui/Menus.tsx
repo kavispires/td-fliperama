@@ -1,13 +1,12 @@
-import { DEMO_TEXT } from '@shared/demo';
 import { DOGS, DogPicture } from '@shared/dogs';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
 import { rosterOrder as sharedRosterOrder } from '@shared/rosterOrder';
 import type { Binding, ControlRow } from '@shared/ui/controls';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
-import { Logo, MenuButton, Overlay, PauseMenu, Screen, SettingsButton, TitleBackdrop } from '@shared/ui/kit';
+import { Logo, MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { Droplets, HelpCircle, Lock, Map as MapIcon, MonitorPlay, ScanEye, Trophy } from 'lucide-react';
+import { Droplets, Lock, Map as MapIcon, Trophy } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ALL_CHARACTER_IDS, CHARACTERS, charactersFor } from '../engine/characters';
 import { TONIC_DAMAGE, TONIC_MAX, TONIC_SPEED } from '../engine/constants';
@@ -59,7 +58,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         ))}
       </ul>
       <ControlsHelp />
-      <MenuButton primary autoFocus back onClick={onClose}>
+      <MenuButton primary autoFocus back onClick={onClose} icon="done">
         {t.gotIt}
       </MenuButton>
     </Overlay>
@@ -108,7 +107,6 @@ export function Title({
 }) {
   const t = useTranslation(metralhadoresText).title;
   const controls = useTranslation(metralhadoresText).controls;
-  const demo = useTranslation(DEMO_TEXT);
   const [confirm, setConfirm] = useState(false);
   return (
     <Screen className="relative isolate justify-end pb-10 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:pb-4">
@@ -140,26 +138,12 @@ export function Title({
             <Trophy className="size-5" aria-hidden="true" /> {t.trophies}
           </span>
         </MenuButton>
-        <div className="flex flex-wrap justify-center gap-2">
-          <MenuButton onClick={onHowTo}>
-            <span className="inline-flex items-center gap-1.5">
-              <HelpCircle className="size-4" aria-hidden="true" /> {t.howToPlay}
-            </span>
-          </MenuButton>
-          <MenuButton onClick={onDemo}>
-            <span className="inline-flex items-center gap-1.5">
-              <MonitorPlay className="size-4" aria-hidden="true" /> {demo.button}
-            </span>
-          </MenuButton>
-          <SettingsButton onClick={onSettings} />
-          {debugTools && (
-            <MenuButton onClick={onInspector}>
-              <span className="inline-flex items-center gap-1.5">
-                <ScanEye className="size-4" aria-hidden="true" /> {t.sprites}
-              </span>
-            </MenuButton>
-          )}
-        </div>
+        <TitleExtras
+          onHowTo={onHowTo}
+          onDemo={onDemo}
+          onSettings={onSettings}
+          onSprites={debugTools ? onInspector : undefined}
+        />
       </nav>
       <ControlsLine
         move={{ label: controls.move, touch: controls.moveTouch }}
@@ -354,10 +338,10 @@ export function CharacterSelect({
         </div>
       </div>
       <div ref={actions} className="flex flex-wrap justify-center gap-2">
-        <MenuButton back onClick={onBack}>
+        <MenuButton back onClick={onBack} icon="back">
           {t.back}
         </MenuButton>
-        <MenuButton primary onClick={onNext}>
+        <MenuButton primary onClick={onNext} icon={horde ? 'fight' : 'play'}>
           {horde ? t.fight : t.go}
         </MenuButton>
       </div>
@@ -497,14 +481,14 @@ export function StageClearOverlay({
       {outcome.newBest && <p className="font-display font-black text-amber-300">{t.newBest}</p>}
       <div className="flex flex-wrap justify-center gap-2">
         {hasNext && (
-          <MenuButton primary autoFocus onClick={onNext}>
+          <MenuButton primary autoFocus onClick={onNext} icon="next">
             {t.next}
           </MenuButton>
         )}
-        <MenuButton primary={!hasNext} autoFocus={!hasNext} onClick={onReplay}>
+        <MenuButton primary={!hasNext} autoFocus={!hasNext} onClick={onReplay} icon="retry">
           {t.replay}
         </MenuButton>
-        <MenuButton back onClick={onStages}>
+        <MenuButton back onClick={onStages} icon={horde ? 'trophies' : 'map'}>
           {horde ? t.trophies : t.stages}
         </MenuButton>
       </div>
@@ -534,10 +518,10 @@ export function GameOverOverlay({
       {checkpoint && <p className="text-sm font-bold text-accent-bright">{t.checkpoint}</p>}
       <KillTally kills={kills} />
       <div className="flex flex-wrap justify-center gap-2">
-        <MenuButton primary autoFocus onClick={onRetry}>
+        <MenuButton primary autoFocus onClick={onRetry} icon="retry">
           {t.retry}
         </MenuButton>
-        <MenuButton back onClick={onStages}>
+        <MenuButton back onClick={onStages} icon={horde ? 'trophies' : 'map'}>
           {horde ? t.trophies : t.stages}
         </MenuButton>
       </div>
@@ -567,7 +551,7 @@ export function VictoryOverlay({ onContinue }: { onContinue: () => void }) {
           </div>
         ))}
       </div>
-      <MenuButton primary autoFocus onClick={onContinue}>
+      <MenuButton primary autoFocus onClick={onContinue} icon="next">
         {t.continue}
       </MenuButton>
     </Overlay>

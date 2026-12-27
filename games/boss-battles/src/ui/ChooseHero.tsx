@@ -88,7 +88,7 @@ export function SwapHero({
           );
         })}
       </div>
-      <MenuButton back onClick={onClose}>
+      <MenuButton back onClick={onClose} icon="close">
         {t.close}
       </MenuButton>
     </Overlay>

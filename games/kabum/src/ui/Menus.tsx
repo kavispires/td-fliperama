@@ -1,22 +1,8 @@
-import { DEMO_TEXT } from '@shared/demo';
 import { type Language, useLanguage, useTranslation } from '@shared/i18n';
 import { type Binding, ButtonPrompt, ControlsLine, ControlsTable } from '@shared/ui/controls';
-import { MenuButton, Overlay, PauseMenu, Screen, SettingsButton, TitleBackdrop } from '@shared/ui/kit';
+import { MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
 import clsx from 'clsx';
-import {
-  ArrowRight,
-  Bomb,
-  Coins,
-  Crown,
-  HelpCircle,
-  Home,
-  Image,
-  Lock,
-  Map as MapIcon,
-  MonitorPlay,
-  RotateCcw,
-  Trophy,
-} from 'lucide-react';
+import { ArrowRight, Bomb, Coins, Crown, Lock, Map as MapIcon, Trophy } from 'lucide-react';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { ARENA_IDS } from '../engine/arenas';
 import {
@@ -65,7 +51,6 @@ export function TitleScreen(props: TitleProps) {
   const { save, player, modes, campaignComplete, onStart, onHowTo, onSettings, onReset, onSprites } = props;
   const controls = useKabumControls();
   const t = useTranslation(kabumText).title;
-  const demo = useTranslation(DEMO_TEXT);
   const language = useLanguage();
   const [confirmReset, setConfirmReset] = useState(false);
   const bestCoins = Math.max(0, ...Object.values(save.stats.bestCoins));
@@ -95,7 +80,7 @@ export function TitleScreen(props: TitleProps) {
             </span>
           </span>
         </MenuButton>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-3">
           {(
             [
               ['battle', t.battle, Bomb, BATTLE_UNLOCK_STAGE],
@@ -108,7 +93,6 @@ export function TitleScreen(props: TitleProps) {
                 key={mode}
                 disabled={locked}
                 onClick={() => onStart(mode)}
-                className="px-2! text-base!"
                 describedBy={locked ? `kabum-lock-${mode}` : undefined}
               >
                 <span className="flex flex-col items-center leading-tight">
@@ -133,26 +117,7 @@ export function TitleScreen(props: TitleProps) {
             );
           })}
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          <MenuButton onClick={onHowTo} className="px-2! text-sm!">
-            <span className="inline-flex items-center gap-1.5">
-              <HelpCircle className="size-4" aria-hidden="true" /> {t.howToPlay}
-            </span>
-          </MenuButton>
-          <MenuButton onClick={props.onDemo} className="px-2! text-sm!">
-            <span className="inline-flex items-center gap-1.5">
-              <MonitorPlay className="size-4" aria-hidden="true" /> {demo.button}
-            </span>
-          </MenuButton>
-          <SettingsButton onClick={onSettings} className="px-2! text-sm!" />
-        </div>
-        {onSprites && (
-          <MenuButton onClick={onSprites} className="py-1.5! text-sm!">
-            <span className="inline-flex items-center gap-1.5">
-              <Image className="size-4" aria-hidden="true" /> {t.sprites}
-            </span>
-          </MenuButton>
-        )}
+        <TitleExtras onHowTo={onHowTo} onDemo={props.onDemo} onSettings={onSettings} onSprites={onSprites} />
       </div>
       <dl className="flex flex-wrap justify-center gap-x-5 gap-y-1 rounded-2xl border border-white/10 bg-ink/70 px-4 py-2 text-sm backdrop-blur-sm">
         {stats.map(([label, value]) => (
@@ -312,17 +277,13 @@ export function PhaseOverlay(props: OverlayProps) {
                 </MenuButton>
               ) : (
                 !campaign.won && (
-                  <MenuButton primary autoFocus onClick={onRestart}>
-                    <span className="inline-flex items-center gap-2">
-                      <RotateCcw className="size-4" aria-hidden="true" /> {c.retry}
-                    </span>
+                  <MenuButton icon="retry" primary autoFocus onClick={onRestart}>
+                    {c.retry}
                   </MenuButton>
                 )
               )}
-              <MenuButton back primary={campaign.won && !campaign.onNext} onClick={campaign.onMap}>
-                <span className="inline-flex items-center gap-2">
-                  <MapIcon className="size-4" aria-hidden="true" /> {c.map}
-                </span>
+              <MenuButton icon="map" back primary={campaign.won && !campaign.onNext} onClick={campaign.onMap}>
+                {c.map}
               </MenuButton>
             </div>
           </Overlay>
@@ -340,15 +301,11 @@ export function PhaseOverlay(props: OverlayProps) {
           )}
           <ResultsTable hud={hud} stats={stats} />
           <div className="flex flex-wrap justify-center gap-2">
-            <MenuButton primary autoFocus onClick={onRestart}>
-              <span className="inline-flex items-center gap-2">
-                <RotateCcw className="size-4" aria-hidden="true" /> {t.rematch}
-              </span>
+            <MenuButton icon="retry" primary autoFocus onClick={onRestart}>
+              {t.rematch}
             </MenuButton>
-            <MenuButton back onClick={onMenu}>
-              <span className="inline-flex items-center gap-2">
-                <Home className="size-4" aria-hidden="true" /> {t.menu}
-              </span>
+            <MenuButton icon="home" back onClick={onMenu}>
+              {t.menu}
             </MenuButton>
           </div>
         </Overlay>
@@ -553,7 +510,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <div className="mt-5 text-right">
-        <MenuButton primary autoFocus back onClick={onClose}>
+        <MenuButton primary autoFocus back onClick={onClose} icon="done">
           {t.done}
         </MenuButton>
       </div>

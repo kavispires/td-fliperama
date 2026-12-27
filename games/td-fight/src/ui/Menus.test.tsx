@@ -36,8 +36,10 @@ function LostWithGamepad({ onPrimary }: { onPrimary: () => void }) {
       won={false}
       title="Marcelo wins"
       primaryLabel="Retry"
+      primaryIcon="retry"
       onPrimary={onPrimary}
       secondaryLabel="Menu"
+      secondaryIcon="home"
       onSecondary={vi.fn()}
     />
   );

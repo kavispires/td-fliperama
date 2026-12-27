@@ -1,10 +1,9 @@
-import { DEMO_TEXT } from '@shared/demo';
 import { DOGS, DogPicture } from '@shared/dogs';
 import { useTranslation } from '@shared/i18n';
 import type { Binding, ControlRow } from '@shared/ui/controls';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
-import { MenuButton, Overlay, PauseMenu, Screen, SettingsButton, TitleBackdrop } from '@shared/ui/kit';
-import { HelpCircle, Map as MapIcon, MonitorPlay, ScanEye, Star, Swords } from 'lucide-react';
+import { MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
+import { Map as MapIcon, Star, Swords } from 'lucide-react';
 import { useState } from 'react';
 import { CHARACTERS, regularIds } from '../engine/characters';
 import type { ClearOutcome } from '../engine/overworld';
@@ -48,7 +47,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         ))}
       </ul>
       <ControlsHelp />
-      <MenuButton primary autoFocus back onClick={onClose}>
+      <MenuButton primary autoFocus back onClick={onClose} icon="done">
         {t.gotIt}
       </MenuButton>
     </Overlay>
@@ -80,7 +79,6 @@ export function Title({
 }) {
   const t = useTranslation(bossBattlesText).title;
   const controls = useTranslation(bossBattlesText).controls;
-  const demo = useTranslation(DEMO_TEXT);
   const [confirm, setConfirm] = useState(false);
   const cleared = save.clearedBossIds.length + (save.bossDefeated ? 1 : 0);
   const total = regularIds(save.rosterMode).length;
@@ -105,26 +103,12 @@ export function Title({
             <Swords className="size-5" aria-hidden="true" /> {t.freeBattle}
           </span>
         </MenuButton>
-        <div className="flex flex-wrap justify-center gap-2">
-          <MenuButton onClick={onHowTo}>
-            <span className="inline-flex items-center gap-1.5">
-              <HelpCircle className="size-4" aria-hidden="true" /> {t.howToPlay}
-            </span>
-          </MenuButton>
-          <MenuButton onClick={onDemo}>
-            <span className="inline-flex items-center gap-1.5">
-              <MonitorPlay className="size-4" aria-hidden="true" /> {demo.button}
-            </span>
-          </MenuButton>
-          <SettingsButton onClick={onSettings} />
-          {debugTools && (
-            <MenuButton onClick={onInspector}>
-              <span className="inline-flex items-center gap-1.5">
-                <ScanEye className="size-4" aria-hidden="true" /> {t.sprites}
-              </span>
-            </MenuButton>
-          )}
-        </div>
+        <TitleExtras
+          onHowTo={onHowTo}
+          onDemo={onDemo}
+          onSettings={onSettings}
+          onSprites={debugTools ? onInspector : undefined}
+        />
       </nav>
       <ControlsLine
         move={{ label: controls.move, touch: controls.moveTouch }}
@@ -217,7 +201,7 @@ export function RecruitOverlay({
       <p className="font-mono text-sm text-white/80 tabular-nums">
         {t.time(Math.floor(time))} · {t.score(score)}
       </p>
-      <MenuButton primary autoFocus onClick={onContinue}>
+      <MenuButton primary autoFocus onClick={onContinue} icon="next">
         {t.continue}
       </MenuButton>
     </Overlay>
@@ -246,14 +230,14 @@ export function DefeatOverlay({
       <p className="text-white/80">{t.body(CHARACTERS[bossId].name)}</p>
       <div className="grid w-full gap-2">
         {canRetryPhase4 && (
-          <MenuButton primary autoFocus onClick={onRetryPhase4}>
+          <MenuButton primary autoFocus onClick={onRetryPhase4} icon="retry">
             {t.retryPhase4}
           </MenuButton>
         )}
-        <MenuButton primary={!canRetryPhase4} autoFocus={!canRetryPhase4} onClick={onRetry}>
+        <MenuButton primary={!canRetryPhase4} autoFocus={!canRetryPhase4} onClick={onRetry} icon="retry">
           {t.retry}
         </MenuButton>
-        <MenuButton back onClick={onQuit}>
+        <MenuButton back onClick={onQuit} icon={quitLabel ? 'fight' : 'map'}>
           {quitLabel ?? t.overworld}
         </MenuButton>
       </div>
@@ -283,7 +267,7 @@ export function GameComplete({ stars, onContinue }: { stars: number; onContinue:
       <p className="inline-flex items-center gap-2 font-display font-black text-amber-300">
         <Star className="size-5 fill-current" aria-hidden="true" /> {t.stars(stars)}
       </p>
-      <MenuButton primary autoFocus onClick={onContinue}>
+      <MenuButton primary autoFocus onClick={onContinue} icon="next">
         {t.continue}
       </MenuButton>
     </Overlay>
@@ -313,10 +297,10 @@ export function FreeWinOverlay({
         {text.recruit.time(Math.floor(time))} · {text.recruit.score(score)}
       </p>
       <div className="grid w-full gap-2">
-        <MenuButton primary autoFocus onClick={onAgain}>
+        <MenuButton primary autoFocus onClick={onAgain} icon="retry">
           {text.free.again}
         </MenuButton>
-        <MenuButton back onClick={onBack}>
+        <MenuButton back onClick={onBack} icon="fight">
           {text.free.another}
         </MenuButton>
       </div>

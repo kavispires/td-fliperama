@@ -1,19 +1,10 @@
-import { DEMO_TEXT } from '@shared/demo';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
 import { rosterOrder } from '@shared/rosterOrder';
 import { type Binding, ControlsLine, ControlsTable } from '@shared/ui/controls';
-import { MenuButton, Overlay, PauseMenu, Screen, SettingsButton, TitleBackdrop } from '@shared/ui/kit';
+import { MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
 import clsx from 'clsx';
-import {
-  HelpCircle,
-  Home,
-  Infinity as InfinityIcon,
-  MonitorPlay,
-  Play,
-  RotateCcw,
-  Trophy,
-} from 'lucide-react';
+import { Infinity as InfinityIcon, Play, Trophy } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   activeLook,
@@ -165,7 +156,6 @@ export function TitleScreen({
 }: TitleProps) {
   const controls = useBiaControls();
   const t = useTranslation(biaPopText).title;
-  const demo = useTranslation(DEMO_TEXT);
   const language = useLanguage();
   const number = useNumber();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -213,19 +203,7 @@ export function TitleScreen({
             <InfinityIcon className="size-5" aria-hidden="true" /> {t.panic}
           </span>
         </MenuButton>
-        <div className="grid grid-cols-3 gap-3">
-          <MenuButton onClick={onHowTo} className="px-2! text-sm!">
-            <span className="inline-flex items-center gap-1.5">
-              <HelpCircle className="size-4" aria-hidden="true" /> {t.howToPlay}
-            </span>
-          </MenuButton>
-          <MenuButton onClick={onDemo} className="px-2! text-sm!">
-            <span className="inline-flex items-center gap-1.5">
-              <MonitorPlay className="size-4" aria-hidden="true" /> {demo.button}
-            </span>
-          </MenuButton>
-          <SettingsButton onClick={onSettings} className="px-2! text-sm!" />
-        </div>
+        <TitleExtras onHowTo={onHowTo} onDemo={onDemo} onSettings={onSettings} />
       </div>
       <dl className="flex flex-wrap justify-center gap-x-5 gap-y-1 rounded-2xl border border-white/10 bg-ink/70 px-4 py-2 text-sm backdrop-blur-sm">
         <div className="flex items-center gap-1.5">
@@ -368,18 +346,11 @@ export function PhaseOverlay({
             </p>
           )}
           <div className="flex flex-wrap justify-center gap-2">
-            <MenuButton primary autoFocus onClick={onRetry}>
-              <span className="inline-flex items-center gap-2">
-                <RotateCcw className="size-4" aria-hidden="true" />
-                {hud.phase === 'game_over' && hud.mode === 'tour'
-                  ? t.continueFrom(hud.stageCode)
-                  : t.playAgain}
-              </span>
+            <MenuButton icon="retry" primary autoFocus onClick={onRetry}>
+              {hud.phase === 'game_over' && hud.mode === 'tour' ? t.continueFrom(hud.stageCode) : t.playAgain}
             </MenuButton>
-            <MenuButton back onClick={onMenu}>
-              <span className="inline-flex items-center gap-2">
-                <Home className="size-4" aria-hidden="true" /> {t.menu}
-              </span>
+            <MenuButton icon="home" back onClick={onMenu}>
+              {t.menu}
             </MenuButton>
           </div>
         </Overlay>
@@ -472,7 +443,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <div className="mt-5 text-right">
-        <MenuButton primary autoFocus back onClick={onClose}>
+        <MenuButton primary autoFocus back onClick={onClose} icon="done">
           {t.done}
         </MenuButton>
       </div>

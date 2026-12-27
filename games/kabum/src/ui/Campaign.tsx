@@ -3,7 +3,7 @@ import type { RosterMode } from '@shared/rosterMode';
 import { rosterOrder } from '@shared/rosterOrder';
 import { MenuButton, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { ArrowLeft, Bomb, Coins, Crown, Play, Star } from 'lucide-react';
+import { Bomb, Coins, Crown, Star } from 'lucide-react';
 import {
   type CampaignRoster,
   firstArenaStage,
@@ -191,10 +191,8 @@ export function CampaignMap({ player, cleared, unlockAll, onPlay, onBack }: MapP
           );
         })}
       </ol>
-      <MenuButton back onClick={onBack}>
-        <span className="inline-flex items-center gap-2">
-          <ArrowLeft className="size-4" aria-hidden="true" /> {t.back}
-        </span>
+      <MenuButton icon="back" back onClick={onBack}>
+        {t.back}
       </MenuButton>
     </Screen>
   );
@@ -430,15 +428,11 @@ export function StageIntro({
         )}
         {stage === 1 && <p className="text-xs text-white/60">{t.yourStats}</p>}
         <div className="mt-1 flex flex-wrap justify-center gap-3">
-          <MenuButton back onClick={onBack}>
-            <span className="inline-flex items-center gap-2">
-              <ArrowLeft className="size-4" aria-hidden="true" /> {t.map}
-            </span>
+          <MenuButton icon="map" back onClick={onBack}>
+            {t.map}
           </MenuButton>
-          <MenuButton primary autoFocus onClick={onPlay}>
-            <span className="inline-flex items-center gap-2">
-              <Play className="size-4" aria-hidden="true" /> {t.play}
-            </span>
+          <MenuButton icon="play" primary autoFocus onClick={onPlay}>
+            {t.play}
           </MenuButton>
         </div>
       </article>

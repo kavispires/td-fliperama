@@ -576,6 +576,7 @@ function TdKart() {
         if (gp.race + 1 < GP_RACES) {
           actions.push({
             label: r.nextRace,
+            icon: 'next',
             primary: true,
             onClick: () => {
               const next = { cup: gp.cup, race: gp.race + 1, standings };
@@ -585,6 +586,7 @@ function TdKart() {
         } else {
           actions.push({
             label: r.cupResults,
+            icon: 'trophies',
             primary: true,
             onClick: () => {
               const place = standings.findIndex((s) => s.racerId === config.playerRacer) + 1;
@@ -599,9 +601,14 @@ function TdKart() {
           });
         }
       } else {
-        actions.push({ label: r.retry, primary: true, onClick: () => launch({ ...config }, gp) });
+        actions.push({
+          label: r.retry,
+          icon: 'retry',
+          primary: true,
+          onClick: () => launch({ ...config }, gp),
+        });
       }
-      actions.push({ label: r.quit, back: true, onClick: toSetup });
+      actions.push({ label: r.quit, icon: 'quit', back: true, onClick: toSetup });
     } else {
       if (config.mode === 'time_trial') {
         heading = r.trialTitle;
@@ -631,9 +638,14 @@ function TdKart() {
           <p className="font-display text-xl font-black text-white/80">{r.bossLose(boss)}</p>
         );
       }
-      actions.push({ label: r.raceAgain, primary: true, onClick: () => launch({ ...config }, null) });
-      actions.push({ label: r.changeSetup, onClick: toSetup });
-      actions.push({ label: r.quit, back: true, onClick: toTitle });
+      actions.push({
+        label: r.raceAgain,
+        icon: 'retry',
+        primary: true,
+        onClick: () => launch({ ...config }, null),
+      });
+      actions.push({ label: r.changeSetup, icon: 'back', onClick: toSetup });
+      actions.push({ label: r.quit, icon: 'quit', back: true, onClick: toTitle });
     }
     overlay = (
       <ResultsOverlay

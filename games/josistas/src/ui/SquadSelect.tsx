@@ -3,7 +3,7 @@ import { useRosterMode } from '@shared/rosterMode';
 import { rosterOrder } from '@shared/rosterOrder';
 import { Logo, MenuButton, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { ArrowLeft, Crown, Lock, Play } from 'lucide-react';
+import { Crown, Lock } from 'lucide-react';
 import { type CupRun, cupDef } from '../engine/cups';
 import { BOSS_ID, JOSISTAS, playableIds, ROOKIE } from '../engine/josistas';
 import { canStartMatch, type Roster, SQUAD_SIZE, tableSeats } from '../engine/roster';
@@ -164,15 +164,11 @@ export function SquadSelect({
         })}
       </ul>
       <div className="flex flex-wrap justify-center gap-3">
-        <MenuButton back onClick={onBack}>
-          <span className="inline-flex items-center gap-2">
-            <ArrowLeft className="size-4" aria-hidden="true" /> {t.back}
-          </span>
+        <MenuButton icon="back" back onClick={onBack}>
+          {t.back}
         </MenuButton>
-        <MenuButton primary autoFocus disabled={!ready} onClick={onStart}>
-          <span className="inline-flex items-center gap-2">
-            <Play className="size-4" aria-hidden="true" /> {t.start}
-          </span>
+        <MenuButton icon="play" primary autoFocus disabled={!ready} onClick={onStart}>
+          {t.start}
         </MenuButton>
       </div>
     </Screen>

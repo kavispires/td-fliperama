@@ -119,7 +119,7 @@ export function SpriteInspector({ onClose }: { onClose: () => void }) {
       <div className="max-h-[60dvh] w-full overflow-auto">
         <canvas ref={ref} className="pixelated mx-auto max-w-full" />
       </div>
-      <MenuButton primary autoFocus back onClick={onClose}>
+      <MenuButton primary autoFocus back onClick={onClose} icon="back">
         {t.back}
       </MenuButton>
     </Overlay>

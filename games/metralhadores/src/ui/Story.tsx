@@ -1,7 +1,7 @@
 import { useTranslation } from '@shared/i18n';
 import { MenuButton, Overlay } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { ArrowLeft, Play } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useState } from 'react';
 import { metralhadoresText } from '../i18n/text';
 import { SheetCell } from './SheetCell';
@@ -67,15 +67,13 @@ export function StorySlides({
           )}
         </MenuButton>
         {!last && (
-          <MenuButton back onClick={() => setIndex(story.slides.length - 1)}>
+          <MenuButton icon="skip" back onClick={() => setIndex(story.slides.length - 1)}>
             {t.skip}
           </MenuButton>
         )}
         {last && beforeStage && onBack && (
-          <MenuButton back onClick={onBack}>
-            <span className="inline-flex items-center gap-2">
-              <ArrowLeft className="size-4" aria-hidden="true" /> {t.back}
-            </span>
+          <MenuButton icon="back" back onClick={onBack}>
+            {t.back}
           </MenuButton>
         )}
       </div>

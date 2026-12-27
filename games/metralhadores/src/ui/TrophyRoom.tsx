@@ -241,7 +241,7 @@ export function TrophyRoom({
         </div>
       </div>
       <div className="flex flex-wrap justify-center gap-2">
-        <MenuButton back onClick={onBack}>
+        <MenuButton back onClick={onBack} icon="back">
           {t.back}
         </MenuButton>
         <MenuButton disabled={!beaten.length} onClick={() => onPick(all ? [] : beaten)}>

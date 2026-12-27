@@ -3,11 +3,68 @@
  * tokens (see theme.css), so each game keeps its own primary colour.
  */
 import clsx from 'clsx';
-import { LogOut, Play, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  FastForward,
+  HelpCircle,
+  Home,
+  LogOut,
+  Map as MapIcon,
+  MonitorPlay,
+  Play,
+  RotateCcw,
+  ScanEye,
+  Settings,
+  Swords,
+  Trophy,
+  Users,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { DEMO_TEXT } from '../demo';
 import { useTranslation } from '../i18n';
 import { LanguagePicker } from '../LanguagePicker';
 import { kitText } from './text';
+
+/**
+ * One icon per action, so the same action looks the same on every button in every game. Pick by meaning, not
+ * by label: "Retry", "Rematch" and "Play again" are all `retry`; "Menu" and "Title" are `home`.
+ */
+export const ACTION_ICONS = {
+  /** Back to the previous screen. */
+  back: ArrowLeft,
+  /** Next, Continue. */
+  next: ArrowRight,
+  /** Start, Go, Resume. */
+  play: Play,
+  /** Retry, Restart, Rematch, Play again. */
+  retry: RotateCcw,
+  /** A campaign map, or back to it. */
+  map: MapIcon,
+  /** The game's title screen (Menu, Title). */
+  home: Home,
+  /** Leave a run or match (Quit). */
+  quit: LogOut,
+  /** Into a fight. */
+  fight: Swords,
+  /** Change hero or squad. */
+  swap: Users,
+  trophies: Trophy,
+  skip: FastForward,
+  /** Done, Got it: dismiss after reading or setting. */
+  done: Check,
+  /** Close a panel without a decision. */
+  close: X,
+  settings: Settings,
+  howTo: HelpCircle,
+  demo: MonitorPlay,
+  sprites: ScanEye,
+} as const;
+export type ActionIcon = keyof typeof ACTION_ICONS;
 
 export function MenuButton({
   children,
@@ -18,6 +75,7 @@ export function MenuButton({
   back,
   disabled,
   describedBy,
+  icon,
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -27,7 +85,10 @@ export function MenuButton({
   back?: boolean;
   disabled?: boolean;
   describedBy?: string;
+  /** The action's standard icon, shown before the label. */
+  icon?: ActionIcon;
 }) {
+  const Icon = icon ? ACTION_ICONS[icon] : undefined;
   return (
     <button
       type="button"
@@ -46,7 +107,13 @@ export function MenuButton({
         className,
       )}
     >
-      {children}
+      {Icon ? (
+        <span className="inline-flex items-center gap-1.5">
+          <Icon className="size-4 shrink-0" aria-hidden="true" /> {children}
+        </span>
+      ) : (
+        children
+      )}
     </button>
   );
 }
@@ -258,7 +325,7 @@ export function SettingsModal({
       </section>
       {children}
       <div className="mt-5 text-right">
-        <MenuButton primary autoFocus back onClick={onClose}>
+        <MenuButton primary autoFocus back icon="done" onClick={onClose}>
           {t.done}
         </MenuButton>
       </div>
@@ -269,11 +336,52 @@ export function SettingsModal({
 export function SettingsButton({ onClick, className }: { onClick: () => void; className?: string }) {
   const t = useTranslation(kitText).settings;
   return (
-    <MenuButton onClick={onClick} className={className}>
-      <span className="inline-flex items-center gap-1.5">
-        <Settings className="size-4" aria-hidden="true" /> {t.title}
-      </span>
+    <MenuButton icon="settings" onClick={onClick} className={className}>
+      {t.title}
     </MenuButton>
+  );
+}
+
+const TITLE_EXTRA = 'px-2! text-sm!';
+
+/**
+ * The title screen's last row, the same in every game: How to play · Demo · Settings, then the secret Sprites
+ * inspector (debug builds only). The game's own modes go above it, one per line.
+ */
+export function TitleExtras({
+  onHowTo,
+  onDemo,
+  onSettings,
+  onSprites,
+  className,
+}: {
+  onHowTo: () => void;
+  onDemo: () => void;
+  onSettings: () => void;
+  onSprites?: () => void;
+  className?: string;
+}) {
+  const t = useTranslation(kitText).title;
+  const demo = useTranslation(DEMO_TEXT);
+  return (
+    <div className={clsx('grid grid-cols-3 gap-2', onSprites && 'sm:grid-cols-4', className)}>
+      <MenuButton icon="howTo" onClick={onHowTo} className={TITLE_EXTRA}>
+        {t.howToPlay}
+      </MenuButton>
+      <MenuButton icon="demo" onClick={onDemo} className={TITLE_EXTRA}>
+        {demo.button}
+      </MenuButton>
+      <SettingsButton onClick={onSettings} className={TITLE_EXTRA} />
+      {onSprites && (
+        <MenuButton
+          icon="sprites"
+          onClick={onSprites}
+          className={clsx(TITLE_EXTRA, 'col-span-3 sm:col-span-1')}
+        >
+          {t.sprites}
+        </MenuButton>
+      )}
+    </div>
   );
 }
 
@@ -321,22 +429,16 @@ export function PauseMenu({
         </div>
       )}
       <div className="flex w-full flex-wrap justify-center gap-2">
-        <MenuButton primary autoFocus back onClick={onResume} className={PAUSE_BUTTON}>
-          <span className="inline-flex items-center gap-1.5">
-            <Play className="size-4" aria-hidden="true" /> {t.resume}
-          </span>
+        <MenuButton primary autoFocus back icon="play" onClick={onResume} className={PAUSE_BUTTON}>
+          {t.resume}
         </MenuButton>
         {onRestart && (
-          <MenuButton onClick={onRestart} className={PAUSE_BUTTON}>
-            <span className="inline-flex items-center gap-1.5">
-              <RotateCcw className="size-4" aria-hidden="true" /> {t.restart}
-            </span>
+          <MenuButton icon="retry" onClick={onRestart} className={PAUSE_BUTTON}>
+            {t.restart}
           </MenuButton>
         )}
-        <MenuButton onClick={onQuit} className={PAUSE_BUTTON}>
-          <span className="inline-flex items-center gap-1.5">
-            <LogOut className="size-4" aria-hidden="true" /> {t.quit}
-          </span>
+        <MenuButton icon="quit" onClick={onQuit} className={PAUSE_BUTTON}>
+          {t.quit}
         </MenuButton>
       </div>
     </Overlay>

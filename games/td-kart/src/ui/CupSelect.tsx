@@ -248,10 +248,10 @@ export function CupSelect({
           <RacerProfile id={setup.racer} />
         </section>
         <div className="flex gap-3">
-          <MenuButton back onClick={onBack}>
+          <MenuButton back onClick={onBack} icon="back">
             {t.back}
           </MenuButton>
-          <MenuButton primary autoFocus onClick={() => setStep('race')}>
+          <MenuButton icon="next" primary autoFocus onClick={() => setStep('race')}>
             {t.next}
           </MenuButton>
         </div>
@@ -360,10 +360,10 @@ export function CupSelect({
       )}
 
       <div className="flex gap-3">
-        <MenuButton back onClick={() => setStep('racer')}>
+        <MenuButton icon="back" back onClick={() => setStep('racer')}>
           {t.back}
         </MenuButton>
-        <MenuButton primary autoFocus disabled={!canStart} onClick={onStart}>
+        <MenuButton primary autoFocus disabled={!canStart} onClick={onStart} icon="play">
           {t.start}
         </MenuButton>
       </div>
