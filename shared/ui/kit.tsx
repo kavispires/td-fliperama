@@ -6,6 +6,7 @@ import clsx from 'clsx';
 import { LogOut, Play, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from '../i18n';
+import { LanguagePicker } from '../LanguagePicker';
 import { kitText } from './text';
 
 export function MenuButton({
@@ -193,7 +194,7 @@ function VolumeControls({ levels, onVolume }: { levels: AudioPreferences; onVolu
   );
 }
 
-/** Audio settings in a modal dialog; `children` adds the game's own sections below. */
+/** Audio and language settings in a modal dialog; `children` adds the game's own sections below. */
 export function SettingsModal({
   preferences,
   onToggleMute,
@@ -248,6 +249,12 @@ export function SettingsModal({
           {t.mute}
         </button>
         <VolumeControls levels={preferences} onVolume={onVolume} />
+      </section>
+      <section className="mt-4 grid gap-2" aria-labelledby="settings-language">
+        <h3 id="settings-language" className="font-display text-lg font-bold">
+          {t.language}
+        </h3>
+        <LanguagePicker />
       </section>
       {children}
       <div className="mt-5 text-right">

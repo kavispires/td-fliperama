@@ -318,6 +318,10 @@ describe('Settings', () => {
         // The example: the player's LP special (Kavis by default) and the motion it replaces.
         expect(dialog.getByText('Sound Wave')).toBeTruthy();
         expect(dialog.getByText('(instead of ↓ ↓ → + LP)')).toBeTruthy();
+        fireEvent.click(dialog.getByRole('button', { name: 'Português (Brasil)' }));
+        expect(screen.getByRole('dialog', { name: 'Opções' })).toBeTruthy();
+        expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('pt');
+        fireEvent.click(dialog.getByRole('button', { name: 'English' }));
         fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
         expect(onVolume.mock.calls).toEqual([
           ['musicVolume', 35],

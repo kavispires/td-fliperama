@@ -8,6 +8,7 @@ const en = {
     music: 'Music',
     effects: 'Effects',
     volume: (channel: string) => `${channel} volume`,
+    language: 'Language',
     done: 'Done',
   },
   pause: {
@@ -29,6 +30,7 @@ export const kitText: Localized<typeof en> = {
       music: 'Música',
       effects: 'Efeitos',
       volume: (channel) => `Volume: ${channel.toLowerCase()}`,
+      language: 'Idioma',
       done: 'Pronto',
     },
     pause: {
