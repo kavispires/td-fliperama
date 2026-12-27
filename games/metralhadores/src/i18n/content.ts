@@ -53,7 +53,7 @@ const GUNS: Record<Language, Record<CharacterId, { name: string; quirk: string }
     flaviane: { name: 'Fuzil de Assalto', quirk: 'Carabina-garrafa térmica atirando grãos de café quentes.' },
     maris: {
       name: 'Submetralhadoras Duplas',
-      quirk: 'Duas pistolas automáticas. +20% de velocidade e esquiva rápida.',
+      quirk: 'Duas pistolas automáticas. +20% de corrida e esquiva rápida.',
     },
     didigo: { name: 'Tri-Escopeta', quirk: 'Cano de benjamim com três pinos: rajada larga de 3 bagos.' },
     bia: { name: 'Canhão de Confete', quirk: 'Rajada circense de quatro estrelas de confete que estouram.' },
@@ -68,11 +68,11 @@ const GUNS: Record<Language, Record<CharacterId, { name: string; quirk: string }
     alessia: { name: 'Lança-Granadas', quirk: 'Bolas de futebol que explodem no segundo quique.' },
     liana: {
       name: 'Lança-Chiclete',
-      quirk: 'Chicletes rápidos que ricocheteiam em mais dois mutantes. +15% de velocidade, esquiva rápida.',
+      quirk: 'Chicletes rápidos que ricocheteiam em mais dois mutantes. +15% de corrida, esquiva rápida.',
     },
     mateus: {
       name: 'Metralhadora Giratória',
-      quirk: 'Mangueira de balas com muito empurrão. -15% de velocidade, esquiva lenta.',
+      quirk: 'Mangueira de balas com muito empurrão. -15% de corrida, esquiva lenta.',
     },
   },
 };

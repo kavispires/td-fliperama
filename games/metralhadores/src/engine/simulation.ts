@@ -132,7 +132,10 @@ export function createGame(config: GameConfig): GameState {
     crateSpawned: false,
     tonicPending: !!config.tonicBottle,
     goArrow: 0,
-    player: createPlayer(config.characterId, config.tonicLevel),
+    player: createPlayer(
+      config.characterId,
+      (config.tonicLevel ?? 0) + (config.checkpoint && config.tonicDrunk ? 1 : 0),
+    ),
     ...makePools(),
     cage: blankCage(),
     bossSlot: -1,
@@ -148,9 +151,28 @@ export function createGame(config: GameConfig): GameState {
     nextId: 1,
     events: [],
   };
+  if (config.checkpoint && !stage.horde) skipToLastLock(s);
   nextSegment(s);
   emit(s, { type: 'stage_start', stageIndex: stage.index });
   return s;
+}
+
+/** Puts the friend where the stage's pushes end, so `nextSegment` opens its last lock (the final NO ESCAPE!). */
+function skipToLastLock(s: GameState): void {
+  const { segments } = s.stage;
+  const last = segments.findLastIndex((seg) => seg.kind === 'lock');
+  if (last < 0) return;
+  let walked = 0;
+  for (const seg of segments.slice(0, last)) if (seg.kind === 'push') walked += seg.length;
+  s.player.x = PLAYER_START_X + walked;
+  s.cameraX = Math.max(0, s.player.x - CAMERA_PUSH_X);
+  s.segIndex = last - 1;
+  s.tonicPending = false;
+}
+
+/** The run ended in a campaign boss fight, so a retry can start at the checkpoint before it. */
+export function fellToBoss(s: GameState): boolean {
+  return !s.stage.horde && s.stage.segments[s.segIndex]?.kind === 'boss';
 }
 
 export function drainEvents(s: GameState): GameEvent[] {

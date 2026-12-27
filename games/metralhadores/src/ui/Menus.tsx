@@ -514,11 +514,14 @@ export function StageClearOverlay({
 
 export function GameOverOverlay({
   kills,
+  checkpoint,
   onRetry,
   onStages,
   horde,
 }: {
   kills: Partial<Record<Foe, number>>;
+  /** Lost to the boss: Try again starts at the final NO ESCAPE!. */
+  checkpoint?: boolean;
   onRetry: () => void;
   onStages: () => void;
   horde?: boolean;
@@ -528,6 +531,7 @@ export function GameOverOverlay({
     <Overlay>
       <h2 className="font-display text-3xl font-black text-red-500">{t.heading}</h2>
       <p className="text-sm text-white/80">{t.body}</p>
+      {checkpoint && <p className="text-sm font-bold text-accent-bright">{t.checkpoint}</p>}
       <KillTally kills={kills} />
       <div className="flex flex-wrap justify-center gap-2">
         <MenuButton primary autoFocus onClick={onRetry}>

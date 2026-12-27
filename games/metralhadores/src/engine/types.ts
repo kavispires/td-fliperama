@@ -417,6 +417,13 @@ export type GameConfig = {
   tonicLevel?: number;
   /** A Biotônico bottle waits in this stage (this friend hasn't drunk this stage's yet). */
   tonicBottle?: boolean;
+  /**
+   * Campaign retry after losing to the boss: start at the stage's last lock (its final NO ESCAPE!), right before
+   * the boss, instead of the beginning.
+   */
+  checkpoint?: boolean;
+  /** With `checkpoint`: the friend drank this stage's bottle before falling, so they start with it (clearing keeps it). */
+  tonicDrunk?: boolean;
   /** Trophy Room horde: fight only these mutants on `stageIndex`'s backdrop… */
   horde?: readonly EnemyKind[];
   /** …then these mini-bosses, one after another. */

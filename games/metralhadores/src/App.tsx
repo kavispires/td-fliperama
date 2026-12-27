@@ -24,6 +24,7 @@ import {
   tonicBottle,
   tonicLevel,
 } from './engine/progress';
+import { fellToBoss } from './engine/simulation';
 import { FINAL_STAGE, STAGES } from './engine/stages';
 import type { CharacterId, GameConfig, GameEvent, HudSnapshot, SaveData } from './engine/types';
 import { stageName } from './i18n/content';
@@ -82,7 +83,8 @@ type Result =
       kills: Kills;
       tonicKept?: boolean;
     }
-  | { sessionId: number; kind: 'lost'; kills: Kills };
+  /** `checkpoint`: lost to the boss, so Try again starts at the final NO ESCAPE! (`tonicDrunk`: with this stage's bottle). */
+  | { sessionId: number; kind: 'lost'; kills: Kills; checkpoint?: { tonicDrunk: boolean } };
 type Kills = Partial<Record<Foe, number>>;
 
 /** Story slides on screen: `onFinish` runs once they're done or skipped; `back` leaves before a stage. */
@@ -447,7 +449,10 @@ function Metralhadores() {
             const kills = { ...pendingKills.current };
             flushKills();
             if (e.type === 'game_over') {
-              setResult({ sessionId: session.id, kind: 'lost', kills });
+              const checkpoint = fellToBoss(state)
+                ? { tonicDrunk: state.player.tonic > (session.config.tonicLevel ?? 0) }
+                : undefined;
+              setResult({ sessionId: session.id, kind: 'lost', kills, checkpoint });
               break;
             }
             const stats = {
@@ -651,6 +656,16 @@ function Metralhadores() {
       ...runExtras(useSaveStore.getState().save, config.characterId, config.stageIndex),
       ...((session.demo || config.horde) && { tonicBottle: false }),
     });
+  // After losing to the boss, Try again starts at the stage's final NO ESCAPE! instead of the beginning.
+  const retryFromCheckpoint = (checkpoint: { tonicDrunk: boolean }) =>
+    begin({
+      ...config,
+      seed: freshSeed(),
+      ...runExtras(useSaveStore.getState().save, config.characterId, config.stageIndex),
+      tonicBottle: false,
+      checkpoint: true,
+      tonicDrunk: checkpoint.tonicDrunk,
+    });
   const horde = !!config.horde;
   const leave = () => toScreen(horde ? 'trophies' : 'map');
   let overlay = null;
@@ -686,7 +701,16 @@ function Metralhadores() {
       />
     );
   } else if (finished?.kind === 'lost') {
-    overlay = <GameOverOverlay kills={finished.kills} onRetry={retry} onStages={leave} horde={horde} />;
+    const { checkpoint } = finished;
+    overlay = (
+      <GameOverOverlay
+        kills={finished.kills}
+        checkpoint={!!checkpoint}
+        onRetry={checkpoint ? () => retryFromCheckpoint(checkpoint) : retry}
+        onStages={leave}
+        horde={horde}
+      />
+    );
   }
 
   return (

@@ -29,7 +29,8 @@ export const MAX_HP = 4;
 export const HURT_INVULN = 1.0;
 export const START_BOMBS = 2;
 export const MAX_BOMBS = 3;
-export const DASH_SPEED = 430;
+/** About 104 px per dash (473 × 0.22 s): 10% past the original 430 px/s, same duration and i-frames. */
+export const DASH_SPEED = 473;
 export const DASH_TIME = 0.22;
 /** Longer than the dash itself so a dash through a wide body never clips on the last frame (spec §11.2). */
 export const DASH_IFRAMES = 0.26;

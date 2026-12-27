@@ -3,7 +3,7 @@ import { createAutopilot } from './autopilot';
 import { damageEnemy, hurtPlayer, killEnemy, updateBullets, updateBurn } from './combat';
 import { FLOOR_Y, LOCK_MARGIN, MAX_HP, OVERCHARGE_TIME, QUEIJINHO_SHIELD, VIEW_WIDTH } from './constants';
 import { claim, makePool } from './pools';
-import { cheatWin, drainEvents, stageProgress, stepGame } from './simulation';
+import { cheatWin, drainEvents, fellToBoss, stageProgress, stepGame } from './simulation';
 import { STAGE_COUNT, STAGES, stageDistance, stageMarkers } from './stages';
 import { input, makeGame, playing, run } from './testHelpers';
 import type { BossMoveId, Enemy, GameEvent, GameState, HordeBossId } from './types';
@@ -280,6 +280,39 @@ describe('stage progress tracker', () => {
     s.segIndex = segments.length - 1;
     expect(stageMarkers(s.stage).at(-1)).toEqual({ kind: 'boss', at: 1 });
     expect(stageProgress(s)).toBe(1);
+  });
+});
+
+describe('boss checkpoint', () => {
+  it('starts a checkpoint retry at the final NO ESCAPE!, with any bottle drunk before falling', () => {
+    const s = makeGame({
+      stageIndex: 3,
+      checkpoint: true,
+      tonicLevel: 1,
+      tonicDrunk: true,
+      tonicBottle: true,
+    });
+    const { segments } = s.stage;
+    const lastLock = segments.findLastIndex((seg) => seg.kind === 'lock');
+    expect(s.segIndex).toBe(lastLock);
+    expect(s.locked).toBe(true);
+    expect(events(s, 'lock')).toEqual([{ type: 'lock', tag: 2 }]);
+    expect(stageProgress(s)).toBeCloseTo(stageMarkers(s.stage).at(-2)?.at ?? -1);
+    expect(s.tonicPending).toBe(false);
+    expect(s.player.tonic).toBe(2);
+    expect(s.player.maxHp).toBe(MAX_HP + 2);
+    expect(s.player.x - s.cameraX).toBeGreaterThan(0);
+    expect(s.player.x - s.cameraX).toBeLessThan(VIEW_WIDTH);
+  });
+
+  it('only offers the checkpoint after falling to a campaign boss', () => {
+    const s = makeGame();
+    expect(fellToBoss(s)).toBe(false);
+    s.segIndex = s.stage.segments.length - 1;
+    expect(fellToBoss(s)).toBe(true);
+    const horde = makeGame({ hordeBosses: ['picaserra'] });
+    horde.segIndex = horde.stage.segments.length - 1;
+    expect(fellToBoss(horde)).toBe(false);
   });
 });
 
