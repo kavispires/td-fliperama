@@ -210,6 +210,12 @@ export type KartState = {
   invulnTimer: number;
   rescueTimer: number;
   lastSafe: { x: number; y: number; angle: number };
+  /** Track distance (`track.s`) where the kart last left the road, or -1 while on it. */
+  offroadS: number;
+  /** Distance actually driven since leaving the road (a cut skips far more road edge than this). */
+  offroadTravel: number;
+  /** Which edge it left by: 1 or -1 (`probe.lateral`'s sign). */
+  offroadSide: number;
   coins: number;
   heldItem: ItemType | null;
   /** Extra uses of the held item (Time Trial's 3 Mushrooms). */

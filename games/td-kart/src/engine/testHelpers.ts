@@ -48,7 +48,7 @@ export function findSurface(trackId: TrackId, surface: SurfaceType): { s: number
   const track = getTrack(trackId);
   const probe = makeProbe();
   for (let s = 40; s < track.length; s += 8) {
-    for (const lateral of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.6, -1.6, 2.2, -2.2, 3, -3]) {
+    for (const lateral of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.6, -1.6, 1.9, -1.9, 2.2, -2.2, 3, -3]) {
       const p = lanePoint(track, s, lateral);
       if (probeTrack(track, p.x, p.y, probe).surface !== surface) continue;
       // Make sure the neighbourhood is the same surface so a moving kart stays on it.

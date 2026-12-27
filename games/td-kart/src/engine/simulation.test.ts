@@ -5,14 +5,15 @@ import {
   FUSION_TIME,
   INVULN_TIME,
   MINI_TURBO_CHARGE,
+  OFFTRACK_LIMIT,
   RESCUE_TIME,
   SURFACE_SPEED,
 } from './constants';
 import { resolveBumps, stepKart, topSpeed } from './physics';
 import { cheatWin, drainEvents, humanKart, raceResults, setPaused, skipFusion, stepRace } from './simulation';
 import { findSurface, human, input, makeRace, placeAt, racing } from './testHelpers';
-import { getTrack, makeProbe, probeTrack, sampleAhead, TRACKS } from './tracks';
-import type { GameEvent, RaceState } from './types';
+import { getTrack, lanePoint, makeProbe, probeTrack, sampleAhead, TRACKS, type Track } from './tracks';
+import type { GameEvent, KartState, RaceState } from './types';
 
 const idle = input();
 
@@ -337,6 +338,107 @@ describe('void rescue', () => {
       const i = sampleAhead(track, probe.sample, d);
       expect(probeTrack(track, track.sx[i], track.sy[i], makeProbe()).surface).not.toBe('void');
     }
+  });
+});
+
+describe('off-track dog rescue', () => {
+  /** Walks `k` through `path` a tick at a time; returns the deepest grass reached before any rescue. */
+  function walk(state: RaceState, k: KartState, track: Track, path: { x: number; y: number }[]) {
+    const probe = makeProbe();
+    let deepest = 0;
+    for (const p of path) {
+      k.prevX = k.x;
+      k.prevY = k.y;
+      k.x = p.x;
+      k.y = p.y;
+      stepKart(state, k, idle, track, FIXED_DT);
+      if (k.rescueTimer > 0) break;
+      deepest = Math.max(deepest, probeTrack(track, k.x, k.y, probe).edgeDist);
+    }
+    return deepest;
+  }
+
+  /** Straight out from the road edge at `s`, `depth` px onto the grass on `side`. */
+  function outward(track: Track, s: number, side: number, depth: number) {
+    const hw = lanePoint(track, s, 1);
+    const c = lanePoint(track, s, 0);
+    const half = Math.hypot(hw.x - c.x, hw.y - c.y);
+    const path: { x: number; y: number }[] = [];
+    for (let d = 0; d <= half + depth; d += 4) path.push(lanePoint(track, s, (side * d) / half));
+    return path;
+  }
+
+  function setup(trackId: 'bias_pitch' | 'marigold_hollow') {
+    const state = racing(makeRace({ mode: 'time_trial', trackId }));
+    const track = getTrack(trackId);
+    const k = human(state);
+    return { state, track, k };
+  }
+
+  it('lets you roam about 10 m onto the grass, then the dog brings you back where you left', () => {
+    const { state, track, k } = setup('bias_pitch');
+    const spot = findSurface('bias_pitch', 'offroad_heavy');
+    const side = Math.sign(spot.lateral);
+    placeAt(track, k, spot.s, 0);
+    stepKart(state, k, idle, track, FIXED_DT);
+    const deepest = walk(state, k, track, outward(track, spot.s, side, OFFTRACK_LIMIT + 40));
+    expect(k.rescueTimer).toBeGreaterThan(0);
+    expect(deepest).toBeGreaterThan(OFFTRACK_LIMIT - 8);
+    drive(state, Math.ceil(RESCUE_TIME / FIXED_DT) + 1, idle);
+    const back = probeTrack(track, k.x, k.y, makeProbe());
+    expect(back.edgeDist).toBeLessThanOrEqual(0);
+    expect(Math.abs(track.s[back.sample] - spot.s)).toBeLessThan(40);
+  });
+
+  it('leaves a kart alone running along the shoulder within the limit', () => {
+    const { state, track, k } = setup('bias_pitch');
+    const spot = findSurface('bias_pitch', 'offroad_heavy');
+    const side = Math.sign(spot.lateral);
+    placeAt(track, k, spot.s, 0);
+    stepKart(state, k, idle, track, FIXED_DT);
+    const path = outward(track, spot.s, side, OFFTRACK_LIMIT - 20);
+    const end = path[path.length - 1];
+    const back = outward(track, spot.s + 60, side, OFFTRACK_LIMIT - 20).reverse();
+    for (let t = 1; t <= 15; t++) {
+      const b = back[0];
+      path.push({ x: end.x + ((b.x - end.x) * t) / 15, y: end.y + ((b.y - end.y) * t) / 15 });
+    }
+    walk(state, k, track, [...path, ...back]);
+    expect(k.rescueTimer).toBe(0);
+  });
+
+  it('sends a player who cuts a hairpin infield back, but not a CPU on its racing line', () => {
+    const track = getTrack('marigold_hollow');
+    // The narrowest grass between two stretches of road that are far apart along the track.
+    let best = { d: Infinity, a: 0, b: 0, side: 1 };
+    for (let a = 0; a < track.length; a += 8) {
+      for (let gap = 250; gap < track.length / 2; gap += 8) {
+        for (const side of [1, -1]) {
+          const p = lanePoint(track, a, side);
+          const q = lanePoint(track, (a + gap) % track.length, side);
+          const d = Math.hypot(p.x - q.x, p.y - q.y);
+          if (d < best.d) best = { d, a, b: (a + gap) % track.length, side };
+        }
+      }
+    }
+    const from = lanePoint(track, best.a, best.side * 0.9);
+    const to = lanePoint(track, best.b, best.side * 0.9);
+    const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 4);
+    const path = Array.from({ length: steps + 1 }, (_, t) => ({
+      x: from.x + ((to.x - from.x) * t) / steps,
+      y: from.y + ((to.y - from.y) * t) / steps,
+    }));
+
+    const run = (pick: (state: RaceState) => KartState) => {
+      const state = racing(makeRace({ mode: 'single_race', trackId: 'marigold_hollow' }));
+      const k = pick(state);
+      placeAt(track, k, best.a, best.side * 0.9);
+      stepKart(state, k, idle, track, FIXED_DT);
+      walk(state, k, track, path);
+      return k.rescueTimer > 0;
+    };
+    expect(run(human)).toBe(true);
+    expect(run((state) => state.karts.find((x) => !x.isHuman) as KartState)).toBe(false);
   });
 });
 

@@ -72,6 +72,13 @@ export const SPIN_TIME = 0.9;
 export const BUMP_SPIN_TIME = 0.55;
 export const INVULN_TIME = 1.5;
 export const RESCUE_TIME = 1.3;
+/**
+ * Off-track limits (≈8 world px per meter): a grounded kart more than `OFFTRACK_LIMIT` past the road edge
+ * (≈10 m: the light shoulder plus as much heavy grass), or one whose nearest road has jumped `CUT_SLACK` further along the
+ * track than it actually drove off-road (a cut across the infield), is fished out by the dog official.
+ */
+export const OFFTRACK_LIMIT = 80;
+export const CUT_SLACK = 80;
 export const WRONG_WAY_DELAY = 0.75;
 
 /** Items. */

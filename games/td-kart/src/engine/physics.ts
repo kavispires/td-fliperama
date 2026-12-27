@@ -9,6 +9,7 @@ import {
   COAST_DECEL,
   COIN_SPEED_BONUS,
   COINS_LOST_ON_HIT,
+  CUT_SLACK,
   DRIFT_GRIP,
   GRIP_BASE,
   HOP_DURATION,
@@ -23,6 +24,7 @@ import {
   MINI_TURBO_ENABLED,
   MINI_TURBO_MULT,
   MINI_TURBO_TIME,
+  OFFTRACK_LIMIT,
   OVERSPEED_DECEL,
   RESCUE_TIME,
   REVERSE_SPEED,
@@ -115,7 +117,7 @@ export function dropCoins(state: RaceState, k: KartState, count = COINS_LOST_ON_
   state.events.push({ type: 'coins_lost', kartId: k.id, count: lost });
 }
 
-/** Grounded kart touched the void: the dog official fishes it out. */
+/** Grounded kart touched the void or strayed off the circuit: the dog official fishes it out. */
 export function startRescue(state: RaceState, k: KartState): void {
   if (k.rescueTimer > 0) return;
   k.rescueTimer = RESCUE_TIME;
@@ -127,6 +129,8 @@ export function startRescue(state: RaceState, k: KartState): void {
   k.driftTimer = 0;
   k.boostTimer = 0;
   k.boostMult = 1;
+  k.offroadS = -1;
+  k.offroadTravel = 0;
   dropCoins(state, k);
   state.events.push({ type: 'rescue', kartId: k.id });
 }
@@ -330,10 +334,60 @@ export function stepKart(
 
   moveKart(state, k, track, dt);
 
+  if (k.offroadS >= 0) k.offroadTravel += Math.hypot(k.x - k.prevX, k.y - k.prevY);
   if (k.z === 0 && k.rescueTimer <= 0) {
     const here = probeTrack(track, k.x, k.y, probe).surface;
+    // Before `lastSafe` moves: a cut sends the kart back to where it left the road.
+    if (checkOffTrack(state, k, track)) return;
     if (here === 'road' || here === 'finish') k.lastSafe = { x: k.x, y: k.y, angle: k.angle };
   }
+}
+
+/** Length of the road edge on `side` from track distance `from` to `to` (the shortest legal line). */
+function edgeLength(track: Track, from: number, to: number, side: number): number {
+  let length = 0;
+  let prev = lanePoint(track, from, side);
+  for (let s = from + 8; s < to + 8; s += 8) {
+    const p = lanePoint(track, Math.min(s, to), side);
+    length += Math.hypot(p.x - prev.x, p.y - prev.y);
+    prev = p;
+  }
+  return length;
+}
+
+/**
+ * Keeps karts on the circuit (reads the `probe` just taken at the kart): a few meters onto the grass is
+ * fine, but wandering more than `OFFTRACK_LIMIT` out, or rejoining the road having skipped far more road
+ * edge than it drove (a human cutting across the infield; hugging the inside of a hairpin is fine — CPUs
+ * keep their racing line), calls the dog official, who puts the kart back where it left the road. Returns whether the rescue started.
+ */
+function checkOffTrack(state: RaceState, k: KartState, track: Track): boolean {
+  const off = probe.edgeDist > 0 && (probe.surface === 'offroad_light' || probe.surface === 'offroad_heavy');
+  if (off) {
+    if (k.offroadS < 0) {
+      k.offroadSide = probe.lateral < 0 ? -1 : 1;
+      probeTrack(track, k.lastSafe.x, k.lastSafe.y, probe);
+      k.offroadS = track.s[probe.sample];
+      k.offroadTravel = Math.hypot(k.x - k.lastSafe.x, k.y - k.lastSafe.y);
+      return false;
+    }
+    if (probe.edgeDist <= OFFTRACK_LIMIT) return false;
+  } else {
+    if (k.offroadS < 0) return false;
+    const to = track.s[probe.sample];
+    let skipped = to - k.offroadS;
+    if (skipped > track.length / 2) skipped -= track.length;
+    else if (skipped < -track.length / 2) skipped += track.length;
+    const cut =
+      k.isHuman &&
+      skipped > k.offroadTravel + CUT_SLACK &&
+      edgeLength(track, k.offroadS, k.offroadS + skipped, k.offroadSide) > k.offroadTravel + CUT_SLACK;
+    k.offroadS = -1;
+    k.offroadTravel = 0;
+    if (!cut) return false;
+  }
+  startRescue(state, k);
+  return true;
 }
 
 /** Starts a Rojão ride from wherever the kart is: it joins the main loop's racing line. */
