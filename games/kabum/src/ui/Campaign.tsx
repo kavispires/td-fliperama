@@ -42,9 +42,7 @@ export function NameSelect({ roster, onPick }: { roster: RosterMode; onPick: (id
         <h2 className="font-display text-3xl font-black text-white">{t.heading}</h2>
         <p className="mt-1 text-white/70">{t.intro}</p>
       </div>
-      <div
-        className={clsx('grid w-full max-w-3xl grid-cols-3 gap-3', roster === 'extended' && 'sm:grid-cols-4')}
-      >
+      <div className="grid w-full max-w-3xl grid-cols-3 gap-3">
         {rosterOrder(rosterIds(roster), (id) => CHARACTERS[id].name).map((id, index) => (
           <button
             key={id}

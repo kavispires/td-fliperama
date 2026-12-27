@@ -198,12 +198,7 @@ export function WhoAreYou({ onPick }: { onPick: (id: CharacterId) => void }) {
       <Logo small>METRALHADORES</Logo>
       <h2 className="font-display text-3xl font-black text-white">{t.heading}</h2>
       <p className="max-w-md text-center text-sm text-white/75">{t.intro}</p>
-      <div
-        className={clsx(
-          'grid w-full gap-2',
-          roster.length > 9 ? 'max-w-xl grid-cols-4' : 'max-w-md grid-cols-3',
-        )}
-      >
+      <div className="grid w-full max-w-md grid-cols-3 gap-2">
         {sharedRosterOrder(roster, (id) => CHARACTERS[id].name).map((id, i) => (
           <MenuButton
             key={id}

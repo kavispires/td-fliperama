@@ -86,7 +86,7 @@ function RacerButton({
 }
 
 /**
- * First launch: "Who are you?" as a grid of names only (3x3, or 4x3 with the Extended Roster); the
+ * First launch: "Who are you?" as a 3-column grid of names only; the
  * pick is the only unlocked racer.
  */
 export function ChooseRacer({ onPick }: { onPick: (id: RacerId) => void }) {
@@ -99,7 +99,7 @@ export function ChooseRacer({ onPick }: { onPick: (id: RacerId) => void }) {
         <h2 className="font-display text-3xl font-black text-white">{t.heading}</h2>
         <p className="mt-1 text-white/70">{t.intro}</p>
       </div>
-      <div className={`grid w-full max-w-2xl gap-3 ${ids.length > 9 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <div className="grid w-full max-w-2xl grid-cols-3 gap-3">
         {rosterOrder(ids, racerName).map((id, index) => (
           <button
             key={id}
