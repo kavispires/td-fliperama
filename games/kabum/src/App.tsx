@@ -1,5 +1,6 @@
 import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
+import { rosterDogs } from '@shared/dogs';
 import { HubLink } from '@shared/HubLink';
 import { getLanguage, useTranslation } from '@shared/i18n';
 import { RosterGuard } from '@shared/RosterGuard';
@@ -95,7 +96,7 @@ function Kabum() {
   const text = useTranslation(kabumText);
   const sessionCount = useRef(0);
   const stats = useRef<MatchStats>(emptyStats());
-  const cameos = useMemo(() => new DogCameos(), []);
+  const cameos = useMemo(() => new DogCameos(Math.random, rosterDogs(save.rosterMode)), [save.rosterMode]);
   const debug = useMemo(() => isDebugMode(), []);
   const player = save.campaign.playerId;
   const unlockAll = debug && save.campaign.unlockAll;

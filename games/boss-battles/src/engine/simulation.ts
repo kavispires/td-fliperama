@@ -482,7 +482,7 @@ function startCollapse(s: BattleState): void {
 
 export function spawnBlock(s: BattleState): void {
   if (s.block) return;
-  const dog = randomInt(s, 4);
+  const dog = randomInt(s, s.config.dogs ?? 4);
   s.block = { x: ARENA_CENTER, y: ARENA_TOP - 50, targetY: BLOCK_HOVER_Y, dog, state: 'drop', age: 0 };
   s.events.push({ type: 'block_drop', dog });
 }

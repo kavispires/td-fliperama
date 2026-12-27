@@ -144,7 +144,7 @@ const en = {
     out: 'out',
     hearts: (hp: number, max: number) => `${hp} of ${max} hearts`,
     respawn: (seconds: number) => `back in ${seconds}s`,
-    dogBarks: (dog: number) => `Dog ${dog} barks`,
+    dogBarks: (dog: string) => `${dog} barks`,
   },
   touch: {
     up: 'Up',
@@ -357,7 +357,7 @@ export const kabumText: Localized<KabumText> = {
       out: 'fora',
       hearts: (hp, max) => `${hp} de ${max} corações`,
       respawn: (seconds) => `volta em ${seconds}s`,
-      dogBarks: (dog) => `Cachorro ${dog} late`,
+      dogBarks: (dog) => `${dog} late`,
     },
     touch: {
       up: 'Cima',

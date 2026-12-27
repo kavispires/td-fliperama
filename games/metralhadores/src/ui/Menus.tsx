@@ -1,4 +1,4 @@
-import { DOGS, DogPicture } from '@shared/dogs';
+import { DogPicture, rosterDogs } from '@shared/dogs';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
 import { rosterOrder as sharedRosterOrder } from '@shared/rosterOrder';
@@ -201,7 +201,8 @@ export function Title({
 
 export function WhoAreYou({ onPick }: { onPick: (id: CharacterId) => void }) {
   const t = useTranslation(metralhadoresText).who;
-  const roster = charactersFor(useRosterMode());
+  const mode = useRosterMode();
+  const roster = charactersFor(mode);
   return (
     <Screen className="justify-center">
       <Logo small>METRALHADORES</Logo>
@@ -556,7 +557,8 @@ export function GameOverOverlay({
 /** The whole gang plus the dogs, after Yvolanda goes splat. */
 export function VictoryOverlay({ onContinue }: { onContinue: () => void }) {
   const t = useTranslation(metralhadoresText).victory;
-  const roster = charactersFor(useRosterMode());
+  const mode = useRosterMode();
+  const roster = charactersFor(mode);
   return (
     <Overlay wide>
       <h2 className="font-display text-4xl font-black text-accent-bright">{t.heading}</h2>
@@ -569,7 +571,7 @@ export function VictoryOverlay({ onContinue }: { onContinue: () => void }) {
         ))}
       </div>
       <div className="flex justify-center gap-3">
-        {DOGS.map((dog, i) => (
+        {rosterDogs(mode).map((dog, i) => (
           <div key={dog.id} className="w-14">
             <DogPicture dog={dog} flip={i % 2 === 1} />
           </div>

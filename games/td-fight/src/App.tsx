@@ -1,5 +1,6 @@
 import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
+import { rosterDogs } from '@shared/dogs';
 import { HubLink } from '@shared/HubLink';
 import { useLanguage } from '@shared/i18n';
 import { RosterGuard } from '@shared/RosterGuard';
@@ -195,7 +196,10 @@ function TdFight() {
   useEffect(() => {
     if (controller) controller.state.easySpecials = save.easySpecials;
   }, [controller, save.easySpecials]);
-  const dogs = useMemo(() => (session ? new DogCameos() : null), [session]);
+  const dogs = useMemo(
+    () => (session ? new DogCameos(Math.random, rosterDogs(save.rosterMode)) : null),
+    [session, save.rosterMode],
+  );
   const onFightEvents = useCallback(
     (events: GameEvent[]) => {
       const specials = events.filter((e) => e.type === 'special');

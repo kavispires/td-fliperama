@@ -234,7 +234,7 @@ In a rhythm game, **never** drive note judgment from `requestAnimationFrame` del
 
 - `shared/music/` (`score.ts`, `synth.ts`, `midi.ts`)
 - `shared/gamepad.ts` & `shared/useGamepadMenu.ts`
-- `shared/dogs.tsx` (`shared/assets/dogs/dog-1..4.png` as official LNEJ Referees)
+- `shared/dogs.tsx` (`shared/assets/dogs/` as official LNEJ Referees: the four dogs, plus Nova in the Extended Roster)
 - `shared/ui/` (`kit.tsx`, `controls.tsx`, `CalloutBurst.tsx`, `theme.css`)
 - `shared/HubLink.tsx`
 

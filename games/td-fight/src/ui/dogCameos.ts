@@ -19,20 +19,24 @@ export class DogCameos {
   private lastAt = -Infinity;
   private count = 0;
 
-  constructor(private random: () => number = Math.random) {}
+  constructor(
+    private random: () => number = Math.random,
+    /** The roster's dogs (`rosterDogs(mode)`); Nova only joins in the Extended Roster. */
+    private dogs: readonly DogDef[] = DOGS,
+  ) {}
 
   handle(events: readonly GameEvent[], now: number): Cameo | null {
     const combo = events.some((e) => e.type === 'combo' && e.hits === CAMEO_COMBO_HITS);
     if (!combo || now - this.lastAt < CAMEO_COOLDOWN_MS) return null;
     this.lastAt = now;
     let index: number;
-    if (this.lastDog < 0) index = Math.floor(this.random() * DOGS.length);
+    if (this.lastDog < 0) index = Math.floor(this.random() * this.dogs.length);
     else {
-      index = Math.floor(this.random() * (DOGS.length - 1));
+      index = Math.floor(this.random() * (this.dogs.length - 1));
       if (index >= this.lastDog) index += 1;
     }
     this.lastDog = index;
     this.count += 1;
-    return { key: this.count, dog: DOGS[index], side: this.random() < 0.5 ? 'left' : 'right' };
+    return { key: this.count, dog: this.dogs[index], side: this.random() < 0.5 ? 'left' : 'right' };
   }
 }

@@ -1,6 +1,7 @@
 import { useControls } from '@shared/controls';
 import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
+import { rosterDogs } from '@shared/dogs';
 import { HubLink } from '@shared/HubLink';
 import { getLanguage } from '@shared/i18n';
 import { RosterGuard } from '@shared/RosterGuard';
@@ -199,7 +200,10 @@ function League() {
     setReviewBriefingState(on);
   }, []);
   const counter = useRef(0);
-  const referees = useMemo(() => new DogReferees(), []);
+  const referees = useMemo(
+    () => new DogReferees(Math.random, rosterDogs(save.rosterMode)),
+    [save.rosterMode],
+  );
 
   const sound = useMemo(() => new SoundEngine(), []);
   useEffect(() => () => sound.dispose(), [sound]);

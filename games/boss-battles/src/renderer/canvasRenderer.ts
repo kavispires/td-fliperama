@@ -4,7 +4,7 @@
  * particles, flash and the intro iris wipe. Purely visual state (particles, shake) lives here; the
  * simulation stays untouched.
  */
-import { DOGS, dogImageUrl } from '@shared/dogs';
+import { ALL_DOGS, dogImageUrl } from '@shared/dogs';
 import { loadedImage } from '@shared/preload';
 import {
   BOSS_DOWN_EXIT,
@@ -165,7 +165,7 @@ const PROJ_FRAMES: Record<string, ItemFrame> = {
 const dogImages = new Map<string, HTMLImageElement | null>();
 
 function dogImage(index: number): HTMLImageElement | null {
-  const dog = DOGS[index % DOGS.length];
+  const dog = ALL_DOGS[index % ALL_DOGS.length];
   if (!dogImages.has(dog.id)) {
     const url = dogImageUrl(dog.id);
     let img: HTMLImageElement | null = url ? (loadedImage(url) ?? null) : null;
@@ -921,7 +921,7 @@ export class BattleRenderer {
       const img = dogImage(q.dog);
       if (img) ctx.drawImage(img, q.x - 11, q.y - 34, 22, 22);
       else {
-        ctx.fillStyle = DOGS[q.dog % DOGS.length].coat;
+        ctx.fillStyle = ALL_DOGS[q.dog % ALL_DOGS.length].coat;
         ctx.beginPath();
         ctx.arc(q.x, q.y - 22, 8, 0, Math.PI * 2);
         ctx.fill();

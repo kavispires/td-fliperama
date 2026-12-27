@@ -1,4 +1,4 @@
-import { DOGS, DogPicture } from '@shared/dogs';
+import { type DogDef, DogPicture } from '@shared/dogs';
 import { useTranslation } from '@shared/i18n';
 import type { Binding, ControlRow } from '@shared/ui/controls';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
@@ -246,20 +246,29 @@ export function DefeatOverlay({
 }
 
 /** The ending: the castle boss joins and the dogs cheer. */
-export function GameComplete({ stars, onContinue }: { stars: number; onContinue: () => void }) {
+export function GameComplete({
+  stars,
+  dogs,
+  onContinue,
+}: {
+  stars: number;
+  /** The roster's dogs (`rosterDogs`): Nova joins in the Extended Roster. */
+  dogs: readonly DogDef[];
+  onContinue: () => void;
+}) {
   const t = useTranslation(bossBattlesText).complete;
   return (
     <Overlay wide>
       <h2 className="font-display text-3xl font-black text-accent-bright">{t.title}</h2>
       <p className="text-white/85">{t.body}</p>
       <div className="flex items-end justify-center gap-2" role="img" aria-label={t.cheer}>
-        {DOGS.map((dog, i) => (
+        {dogs.map((dog, i) => (
           <span
             key={dog.id}
             className="bb-bounce block size-16 sm:size-20"
             style={{ animationDelay: `${i * 0.12}s` }}
           >
-            <DogPicture dog={dog} flip={i >= DOGS.length / 2} />
+            <DogPicture dog={dog} flip={i >= dogs.length / 2} />
           </span>
         ))}
       </div>

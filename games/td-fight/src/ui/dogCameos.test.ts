@@ -1,3 +1,4 @@
+import { ALL_DOGS, NOVA } from '@shared/dogs';
 import { describe, expect, it } from 'vitest';
 import type { GameEvent } from '../engine/types';
 import { CAMEO_COOLDOWN_MS, DOGS, DogCameos } from './dogCameos';
@@ -32,5 +33,13 @@ describe('DogCameos', () => {
   it('can pick any of the four dogs first', () => {
     const picked = [0, 0.3, 0.6, 0.99].map((roll) => new DogCameos(() => roll).handle([combo(3)], 0)?.dog);
     expect(picked).toEqual([...DOGS]);
+  });
+
+  it('brings Nova in only when given the Extended Roster dogs', () => {
+    const rolls = [0, 0.2, 0.4, 0.6, 0.8, 0.99];
+    const classic = rolls.map((roll) => new DogCameos(() => roll).handle([combo(3)], 0)?.dog);
+    const extended = rolls.map((roll) => new DogCameos(() => roll, ALL_DOGS).handle([combo(3)], 0)?.dog);
+    expect(classic).not.toContain(NOVA);
+    expect(extended).toContain(NOVA);
   });
 });

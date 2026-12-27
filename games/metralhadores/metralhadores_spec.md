@@ -96,7 +96,7 @@ Keep the entire combat simulation inside a **pure, headless, mutable TypeScript 
 - `shared/music/` (`score.ts`, `synth.ts`, `midi.ts`)
 - `shared/ui/` (`kit.tsx`, `controls.tsx`, `CalloutBurst.tsx`, `theme.css`)
 - `shared/HubLink.tsx`
-- `shared/assets/dogs/dog-1..4.png` _(optional: cheering in the Stage 9 ending screen)_
+- `shared/assets/dogs/` _(cheering in the Stage 9 ending screen; Nova joins in the Extended Roster)_
 
 ### Suggested Folder Structure
 

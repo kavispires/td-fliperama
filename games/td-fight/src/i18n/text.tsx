@@ -162,7 +162,7 @@ const en = {
     rotate: 'Rotate to landscape for the best fight.',
     arena: 'TD Fight arena',
     fusionTagline: 'Eight fighters. One challenger.',
-    dogBarks: (dog: number) => `Dog ${dog} barks`,
+    dogBarks: (dog: string) => `${dog} barks`,
   },
   select: {
     titles: {
@@ -362,7 +362,7 @@ export const tdFightText: Localized<TdFightText> = {
       rotate: 'Gire o aparelho na horizontal para lutar melhor.',
       arena: 'Arena do TD Fight',
       fusionTagline: 'Oito lutadores. Um desafiante.',
-      dogBarks: (dog) => `Cachorro ${dog} late`,
+      dogBarks: (dog) => `${dog} late`,
     },
     select: {
       titles: {

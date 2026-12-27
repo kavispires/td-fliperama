@@ -19,7 +19,7 @@ export function DogCameoView({
   return (
     <div
       role="img"
-      aria-label={t.dogBarks(Number(cameo.dog.id.split('-')[1]))}
+      aria-label={t.dogBarks(cameo.dog.name)}
       data-side={cameo.side}
       data-paused={paused}
       onAnimationEnd={(event) => {

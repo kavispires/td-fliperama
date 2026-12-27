@@ -268,6 +268,8 @@ export type BattleConfig = {
   seed: number;
   /** Final boss Phase 4 checkpoint retry. */
   startPhase?: 1 | 4;
+  /** How many dogs can parachute in a `?` block: 4, or 5 with Nova in the Extended Roster. */
+  dogs?: number;
 };
 
 export type GameEvent =

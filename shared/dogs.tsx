@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { getRosterMode, type RosterMode } from './rosterMode';
 
 export interface DogDef {
   id: string;
@@ -7,15 +8,28 @@ export interface DogDef {
   coat: string;
   /** Bark pitch in Hz; small dogs yip higher. */
   barkPitch: number;
+  /** Only shows up with the Extended Roster on. */
+  extended?: boolean;
 }
 
-/** The group's four dogs, shared by every game's cameos. */
+/** The group's four classic dogs, in a fixed order that games with set roles (TD Kart's officials) index into. */
 export const DOGS: readonly DogDef[] = [
-  { id: 'dog-1', name: 'Dog 1', coat: '#c08a4f', barkPitch: 520 },
-  { id: 'dog-2', name: 'Dog 2', coat: '#3f3a36', barkPitch: 340 },
-  { id: 'dog-3', name: 'Dog 3', coat: '#f1e2c4', barkPitch: 760 },
-  { id: 'dog-4', name: 'Dog 4', coat: '#8b5a3c', barkPitch: 430 },
+  { id: 'dog-1', name: 'Nicolas', coat: '#c08a4f', barkPitch: 520 },
+  { id: 'dog-2', name: 'Louis', coat: '#3f3a36', barkPitch: 340 },
+  { id: 'dog-3', name: 'Lola', coat: '#f1e2c4', barkPitch: 760 },
+  { id: 'dog-4', name: 'Thor', coat: '#8b5a3c', barkPitch: 430 },
 ];
+
+/** Nova joins random dog picks and lineups only in the Extended Roster. */
+export const NOVA: DogDef = { id: 'dog-5', name: 'Nova', coat: '#d4a05a', barkPitch: 600, extended: true };
+
+/** Every dog; an index into this list names the same dog in either roster mode. */
+export const ALL_DOGS: readonly DogDef[] = [...DOGS, NOVA];
+
+/** The dogs that random picks and lineups draw from in `mode`. */
+export function rosterDogs(mode: RosterMode = getRosterMode()): readonly DogDef[] {
+  return mode === 'extended' ? ALL_DOGS : DOGS;
+}
 
 const DOG_URLS = import.meta.glob('./assets/dogs/*.png', {
   eager: true,

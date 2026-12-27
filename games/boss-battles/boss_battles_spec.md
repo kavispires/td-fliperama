@@ -268,7 +268,7 @@ Every hero uses **one** `512x512` (`4x4`) player sheet—no extra sheets needed 
 2. **Big (`1.0x` scale):** `2` hits from KO. Taller hurtbox (`~16x28`). Granted by picking up a **Yakult** (tiny white bottle with red foil cap). Taking damage drops you to Small with `1.8 s` blinking i-frames.
 3. **Powered (`1.0x` scale + glowing signature-color aura & sparkles):** Unlocks your hero's unique physics projectile (`max 2` active on screen). Granted by picking up a **Paçoquinha** (classic cylinder-shaped peanut candy with a glowing gold aura). Taking damage drops you to Big with `1.8 s` blinking i-frames.
 
-- **Dog Parachute Refills:** At the start of every battle (if Small/Big) and on **every phase transition**, one of the 4 shared dogs (`shared/assets/dogs/dog-1..4.png`) parachutes a `?` block into the upper center of the room. Punch/jump into it (or shoot it) to pop out a **Yakult** if Small, a **Paçoquinha** if Big, or `+500` bonus points if already Powered. _(In the final boss, a `?` block drops between every phase: `1->2`, `2->3`, `3->4`, `4->5`.)_
+- **Dog Parachute Refills:** At the start of every battle (if Small/Big) and on **every phase transition**, one of the shared dogs (`shared/assets/dogs/`: the four, plus Nova in the Extended Roster) parachutes a `?` block into the upper center of the room. Punch/jump into it (or shoot it) to pop out a **Yakult** if Small, a **Paçoquinha** if Big, or `+500` bonus points if already Powered. _(In the final boss, a `?` block drops between every phase: `1->2`, `2->3`, `3->4`, `4->5`.)_
 
 ### Boss Health Math (45 Sub-HP Regular / 75 Sub-HP Final)
 

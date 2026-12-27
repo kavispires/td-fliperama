@@ -2,7 +2,7 @@ import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
 import { getLanguage, useTranslation } from '@shared/i18n';
-import { useRosterMode } from '@shared/rosterMode';
+import { getRosterMode, useRosterMode } from '@shared/rosterMode';
 import { GameEnding } from '@shared/ui/Ending';
 import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
@@ -23,7 +23,7 @@ import {
 import type { GameEvent, GameMode, HudSnapshot, TourId } from './engine/types';
 import { biaPopText } from './i18n/text';
 import { isTourUnlocked, useSaveStore } from './state/useSaveStore';
-import { DogPraise, PRAISE_DOG, type Praise } from './ui/DogPraise';
+import { DogPraise, PRAISE_DOG, type Praise, praiseDog } from './ui/DogPraise';
 import { GameCanvas } from './ui/GameCanvas';
 import { GameHud } from './ui/GameHud';
 import { GameController, type SessionOptions } from './ui/gameController';
@@ -183,11 +183,13 @@ export function App() {
         }
         if (event.type === 'stage_clear') {
           setStageBonus(event.bonus);
+          const dog = praiseDog(getRosterMode());
           setPraise((last) => ({
             key: (last?.key ?? 0) + 1,
+            dog,
             line: Math.floor(Math.random() * biaPopText.en.dog.praise('').length),
           }));
-          sound.bark(PRAISE_DOG.barkPitch, 0.35);
+          sound.bark(dog.barkPitch, 0.35);
           store.reachStage(
             tourOf(state.stageIndex),
             Math.min(STAGES_PER_TOUR - 1, localIndex(state.stageIndex) + 1),

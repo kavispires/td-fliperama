@@ -14,7 +14,7 @@ import {
   STOMP_LEAP_DISTANCE,
   STOMP_PROTECT_TIME,
 } from './constants';
-import { bossBox, cheatWin, damageBoss, drainEvents, hurtPlayer, stepBattle } from './simulation';
+import { bossBox, cheatWin, damageBoss, drainEvents, hurtPlayer, spawnBlock, stepBattle } from './simulation';
 import { fighting, input, makeBattle, run, runUntil } from './testHelpers';
 import type { BattleState } from './types';
 
@@ -211,6 +211,21 @@ describe('power tiers', () => {
     expect(s.player.ko).toBe(true);
     expect(s.phase).toBe('lost');
     expect(drainEvents(s).some((e) => e.type === 'defeat')).toBe(true);
+  });
+
+  it('Nova parachutes ? blocks only when the battle has five dogs', () => {
+    const dogsSeen = (dogs?: number) => {
+      const seen = new Set<number>();
+      for (let seed = 0; seed < 60; seed++) {
+        const s = makeBattle({ seed, dogs });
+        Object.assign(s, { block: null });
+        spawnBlock(s);
+        if (s.block) seen.add(s.block.dog);
+      }
+      return seen;
+    };
+    expect(Math.max(...dogsSeen())).toBe(3);
+    expect(dogsSeen(5).has(4)).toBe(true);
   });
 
   it('the ? block gives Yakult when Small and Paçoquinha when Big', () => {

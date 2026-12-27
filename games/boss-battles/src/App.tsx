@@ -1,5 +1,6 @@
 import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
+import { rosterDogs } from '@shared/dogs';
 import { HubLink } from '@shared/HubLink';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { RosterGuard } from '@shared/RosterGuard';
@@ -66,6 +67,9 @@ type ScreenId = 'title' | 'overworld' | 'free' | 'sprites';
  * `free`: a Free Battle (nothing is saved); `demo`: the autopilot plays (nothing is saved); `node`: the map
  * node being fought (retries go back to it).
  */
+/** The roster's dogs that can parachute in a `?` block (Nova joins in the Extended Roster). */
+const dogCount = () => rosterDogs(useSaveStore.getState().save.rosterMode).length;
+
 type Session = { id: number; config: BattleConfig; demo?: boolean; free?: boolean; node?: number };
 
 /** What the end-of-fight card shows (recorded exactly once per session). */
@@ -223,7 +227,14 @@ function BossBattles() {
       showBanner(text.banners.vs(CHARACTERS[bossId].name), 'vs');
       setSession({
         id: sessionCount.current,
-        config: { heroId: hero, bossId, slot: nodeSlot(node), seed: freshSeed(), startPhase },
+        config: {
+          heroId: hero,
+          bossId,
+          slot: nodeSlot(node),
+          seed: freshSeed(),
+          startPhase,
+          dogs: dogCount(),
+        },
         node,
       });
     },
@@ -263,7 +274,7 @@ function BossBattles() {
     showBanner(text.banners.vs(CHARACTERS[bossId].name), 'vs');
     setSession({
       id: sessionCount.current,
-      config: { heroId: hero, bossId, slot: nodeSlot(node), seed: freshSeed() },
+      config: { heroId: hero, bossId, slot: nodeSlot(node), seed: freshSeed(), dogs: dogCount() },
       demo: true,
     });
   };
@@ -284,6 +295,7 @@ function BossBattles() {
         bossId,
         slot: bossId === FINAL_BOSS_ID ? 9 : FREE_BATTLE_SLOT,
         seed: freshSeed(),
+        dogs: dogCount(),
       },
       free: true,
     });
@@ -493,6 +505,7 @@ function BossBattles() {
           {showComplete && (
             <GameComplete
               stars={save.noHitBossIds.length}
+              dogs={rosterDogs(save.rosterMode)}
               onContinue={() => {
                 setShowComplete(false);
                 setShowCredits(true);
