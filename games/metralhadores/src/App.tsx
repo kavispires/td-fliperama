@@ -273,7 +273,10 @@ function Metralhadores() {
       setPickupSplash(null);
       setNextPick(null);
       // A campaign run is the round a fallen friend sits out, so they're back for the one after.
-      if (!demo && !config.horde) useSaveStore.getState().restCharacter(null);
+      if (!demo && !config.horde) {
+        useSaveStore.getState().restCharacter(null);
+        useSaveStore.getState().recordDebut(config.characterId, config.stageIndex);
+      }
       setSession({ id: sessionCount.current, config, demo });
     },
     [sound],

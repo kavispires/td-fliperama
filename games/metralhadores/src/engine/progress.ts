@@ -80,6 +80,7 @@ export function emptySave(mode: RosterMode = 'classic'): SaveData {
     tonicsTaken: [],
     kills: {},
     heroStats: {},
+    debuts: {},
   };
 }
 
@@ -136,7 +137,29 @@ export function sanitizeSave(raw: unknown): SaveData {
     tonicsTaken: sanitizeTonics(data.tonicsTaken),
     kills: sanitizeKills(data.kills, cleared),
     heroStats: sanitizeHeroStats(data.heroStats),
+    debuts: sanitizeDebuts(data.debuts, data.heroStats),
   };
+}
+
+/**
+ * Keeps valid debut stages. A save from before debuts were tracked marks everyone who already played as
+ * debuted (−1), so nobody loses a bottle they could have had.
+ */
+function sanitizeDebuts(raw: unknown, heroStats: unknown): SaveData['debuts'] {
+  const debuts: SaveData['debuts'] = {};
+  if (raw && typeof raw === 'object') {
+    for (const [id, stage] of Object.entries(raw))
+      if (isCharacter(id) && (stage === -1 || isStage(stage))) debuts[id] = stage;
+    return debuts;
+  }
+  for (const id of Object.keys(sanitizeHeroStats(heroStats))) debuts[id as CharacterId] = -1;
+  return debuts;
+}
+
+/** `id` starts their first campaign run on `stage`: that stage never offers them a bottle. */
+export function recordDebut(save: SaveData, id: CharacterId, stage: number): SaveData {
+  if (save.unlockAllPartyMode || save.debuts[id] !== undefined || !isStage(stage)) return save;
+  return { ...save, debuts: { ...save.debuts, [id]: stage } };
 }
 
 const count = (value: unknown): number =>
@@ -287,12 +310,16 @@ export function tonicLevel(save: Pick<SaveData, 'tonicsTaken'>, id: CharacterId)
 }
 
 /**
- * A stage offers each friend one bottle until they're maxed out. Party Mode never offers one (it doesn't
- * touch the real progress), but a friend's earned boost still applies there.
+ * A stage offers each friend one bottle until they're maxed out, except the stage they debuted on (a friend's
+ * very first run, debut not yet recorded, never has one). Party Mode never offers one (it doesn't touch the
+ * real progress), but a friend's earned boost still applies there.
  */
 export function tonicBottle(save: SaveData, id: CharacterId, stage: number): boolean {
+  const debut = save.debuts[id];
   return (
     !save.unlockAllPartyMode &&
+    debut !== undefined &&
+    debut !== stage &&
     tonicLevel(save, id) < TONIC_MAX &&
     !save.tonicsTaken.includes(tonicKey(id, stage))
   );

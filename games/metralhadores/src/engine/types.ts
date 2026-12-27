@@ -591,6 +591,11 @@ export type SaveData = {
   storySeen: string[];
   /** Biotônico bottles drunk, as `<friend>:<stage>` (a friend's level is how many they have). */
   tonicsTaken: string[];
+  /**
+   * The stage of each friend's first campaign run: it never offers them a Biotônico. −1: they'd played before
+   * this was tracked (no stage is off-limits).
+   */
+  debuts: Partial<Record<CharacterId, number>>;
   /** How many of each mutant and boss this save has beaten (the Trophy Room shows only these). */
   kills: Partial<Record<EnemyKind | BossId, number>>;
   /** Each friend's lifetime totals across every (non-demo) run. */

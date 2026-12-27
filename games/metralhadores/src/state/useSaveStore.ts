@@ -14,6 +14,7 @@ import {
   migrateHeartsToQuarters,
   newSave,
   playableCharacters,
+  recordDebut,
   sanitizeSave,
 } from '../engine/progress';
 import type { CharacterId, HeroStats, SaveData } from '../engine/types';
@@ -38,6 +39,8 @@ interface SaveStore extends StoredState {
   recordKills: (counts: Partial<Record<Foe, number>>) => void;
   /** Adds a run's kills and hearts lost to `id`'s lifetime totals. */
   recordHeroStats: (id: CharacterId, run: HeroStats) => void;
+  /** `id` starts their first campaign run on `stage` (it never offers them a Biotônico). */
+  recordDebut: (id: CharacterId, stage: number) => void;
   /** A Biotônico bottle was drunk by `id` on `stage`: their boost is permanent. */
   recordTonic: (id: CharacterId, stage: number) => void;
   setExaggeratedGoo: (on: boolean) => void;
@@ -99,6 +102,7 @@ export const useSaveStore = create<SaveStore>()(
       },
       recordKills: (counts) => set({ save: addKills(get().save, counts) }),
       recordHeroStats: (id, run) => set({ save: addHeroStats(get().save, id, run) }),
+      recordDebut: (id, stage) => set({ save: recordDebut(get().save, id, stage) }),
       recordTonic: (id, stage) => set({ save: drinkTonic(get().save, id, stage) }),
       setExaggeratedGoo: (on) => set({ save: { ...get().save, exaggeratedGoo: on } }),
       setUnlockAll: (on) => set({ save: sanitizeSave({ ...get().save, unlockAllPartyMode: on }) }),

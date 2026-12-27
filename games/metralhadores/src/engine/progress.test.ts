@@ -12,6 +12,7 @@ import {
   migrateHeartsToQuarters,
   newSave,
   playableCharacters,
+  recordDebut,
   rescueStageOf,
   restingCharacter,
   rosterOrder,
@@ -25,6 +26,7 @@ import {
 } from './progress';
 import { createGame } from './simulation';
 import { STAGES } from './stages';
+import type { SaveData } from './types';
 
 describe('progress', () => {
   it('a first clear rescues the friend and unlocks the next stage; a replay never duplicates them', () => {
@@ -146,7 +148,7 @@ describe('progress', () => {
   });
 
   it('offers each friend one Biotônico per stage, up to three for the campaign', () => {
-    let save = newSave('kavis', 1);
+    let save: SaveData = { ...newSave('kavis', 1), debuts: { kavis: -1, maris: -1 } };
     expect(tonicBottle(save, 'kavis', 0)).toBe(true);
     save = drinkTonic(save, 'kavis', 0);
     expect(drinkTonic(save, 'kavis', 0)).toBe(save);
@@ -160,6 +162,32 @@ describe('progress', () => {
       sanitizeSave({ ...save, tonicsTaken: [...save.tonicsTaken, 'kavis:7', 'nobody:1', 'maris:x'] })
         .tonicsTaken,
     ).toEqual(save.tonicsTaken);
+  });
+});
+
+describe('debut stage', () => {
+  it('never offers a friend a Biotônico on the stage of their first run', () => {
+    let save = newSave('kavis', 1);
+    // Their very first run (debut not recorded yet) has no bottle, and that stage never will.
+    expect(tonicBottle(save, 'kavis', 0)).toBe(false);
+    save = recordDebut(save, 'kavis', 0);
+    expect(recordDebut(save, 'kavis', 2)).toBe(save);
+    expect(tonicBottle(save, 'kavis', 0)).toBe(false);
+    expect(tonicBottle(save, 'kavis', 1)).toBe(true);
+    // Party Mode doesn't record a debut.
+    const party = { ...save, unlockAllPartyMode: true };
+    expect(recordDebut(party, 'maris', 3)).toBe(party);
+  });
+
+  it('counts friends from an older save who already played as debuted', () => {
+    const old = sanitizeSave({
+      ...newSave('kavis', 1),
+      debuts: undefined,
+      heroStats: { kavis: { kills: 3, damageTaken: 1 } },
+    });
+    expect(old.debuts).toEqual({ kavis: -1 });
+    expect(tonicBottle(old, 'kavis', 0)).toBe(true);
+    expect(sanitizeSave({ ...old, debuts: { kavis: 4, maris: 99, nobody: 1 } }).debuts).toEqual({ kavis: 4 });
   });
 });
 

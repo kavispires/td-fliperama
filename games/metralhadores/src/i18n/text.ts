@@ -38,7 +38,8 @@ const en = {
     speed: 'Speed',
     tonic: (level: number, max: number) => `Biotônico ${level}/${max}`,
     tonicTier: (n: number) => `Bottle ${n}`,
-    tonicHint: 'Find the bottle in a stage and clear it with the same friend to grow stronger for good.',
+    tonicHint:
+      'Find the bottle in a stage and clear it with the same friend to grow stronger for good. (Never on their first stage.)',
     record: (kills: number, hearts: string) => `${kills} smashed · ${hearts} ♥ lost`,
     go: 'Go!',
     fight: 'Fight!',
@@ -367,7 +368,8 @@ const pt: MetralhadoresText = {
     speed: 'Corrida',
     tonic: (level, max) => `Biotônico ${level}/${max}`,
     tonicTier: (n) => `Frasco ${n}`,
-    tonicHint: 'Ache o frasco de uma fase e conclua a fase com o mesmo amigo para ficar mais forte de vez.',
+    tonicHint:
+      'Ache o frasco de uma fase e conclua a fase com o mesmo amigo para ficar mais forte de vez. (Nunca na primeira fase dele.)',
     record: (kills, hearts) => `${kills} detonados · ${hearts} ♥ perdidos`,
     go: 'Vai!',
     fight: 'Pra cima!',
