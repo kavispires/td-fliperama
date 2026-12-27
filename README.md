@@ -60,7 +60,11 @@ public/<id>/          static assets for a game (served at <base><id>/...)
    dictionaries (see TD Fight's `src/i18n/`).
 6. Use a unique localStorage key. Games here share a browser origin with Replayground, so keys must be unique
    across both projects.
-7. When the game appears on the hub (new, or no longer `hidden`), raise the minor version in `package.json`
+7. Export `campaignProgress(state)` from `games/<id>/src/progress.ts` and register it with the game's save key in
+   `src/progress.ts`, so the hub card shows a progress bar for the main campaign (the hub test fails if a visible
+   game has none). It reads the persisted `state` and returns `progressOf(done, total, complete)` from
+   `shared/progress.ts`; keep it pure (engine constants only, no React or store) and tolerant of older saves.
+8. When the game appears on the hub (new, or no longer `hidden`), raise the minor version in `package.json`
    (`2.0.x` → `2.1.0`); see [Versioning](#versioning).
 
 Pages are discovered automatically from `games/*/index.html` at build time.

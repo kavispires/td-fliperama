@@ -7,6 +7,8 @@ const en = {
   inspiredBy: (title: string) => `Inspired by ${title}`,
   tags: 'Tags',
   play: 'Play',
+  progress: 'Campaign progress',
+  progressDone: 'Campaign complete',
   install: {
     button: 'Install app',
     iosTitle: 'Install on your iPhone or iPad',
@@ -29,6 +31,8 @@ export const hubText: Localized<typeof en> = {
     inspiredBy: (title) => `Inspirado em ${title}`,
     tags: 'Etiquetas',
     play: 'Jogar',
+    progress: 'Progresso da campanha',
+    progressDone: 'Campanha concluída',
     install: {
       button: 'Instalar app',
       iosTitle: 'Instale no seu iPhone ou iPad',

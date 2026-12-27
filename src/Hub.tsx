@@ -2,17 +2,62 @@ import { ControlsPicker } from '@shared/ControlsPicker';
 import { hardRefresh } from '@shared/hardRefresh';
 import { type Language, useLanguage } from '@shared/i18n';
 import { LanguagePicker } from '@shared/LanguagePicker';
+import type { CampaignProgress } from '@shared/progress';
 import { RosterToggle } from '@shared/RosterToggle';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import clsx from 'clsx';
-import { ArrowRight, Gamepad2, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowRight, Check, Gamepad2, RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { type GameEntry, games, gameUrl } from './games';
 import { InstallButton } from './InstallButton';
 import { hubText } from './i18n';
+import { readProgress } from './progress';
+
+/** The game's main-campaign progress, re-read when the player comes back from a game or another tab saves. */
+function useCampaignProgress(id: string): CampaignProgress | null {
+  const [progress, setProgress] = useState(() => readProgress(id));
+  useEffect(() => {
+    const refresh = () => setProgress(readProgress(id));
+    window.addEventListener('pageshow', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('pageshow', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, [id]);
+  return progress;
+}
+
+/** A slim accent bar with the percentage; full with a check once the campaign is beaten. */
+function ProgressBar({ progress, language }: { progress: CampaignProgress; language: Language }) {
+  const t = hubText[language];
+  const percent = Math.round(progress.fraction * 100);
+  return (
+    <div className="-mt-2 flex items-center gap-2">
+      <div
+        role="progressbar"
+        aria-label={progress.complete ? t.progressDone : t.progress}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"
+      >
+        <div className="h-full rounded-full bg-(--accent)" style={{ width: `${percent}%` }} />
+      </div>
+      <span
+        aria-hidden="true"
+        className="flex items-center gap-0.5 text-xs font-medium text-white/70 tabular-nums"
+      >
+        {progress.complete && <Check className="size-3.5 text-(--accent)" strokeWidth={3} />}
+        {percent}%
+      </span>
+    </div>
+  );
+}
 
 function GameCard({ game, language }: { game: GameEntry; language: Language }) {
   const t = hubText[language];
+  const progress = useCampaignProgress(game.id);
   return (
     <a
       href={gameUrl(game.id)}
@@ -30,6 +75,7 @@ function GameCard({ game, language }: { game: GameEntry; language: Language }) {
           className="-mx-6 -mt-6 aspect-square w-[calc(100%+3rem)] max-w-none object-cover"
         />
       )}
+      {progress && <ProgressBar progress={progress} language={language} />}
       <div>
         <h2 className="text-2xl font-semibold tracking-tight">{game.title}</h2>
         <p className="mt-1 text-xs tracking-widest text-white/50 uppercase">

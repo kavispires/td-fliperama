@@ -99,6 +99,34 @@ describe('Hub', () => {
   });
 });
 
+describe('campaign progress', () => {
+  const persist = (key: string, state: unknown) =>
+    localStorage.setItem(key, JSON.stringify({ state, version: 1 }));
+
+  it('shows a progress bar only for games with progress, and a check once beaten', () => {
+    persist('kabum:v1', { campaign: { cleared: 4 } });
+    persist('metralhadores:v1', { save: { clearedStages: [8] } });
+    render(<Hub />);
+    const bars = screen.getAllByRole('progressbar');
+    expect(bars).toHaveLength(2);
+    const partial = screen.getByRole('progressbar', { name: 'Campaign progress' });
+    expect(partial.getAttribute('aria-valuenow')).toBe('25');
+    expect(within(partial.closest('a') as HTMLElement).getByText('25%')).toBeTruthy();
+    const done = screen.getByRole('progressbar', { name: 'Campaign complete' });
+    expect(done.getAttribute('aria-valuenow')).toBe('100');
+  });
+
+  it('refreshes when the player comes back from a game', () => {
+    render(<Hub />);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    persist('kabum:v1', { campaign: { cleared: 8 } });
+    act(() => {
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('50');
+  });
+});
+
 describe('install button', () => {
   it('hands over the browser install prompt', async () => {
     render(<Hub />);

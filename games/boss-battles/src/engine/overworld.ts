@@ -131,6 +131,14 @@ function stepCleared(save: SaveData, index: number): boolean {
   return isNodeCleared(save, index) || (twin !== undefined && isNodeCleared(save, twin));
 }
 
+/** Main-path steps done (a branch pair counts once) plus the castle, out of 9 in either roster. */
+export function campaignSteps(save: SaveData): { done: number; total: number } {
+  let done = 0;
+  for (let i = 0; i < FINAL_NODE; i++) if (stepCleared(save, i)) done += 1;
+  if (save.bossDefeated) done += 1;
+  return { done, total: NODE_COUNT };
+}
+
 /**
  * Nodes unlock one by one along the path; a branch node opens with its twin, and the node after a
  * pair opens when either side is cleared. The castle needs every step of the path (one side per pair).
