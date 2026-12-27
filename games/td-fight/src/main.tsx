@@ -1,6 +1,7 @@
 import { watchControlInput } from '@shared/controls';
 import { DOG_IMAGE_URLS } from '@shared/dogs';
 import { applyDocumentLanguage } from '@shared/i18n';
+import { CREDITS_PREVIEW, CreditsPreview } from '@shared/ui/Ending';
 import { GamePreloader } from '@shared/ui/GamePreloader';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -22,7 +23,7 @@ if (!root) throw new Error('Application root is missing.');
 createRoot(root).render(
   <StrictMode>
     <GamePreloader title="TD Fight" urls={ASSET_URLS}>
-      <App />
+      {CREDITS_PREVIEW ? <CreditsPreview /> : <App />}
     </GamePreloader>
   </StrictMode>,
 );

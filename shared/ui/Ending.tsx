@@ -187,3 +187,19 @@ export function GameEnding({ children, onDone }: { children?: ReactNode; onDone:
     </Overlay>
   );
 }
+
+/** TEMPORARY: `?credits` on a game's address opens this instead of the game, to review the ending without playing. */
+export const CREDITS_PREVIEW =
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('credits');
+
+/** TEMPORARY: the congratulations card and credits on a loop, in the game's own colours. */
+export function CreditsPreview() {
+  const [run, setRun] = useState(0);
+  return (
+    <div className="relative h-dvh w-full overflow-hidden">
+      <GameEnding key={run} onDone={() => setRun((n) => n + 1)}>
+        <p className="max-w-md text-white/85">Credits preview</p>
+      </GameEnding>
+    </div>
+  );
+}
