@@ -6,12 +6,20 @@ import type { Binding, ControlRow } from '@shared/ui/controls';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { Logo, MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { Droplets, Lock, Map as MapIcon, Trophy } from 'lucide-react';
+import { Bandage, Droplets, Lock, Map as MapIcon, Trophy } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ALL_CHARACTER_IDS, CHARACTERS, charactersFor } from '../engine/characters';
 import { TONIC_DAMAGE, TONIC_MAX, TONIC_SPEED } from '../engine/constants';
+import { formatHearts } from '../engine/damage';
 import type { ClearOutcome, Foe } from '../engine/progress';
-import { playableCharacters, rescueStageOf, rosterOrder, tonicLevel } from '../engine/progress';
+import {
+  playableCharacters,
+  rescueStageOf,
+  restingCharacter,
+  rosterOrder,
+  runCharacter,
+  tonicLevel,
+} from '../engine/progress';
 import type { CharacterId, SaveData } from '../engine/types';
 import { playerWeapon, WEAPONS } from '../engine/weapons';
 import { gunInfo } from '../i18n/content';
@@ -261,7 +269,9 @@ export function CharacterSelect({
   const t = useTranslation(metralhadoresText).character;
   const language = useLanguage();
   const open = playableCharacters(save);
-  const selected = open.includes(save.selectedCharacter) ? save.selectedCharacter : open[0];
+  // Trophy Room hordes are practice: only campaign runs make a friend rest.
+  const resting = horde ? null : restingCharacter(save);
+  const selected = runCharacter(save, !horde);
   const tonic = tonicLevel(save, selected);
   const w = playerWeapon({ characterId: selected, tonic });
   const gun = gunInfo(language, selected);
@@ -269,15 +279,21 @@ export function CharacterSelect({
   const body = (
     <>
       <h2 className="font-display text-3xl font-black text-accent-bright">{t.heading}</h2>
+      {resting && (
+        <p className="inline-flex items-center gap-2 text-sm font-bold text-orange-300">
+          <Bandage className="size-4 shrink-0" aria-hidden="true" /> {t.needsRest(CHARACTERS[resting].name)}
+        </p>
+      )}
       <div className="grid w-full max-w-3xl gap-4 md:grid-cols-[1fr_16rem]">
         <div className="grid grid-cols-3 gap-2">
           {rosterOrder(save).map((id) => {
             const unlocked = open.includes(id);
+            const recovering = id === resting;
             return (
               <button
                 key={id}
                 type="button"
-                disabled={!unlocked}
+                disabled={!unlocked || recovering}
                 aria-pressed={id === selected}
                 // biome-ignore lint/a11y/noAutofocus: pad players start on the current pick
                 autoFocus={id === selected}
@@ -291,16 +307,25 @@ export function CharacterSelect({
                   id === selected
                     ? 'border-accent-bright bg-accent/25'
                     : 'border-white/10 bg-white/5 enabled:hover:bg-white/10',
-                  !unlocked && 'cursor-not-allowed',
+                  (!unlocked || recovering) && 'cursor-not-allowed',
                 )}
               >
-                <FriendPortrait id={id} dim={!unlocked} className="w-16 sm:w-20" />
+                <FriendPortrait
+                  id={id}
+                  dim={!unlocked}
+                  className={clsx('w-16 sm:w-20', recovering && 'opacity-50 grayscale')}
+                />
                 <span className="font-display text-sm font-black">
                   {unlocked ? CHARACTERS[id].name : '???'}
                 </span>
                 {!unlocked && (
                   <span className="inline-flex items-center gap-1 text-[0.625rem] text-white/60">
                     <Lock className="size-3" aria-hidden="true" /> {t.locked(rescueStageOf(save, id))}
+                  </span>
+                )}
+                {recovering && (
+                  <span className="inline-flex items-center gap-1 text-[0.625rem] text-orange-300">
+                    <Bandage className="size-3" aria-hidden="true" /> {t.recovering}
                   </span>
                 )}
               </button>
@@ -328,7 +353,10 @@ export function CharacterSelect({
               : t.tonicHint}
           </p>
           <p className="mt-1 text-xs text-white/70 tabular-nums">
-            {t.record(save.heroStats[selected]?.kills ?? 0, save.heroStats[selected]?.damageTaken ?? 0)}
+            {t.record(
+              save.heroStats[selected]?.kills ?? 0,
+              formatHearts(save.heroStats[selected]?.damageTaken ?? 0),
+            )}
           </p>
         </div>
       </div>
@@ -499,7 +527,7 @@ export function GameOverOverlay({
   horde,
 }: {
   kills: Partial<Record<Foe, number>>;
-  /** Lost to the boss: Try again starts at the final NO ESCAPE!. */
+  /** Died past a NO ESCAPE!: Try again resumes right after the last one won. */
   checkpoint?: boolean;
   onRetry: () => void;
   onStages: () => void;

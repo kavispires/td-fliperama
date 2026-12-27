@@ -21,11 +21,12 @@ import {
   hordeChoices,
   isStageUnlocked,
   playableCharacters,
+  runCharacter,
   stageRescue,
   tonicBottle,
   tonicLevel,
 } from './engine/progress';
-import { fellToBoss } from './engine/simulation';
+import { lastWonLock } from './engine/simulation';
 import { FINAL_STAGE, STAGES } from './engine/stages';
 import type { CharacterId, GameConfig, GameEvent, HudSnapshot, SaveData } from './engine/types';
 import { stageName } from './i18n/content';
@@ -84,14 +85,17 @@ type Result =
       kills: Kills;
       tonicKept?: boolean;
     }
-  /** `checkpoint`: lost to the boss, so Try again starts at the final NO ESCAPE! (`tonicDrunk`: with this stage's bottle). */
-  | { sessionId: number; kind: 'lost'; kills: Kills; checkpoint?: { tonicDrunk: boolean } };
+  /** `checkpoint`: Try again resumes after the last NO ESCAPE! won (`tonicDrunk`: with this stage's bottle). */
+  | { sessionId: number; kind: 'lost'; kills: Kills; checkpoint?: { lock: number; tonicDrunk: boolean } };
 type Kills = Partial<Record<Foe, number>>;
 
 /** Story slides on screen: `onFinish` runs once they're done or skipped; `back` leaves before a stage. */
 type StoryPlay = { id: number; story: Story; onFinish: () => void; back?: () => void };
 
 /** The save's part of a run: who is in the cage(s), the friend's Biotônico level and whether a bottle waits. */
+type NextPick =
+  { kind: 'next'; stage: number } | { kind: 'retry'; checkpoint?: { lock: number; tonicDrunk: boolean } };
+
 function runExtras(save: SaveData, characterId: CharacterId, stageIndex: number) {
   return {
     rescues: stageRescue(save, stageIndex),
@@ -129,7 +133,8 @@ function Metralhadores() {
   const [showVictory, setShowVictory] = useState(false);
   const [showCredits, setShowCredits] = useState(false);
   /** After a clear: the stage the player is choosing a friend for, in a modal over the finished run. */
-  const [nextPick, setNextPick] = useState<number | null>(null);
+  /** After a campaign run, the friend picker over the result: for the next stage, or a retry after falling. */
+  const [nextPick, setNextPick] = useState<NextPick | null>(null);
   const [story, setStoryPlay] = useState<StoryPlay | null>(null);
   const [mapNode, setMapNode] = useState(() => newestStage(useSaveStore.getState().save));
   const [pickFor, setPickFor] = useState<PickFor>({ kind: 'stage', stage: 0 });
@@ -266,6 +271,9 @@ function Metralhadores() {
       setResult(null);
       setBanner(null);
       setPickupSplash(null);
+      setNextPick(null);
+      // A campaign run is the round a fallen friend sits out, so they're back for the one after.
+      if (!demo && !config.horde) useSaveStore.getState().restCharacter(null);
       setSession({ id: sessionCount.current, config, demo });
     },
     [sound],
@@ -275,8 +283,7 @@ function Metralhadores() {
     (stageIndex: number) => {
       const state = useSaveStore.getState().save;
       if (!isStageUnlocked(state, stageIndex)) return;
-      const open = playableCharacters(state);
-      const characterId = open.includes(state.selectedCharacter) ? state.selectedCharacter : open[0];
+      const characterId = runCharacter(state);
       begin({ characterId, stageIndex, seed: freshSeed(), ...runExtras(state, characterId, stageIndex) });
     },
     [begin],
@@ -291,8 +298,7 @@ function Metralhadores() {
     const kinds = hordeChoices(state).filter((kind) => hordePick.includes(kind));
     const bosses = hordeBossChoices(state).filter((id) => hordePick.includes(id));
     if (!kinds.length && !bosses.length) return;
-    const open = playableCharacters(state);
-    const characterId = open.includes(state.selectedCharacter) ? state.selectedCharacter : open[0];
+    const characterId = runCharacter(state, false);
     const stages = STAGES.map((_, i) => i).filter((i) => isStageUnlocked(state, i));
     const stageIndex = stages[Math.floor(Math.random() * stages.length)] ?? 0;
     begin({
@@ -323,8 +329,7 @@ function Metralhadores() {
   const playStage = (stageIndex: number, back: () => void) => {
     const state = useSaveStore.getState().save;
     if (!isStageUnlocked(state, stageIndex)) return;
-    const open = playableCharacters(state);
-    const heroId = open.includes(state.selectedCharacter) ? state.selectedCharacter : open[0];
+    const heroId = runCharacter(state);
     const { stage, boss, friend, partner } = names(stageIndex);
     const slides = storyBeforeStage(
       text.story,
@@ -416,7 +421,7 @@ function Metralhadores() {
           if (pendingHero.current) pendingHero.current.kills += 1;
           break;
         case 'player_hurt':
-          if (pendingHero.current) pendingHero.current.damageTaken += 1;
+          if (pendingHero.current) pendingHero.current.damageTaken += e.lost;
           break;
         case 'lock':
           showBanner(e.tag === 1 ? b.ambush : b.noEscape, 'alarm');
@@ -451,9 +456,13 @@ function Metralhadores() {
             const kills = { ...pendingKills.current };
             flushKills();
             if (e.type === 'game_over') {
-              const checkpoint = fellToBoss(state)
-                ? { tonicDrunk: state.player.tonic > (session.config.tonicLevel ?? 0) }
-                : undefined;
+              // A friend who falls in the campaign must sit the next round out.
+              if (!session.config.horde) useSaveStore.getState().restCharacter(session.config.characterId);
+              const lock = lastWonLock(state);
+              const checkpoint =
+                lock === null
+                  ? undefined
+                  : { lock, tonicDrunk: state.player.tonic > (session.config.tonicLevel ?? 0) };
               setResult({ sessionId: session.id, kind: 'lost', kills, checkpoint });
               break;
             }
@@ -566,9 +575,7 @@ function Metralhadores() {
           <Overworld
             save={save}
             node={mapNode}
-            heroId={
-              playableCharacters(save).includes(save.selectedCharacter) ? save.selectedCharacter : save.who
-            }
+            heroId={runCharacter(save)}
             active={!showSettings}
             onNode={setMapNode}
             onEnter={(stage) => {
@@ -659,22 +666,30 @@ function Metralhadores() {
       ...runExtras(useSaveStore.getState().save, config.characterId, config.stageIndex),
       ...((session.demo || config.horde) && { tonicBottle: false }),
     });
-  // After losing to the boss, Try again starts at the stage's final NO ESCAPE! instead of the beginning.
-  const retryFromCheckpoint = (checkpoint: { tonicDrunk: boolean }) =>
+  // A campaign retry goes through the picker (the fallen friend needs to recover); a death past a NO ESCAPE!
+  // resumes right after the last one won. A bottle drunk on the failed run stays with that friend.
+  const replayWithPick = (pick: Exclude<NextPick, { kind: 'next' }>) => {
+    const save = useSaveStore.getState().save;
+    const characterId = runCharacter(save);
+    const checkpoint = pick.kind === 'retry' ? pick.checkpoint : undefined;
     begin({
       ...config,
+      characterId,
       seed: freshSeed(),
-      ...runExtras(useSaveStore.getState().save, config.characterId, config.stageIndex),
-      tonicBottle: false,
-      checkpoint: true,
-      tonicDrunk: checkpoint.tonicDrunk,
+      ...runExtras(save, characterId, config.stageIndex),
+      ...(checkpoint && {
+        tonicBottle: false,
+        checkpoint: checkpoint.lock,
+        tonicDrunk: checkpoint.tonicDrunk && characterId === config.characterId,
+      }),
     });
+  };
   const horde = !!config.horde;
   const leave = () => toScreen(horde ? 'trophies' : 'map');
   let overlay = null;
   if (storyOpen && story) {
     overlay = <StorySlides key={story.id} story={story.story} onDone={finishStory} onBack={story.back} />;
-  } else if (finished?.kind === 'won' && nextPick !== null) {
+  } else if (finished && nextPick) {
     overlay = (
       <CharacterSelect
         modal
@@ -682,7 +697,8 @@ function Metralhadores() {
         onPick={store.selectCharacter}
         onNext={() => {
           setNextPick(null);
-          playStage(nextPick, () => toScreen('map'));
+          if (nextPick.kind === 'next') playStage(nextPick.stage, () => toScreen('map'));
+          else replayWithPick(nextPick);
         }}
         onBack={() => setNextPick(null)}
       />
@@ -706,7 +722,7 @@ function Metralhadores() {
         kills={finished.kills}
         tonicKept={finished.tonicKept ? CHARACTERS[config.characterId].name : undefined}
         hasNext={!horde && config.stageIndex < FINAL_STAGE}
-        onNext={() => setNextPick(config.stageIndex + 1)}
+        onNext={() => setNextPick({ kind: 'next', stage: config.stageIndex + 1 })}
         onReplay={retry}
         onStages={leave}
         horde={horde}
@@ -718,7 +734,7 @@ function Metralhadores() {
       <GameOverOverlay
         kills={finished.kills}
         checkpoint={!!checkpoint}
-        onRetry={checkpoint ? () => retryFromCheckpoint(checkpoint) : retry}
+        onRetry={horde ? retry : () => setNextPick({ kind: 'retry', checkpoint })}
         onStages={leave}
         horde={horde}
       />

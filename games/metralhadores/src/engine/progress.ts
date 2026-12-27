@@ -5,6 +5,7 @@ import { rosterOrder as sharedRosterOrder } from '@shared/rosterOrder';
 import { BOSSES } from './bosses';
 import { ALL_CHARACTER_IDS, CHARACTERS, charactersFor, EXTENDED_CHARACTER_IDS, STARTER } from './characters';
 import { TONIC_MAX } from './constants';
+import { QUARTERS } from './damage';
 import { ENEMIES, REGULAR_ENEMIES } from './enemies';
 import { shuffle } from './prng';
 import { FINAL_STAGE, STAGES, stageRoster } from './stages';
@@ -69,6 +70,7 @@ export function emptySave(mode: RosterMode = 'classic'): SaveData {
     rescueOrder: defaultRescueOrder(STARTER, mode),
     unlockedCharacters: [STARTER],
     selectedCharacter: STARTER,
+    resting: null,
     highestUnlockedStage: 0,
     clearedStages: [],
     bestScores: {},
@@ -122,6 +124,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     rescueOrder,
     unlockedCharacters,
     selectedCharacter: unlockedCharacters.includes(selected) ? selected : starter,
+    resting: isCharacter(data.resting) && roster.includes(data.resting) ? data.resting : null,
     highestUnlockedStage: isStage(data.highestUnlockedStage) ? data.highestUnlockedStage : 0,
     clearedStages: cleared,
     bestScores: scores,
@@ -150,7 +153,27 @@ function sanitizeHeroStats(raw: unknown): SaveData['heroStats'] {
   return stats;
 }
 
-/** Adds a run's kills and hearts lost to `id`'s lifetime totals. */
+/**
+ * Save v1 counted whole hearts lost per hero; v2 counts quarter hearts. Scales the stored totals of a persisted
+ * blob (`{ save, … }`) so old records still read the same.
+ */
+export function migrateHeartsToQuarters(persisted: unknown): unknown {
+  if (!persisted || typeof persisted !== 'object') return persisted;
+  const blob = persisted as { save?: { heroStats?: unknown } };
+  const stats = blob.save?.heroStats;
+  if (!stats || typeof stats !== 'object') return persisted;
+  const scaled: Record<string, unknown> = {};
+  for (const [id, value] of Object.entries(stats)) {
+    const v = value as Partial<Record<keyof HeroStats, unknown>> | null;
+    scaled[id] =
+      v && typeof v === 'object' && typeof v.damageTaken === 'number'
+        ? { ...v, damageTaken: v.damageTaken * QUARTERS }
+        : value;
+  }
+  return { ...blob, save: { ...blob.save, heroStats: scaled } };
+}
+
+/** Adds a run's kills and quarter hearts lost to `id`'s lifetime totals. */
 export function addHeroStats(save: SaveData, id: CharacterId, run: HeroStats): SaveData {
   if (run.kills <= 0 && run.damageTaken <= 0) return save;
   const before = save.heroStats[id] ?? { kills: 0, damageTaken: 0 };
@@ -167,6 +190,27 @@ export function addHeroStats(save: SaveData, id: CharacterId, run: HeroStats): S
 export function playableCharacters(save: SaveData): CharacterId[] {
   const roster = charactersFor(save.rosterMode);
   return save.unlockAllPartyMode ? [...roster] : roster.filter((id) => save.unlockedCharacters.includes(id));
+}
+
+/**
+ * The friend who fell in the last campaign run and must sit this one out, or null when nobody is resting (or
+ * they're the only friend free to play).
+ */
+export function restingCharacter(save: SaveData): CharacterId | null {
+  const open = playableCharacters(save);
+  return save.resting && open.length > 1 && open.includes(save.resting) ? save.resting : null;
+}
+
+/**
+ * The friend a run starts with: the selected one, unless they're resting (campaign only); then the first free
+ * friend in the character-select order.
+ */
+export function runCharacter(save: SaveData, campaign = true): CharacterId {
+  const open = playableCharacters(save);
+  const resting = campaign ? restingCharacter(save) : null;
+  const free = open.filter((id) => id !== resting);
+  if (free.includes(save.selectedCharacter)) return save.selectedCharacter;
+  return rosterOrder(save).find((id) => free.includes(id)) ?? open[0];
 }
 
 /** The character-select grid: playable friends, then locked ones, each alphabetical. */

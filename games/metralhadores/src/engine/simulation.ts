@@ -35,9 +35,11 @@ import {
   RESCUE_TIME,
   START_BOMBS,
   TONIC_AT,
+  TONIC_HP,
   TONIC_MAX,
   VIEW_WIDTH,
 } from './constants';
+import { contactDamage, QUARTERS } from './damage';
 import { ENEMIES } from './enemies';
 import { pick, random, randomInt, randomRange } from './prng';
 import { FINAL_STAGE, hordeStage, STAGES, stageDistance } from './stages';
@@ -83,8 +85,8 @@ export function createPlayer(characterId: GameConfig['characterId'], tonic = 0):
     facing: 1,
     aimDir: 1,
     aimAngle: 0,
-    hp: MAX_HP + level,
-    maxHp: MAX_HP + level,
+    hp: MAX_HP + level * TONIC_HP,
+    maxHp: MAX_HP + level * TONIC_HP,
     bombs: START_BOMBS,
     invuln: 0,
     dashTime: 0,
@@ -134,7 +136,7 @@ export function createGame(config: GameConfig): GameState {
     goArrow: 0,
     player: createPlayer(
       config.characterId,
-      (config.tonicLevel ?? 0) + (config.checkpoint && config.tonicDrunk ? 1 : 0),
+      (config.tonicLevel ?? 0) + (config.checkpoint !== undefined && config.tonicDrunk ? 1 : 0),
     ),
     ...makePools(),
     cage: blankCage(),
@@ -148,31 +150,39 @@ export function createGame(config: GameConfig): GameState {
     kills: 0,
     recentKills: [],
     hitsTaken: 0,
+    damageTaken: 0,
     nextId: 1,
     events: [],
   };
-  if (config.checkpoint && !stage.horde) skipToLastLock(s);
+  if (config.checkpoint !== undefined && !stage.horde) resumeAfterLock(s, config.checkpoint);
   nextSegment(s);
   emit(s, { type: 'stage_start', stageIndex: stage.index });
   return s;
 }
 
-/** Puts the friend where the stage's pushes end, so `nextSegment` opens its last lock (the final NO ESCAPE!). */
-function skipToLastLock(s: GameState): void {
+/**
+ * Puts the friend where the won lock `lockIndex` ended, so `nextSegment` opens whatever follows it (the next
+ * push, or the boss), one heart short of full.
+ */
+function resumeAfterLock(s: GameState, lockIndex: number): void {
   const { segments } = s.stage;
-  const last = segments.findLastIndex((seg) => seg.kind === 'lock');
-  if (last < 0) return;
+  if (segments[lockIndex]?.kind !== 'lock') return;
   let walked = 0;
-  for (const seg of segments.slice(0, last)) if (seg.kind === 'push') walked += seg.length;
+  for (const seg of segments.slice(0, lockIndex)) if (seg.kind === 'push') walked += seg.length;
   s.player.x = PLAYER_START_X + walked;
   s.cameraX = Math.max(0, s.player.x - CAMERA_PUSH_X);
-  s.segIndex = last - 1;
+  s.segIndex = lockIndex;
   s.tonicPending = false;
+  s.player.hp = Math.max(1, s.player.maxHp - QUARTERS);
 }
 
-/** The run ended in a campaign boss fight, so a retry can start at the checkpoint before it. */
-export function fellToBoss(s: GameState): boolean {
-  return !s.stage.horde && s.stage.segments[s.segIndex]?.kind === 'boss';
+/** The last lock (NO ESCAPE!) won before the run ended, where a campaign retry resumes; null before the first. */
+export function lastWonLock(s: GameState): number | null {
+  if (s.stage.horde) return null;
+  const { segments } = s.stage;
+  for (let i = Math.min(s.segIndex - 1, segments.length - 1); i >= 0; i--)
+    if (segments[i].kind === 'lock') return i;
+  return null;
 }
 
 export function drainEvents(s: GameState): GameEvent[] {
@@ -476,7 +486,7 @@ function updateEnemies(s: GameState, dt: number): void {
     }
     if (!e.boss || e.hp > 0) {
       const hidden = e.state === 'hidden' || (e.kind === 'desentupiranha' && e.state === 'telegraph');
-      if (!hidden && touchesPlayer(s, e, -2)) hurtPlayer(s);
+      if (!hidden && touchesPlayer(s, e, -2)) hurtPlayer(s, contactDamage(e));
     }
   }
 }
@@ -492,7 +502,8 @@ function win(s: GameState): void {
   s.phase = 'won';
   s.phaseTimer = 0;
   const timeBonus = Math.max(0, Math.round((150 - s.time) * 20));
-  const hpBonus = s.player.hp * 300;
+  // 300 per heart left, counted in quarters.
+  const hpBonus = s.player.hp * 75;
   const rescueBonus = s.stage.horde ? 3000 : s.stage.rescues ? 1000 : 5000;
   s.score += timeBonus + hpBonus + rescueBonus;
   emit(s, {

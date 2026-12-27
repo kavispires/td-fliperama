@@ -16,6 +16,7 @@ import {
   PLAYER_WIDTH,
   VIEW_WIDTH,
 } from './constants';
+import { SHOT_DAMAGE, ZONE_DAMAGE } from './damage';
 import { ENEMIES } from './enemies';
 import { claim, makePool } from './pools';
 import { randomRange } from './prng';
@@ -121,11 +122,23 @@ function blankZone(): Zone {
     ttl: 0,
     age: 0,
     spent: false,
+    damage: 0,
   };
 }
 
 function blankBlast(): Blast {
-  return { active: false, born: 0, x: 0, y: 0, radius: 0, damage: 0, delay: 0, tatu: false, owner: 'player' };
+  return {
+    active: false,
+    born: 0,
+    x: 0,
+    y: 0,
+    radius: 0,
+    damage: 0,
+    delay: 0,
+    tatu: false,
+    owner: 'player',
+    hurt: 0,
+  };
 }
 
 export function makePools(): Pick<
@@ -248,7 +261,8 @@ export function spawnEnemy(s: GameState, kind: EnemyKind, x: number, facing?: 1 
     cooldown: randomRange(s, 0.4, 1.4),
     armored: spec.behavior === 'hanger',
   });
-  e.a = e.y;
+  // Hover height for fliers; Jabutifiltro uses it as its turn timer instead.
+  e.a = spec.behavior === 'shield_turret' ? 0 : e.y;
   return e;
 }
 
@@ -288,7 +302,9 @@ export function spawnBullet(s: GameState, owner: BulletOwner, init: ShotInit): B
   const b = claim(s.bullets, s.tick);
   const hits = b.hits;
   hits.length = 0;
-  Object.assign(b, blankBullet(), { reach: 9999, life: 4 }, init, {
+  // Enemy shots deal their attacker's damage (quarter hearts) unless the spawner says otherwise.
+  const enemyDamage = owner === 'enemy' ? { damage: SHOT_DAMAGE[init.shot as EnemyShotKind] } : {};
+  Object.assign(b, blankBullet(), { reach: 9999, life: 4 }, enemyDamage, init, {
     active: true,
     id: s.nextId++,
     born: s.tick,
@@ -307,6 +323,7 @@ export function addZone(
   h: number,
   warn: number,
   ttl: number,
+  damage = ZONE_DAMAGE[kind],
 ): Zone {
   const z = claim(s.zones, s.tick);
   Object.assign(z, {
@@ -322,6 +339,7 @@ export function addZone(
     ttl,
     age: 0,
     spent: false,
+    damage,
   });
   return z;
 }
@@ -335,9 +353,10 @@ export function queueBlast(
   delay: number,
   tatu: boolean,
   owner: BulletOwner,
+  hurt = 0,
 ): void {
   const blast = claim(s.blasts, s.tick, () => false);
-  Object.assign(blast, { active: true, x, y, radius, damage, delay, tatu, owner });
+  Object.assign(blast, { active: true, x, y, radius, damage, delay, tatu, owner, hurt });
 }
 
 export function spawnCrate(s: GameState, x: number): void {

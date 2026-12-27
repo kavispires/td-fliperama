@@ -6,6 +6,7 @@ import { Bomb, Heart, Lock, Skull } from 'lucide-react';
 import { useMemo } from 'react';
 import { BOSS_NAMES } from '../engine/bosses';
 import { CHARACTERS } from '../engine/characters';
+import { formatHearts, QUARTERS } from '../engine/damage';
 import { STAGES, stageMarkers } from '../engine/stages';
 import type { HudSnapshot } from '../engine/types';
 import { metralhadoresText } from '../i18n/text';
@@ -85,6 +86,36 @@ function ProgressTracker({ hud }: { hud: HudSnapshot }) {
   );
 }
 
+/** Each quadrant's outer corner path, clockwise from the bottom-left. */
+const QUADRANTS = [
+  '50% 100%, 0% 100%, 0% 50%',
+  '0% 50%, 0% 0%, 50% 0%',
+  '50% 0%, 100% 0%, 100% 50%',
+  '100% 50%, 100% 100%, 50% 100%',
+];
+
+/** The heart's filled quadrants (0–4), clockwise from the bottom-left, as a wedge out of the centre. */
+function quadrantClip(quarters: number): string {
+  if (quarters >= QUARTERS) return 'none';
+  return `polygon(50% 50%, ${QUADRANTS.slice(0, quarters).join(', ')})`;
+}
+
+/** One HUD heart split into four quadrants, `quarters` (0–4) of them filled. */
+function HeartGauge({ quarters }: { quarters: number }) {
+  return (
+    <span className="relative inline-block size-[3.4cqw]" data-quarters={quarters}>
+      <Heart className="absolute inset-0 size-full fill-black/40 text-white/30" aria-hidden="true" />
+      {quarters > 0 && (
+        <Heart
+          className="absolute inset-0 size-full fill-rose-500 text-rose-200"
+          style={{ clipPath: quadrantClip(quarters) }}
+          aria-hidden="true"
+        />
+      )}
+    </span>
+  );
+}
+
 /** HP pips, bombs, score, combo, the boss bar and the flashing VAI → arrow (spec §10). */
 export function HudOverlay({ hud }: { hud: HudSnapshot | null }) {
   const t = useTranslation(metralhadoresText).hud;
@@ -95,16 +126,13 @@ export function HudOverlay({ hud }: { hud: HudSnapshot | null }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-10 font-display text-[clamp(9px,2.6cqw,18px)] font-black text-white [text-shadow:0_2px_0_#000]">
       <div className="absolute top-[2%] left-[2%] flex flex-col gap-[0.6cqw]">
-        <div className="flex gap-[0.5cqw]" role="img" aria-label={t.hp(hud.hp, hud.maxHp)}>
-          {Array.from({ length: hud.maxHp }, (_, i) => (
-            <Heart
-              key={i}
-              className={clsx(
-                'size-[3.4cqw]',
-                i < hud.hp ? 'fill-rose-500 text-rose-200' : 'fill-black/40 text-white/30',
-              )}
-              aria-hidden="true"
-            />
+        <div
+          className="flex gap-[0.5cqw]"
+          role="img"
+          aria-label={t.hp(formatHearts(hud.hp), formatHearts(hud.maxHp))}
+        >
+          {Array.from({ length: Math.ceil(hud.maxHp / QUARTERS) }, (_, i) => (
+            <HeartGauge key={i} quarters={Math.max(0, Math.min(QUARTERS, hud.hp - i * QUARTERS))} />
           ))}
         </div>
         <div className="flex items-center gap-[0.5cqw]" role="img" aria-label={`${t.bombs} ${hud.bombs}`}>

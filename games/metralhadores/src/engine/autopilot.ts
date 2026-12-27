@@ -3,6 +3,7 @@
  * incoming shots, grabs pickups and bombs when cornered. It reads only what is on screen.
  */
 import { FLOOR_Y, PLAYER_HEIGHT, VIEW_WIDTH } from './constants';
+import { QUARTERS } from './damage';
 import type { Enemy, GameState, InputState } from './types';
 import { playerWeapon } from './weapons';
 import { centerY, isTargetable, lockLeft, lockRight } from './world';
@@ -97,7 +98,7 @@ export function createAutopilot(): Autopilot {
         input.dashPressed = p.dashCooldown <= 0 && p.dashTime <= 0;
         return input;
       }
-      if (p.bombs > 0 && bombWait <= 0 && p.hp <= 2 && (visible >= 5 || s.bossSlot >= 0)) {
+      if (p.bombs > 0 && bombWait <= 0 && p.hp <= 2 * QUARTERS && (visible >= 5 || s.bossSlot >= 0)) {
         input.bombPressed = true;
         bombWait = 360;
       }

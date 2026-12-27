@@ -9,10 +9,13 @@ import {
   hordeBossChoices,
   hordeChoices,
   isStageUnlocked,
+  migrateHeartsToQuarters,
   newSave,
   playableCharacters,
   rescueStageOf,
+  restingCharacter,
   rosterOrder,
+  runCharacter,
   sanitizeSave,
   stageRescue,
   TROPHY_BOSSES,
@@ -53,6 +56,22 @@ describe('progress', () => {
     expect(save.bestScores).toEqual({ 0: 500 });
     expect(save.storySeen).toEqual(['prologue', 'after:street']);
     expect(sanitizeSave({}).storySeen).toEqual([]);
+  });
+
+  it('a friend who fell rests for a round, unless nobody else can play', () => {
+    const party = { ...emptySave(), unlockAllPartyMode: true, selectedCharacter: 'kavis' as const };
+    expect(runCharacter(party)).toBe('kavis');
+    const tired = { ...party, resting: 'kavis' as const };
+    expect(restingCharacter(tired)).toBe('kavis');
+    expect(runCharacter(tired)).toBe(rosterOrder(tired).find((id) => id !== 'kavis'));
+    expect(runCharacter({ ...tired, selectedCharacter: 'maris' })).toBe('maris');
+    // Trophy Room hordes don't count.
+    expect(runCharacter(tired, false)).toBe('kavis');
+    const alone = { ...newSave('kavis', 7), resting: 'kavis' as const };
+    expect(restingCharacter(alone)).toBeNull();
+    expect(runCharacter(alone)).toBe('kavis');
+    expect(sanitizeSave({ resting: 'nobody' }).resting).toBeNull();
+    expect(sanitizeSave({ resting: 'maris' }).resting).toBe('maris');
   });
 
   it('party mode opens every friend and stage without touching progress', () => {
@@ -234,5 +253,19 @@ describe('Extended Roster', () => {
     expect(sanitizeSave({ who: 'liana' }).who).toBeNull();
     const party = { ...emptySave('extended'), unlockAllPartyMode: true };
     expect(playableCharacters(party)).toHaveLength(12);
+  });
+});
+
+describe('save v2 migration', () => {
+  it('turns v1 hearts lost into quarter hearts and leaves the rest alone', () => {
+    const v1 = {
+      save: { heroStats: { kavis: { kills: 4, damageTaken: 3 } }, kills: { piacava: 2 } },
+      muted: true,
+    };
+    expect(migrateHeartsToQuarters(v1)).toEqual({
+      save: { heroStats: { kavis: { kills: 4, damageTaken: 12 } }, kills: { piacava: 2 } },
+      muted: true,
+    });
+    expect(migrateHeartsToQuarters(null)).toBeNull();
   });
 });

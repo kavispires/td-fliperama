@@ -11,6 +11,7 @@ import {
   drinkTonic,
   emptySave,
   type Foe,
+  migrateHeartsToQuarters,
   newSave,
   playableCharacters,
   sanitizeSave,
@@ -30,6 +31,8 @@ interface SaveStore extends StoredState {
   /** "Who are you?": `id` starts free and the others are shuffled into the stages' cages. */
   setWho: (id: CharacterId) => void;
   selectCharacter: (id: CharacterId) => void;
+  /** `id` fell in a campaign run, so they rest through the next one (null: nobody is resting). */
+  restCharacter: (id: CharacterId | null) => void;
   recordClear: (stage: number, score: number) => ClearOutcome;
   /** Adds a run's kills to the Trophy Room. */
   recordKills: (counts: Partial<Record<Foe, number>>) => void;
@@ -88,6 +91,7 @@ export const useSaveStore = create<SaveStore>()(
         const save = get().save;
         if (playableCharacters(save).includes(id)) set({ save: { ...save, selectedCharacter: id } });
       },
+      restCharacter: (id) => set({ save: { ...get().save, resting: id } }),
       recordClear: (stage, score) => {
         const outcome = applyStageClear(get().save, stage, score);
         set({ save: outcome.save });
@@ -115,7 +119,9 @@ export const useSaveStore = create<SaveStore>()(
     }),
     {
       name: STORAGE_KEY,
-      version: 1,
+      version: 2,
+      migrate: (persisted, version) =>
+        (version < 2 ? migrateHeartsToQuarters(persisted) : persisted) as never,
       storage: createJSONStorage(() => localStorage),
       partialize: ({ save, muted, musicVolume, effectsVolume }) => ({
         save,

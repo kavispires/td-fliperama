@@ -3,7 +3,8 @@ import { MenuButton, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { Check, CheckCheck, Minus, Plus, Swords } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { BOSSES } from '../engine/bosses';
+import { BOSSES, bossMoves } from '../engine/bosses';
+import { BOSS_CONTACT_DAMAGE, BOSS_MOVE_DAMAGE, formatHearts, QUARTERS } from '../engine/damage';
 import { ENEMIES } from '../engine/enemies';
 import {
   type Foe,
@@ -26,6 +27,7 @@ const MAX = {
   mutant: {
     hp: Math.max(...TROPHY_MUTANTS.map((k) => ENEMIES[k].hp)),
     speed: Math.max(...TROPHY_MUTANTS.map((k) => ENEMIES[k].speed)),
+    attack: Math.max(...TROPHY_MUTANTS.map((k) => ENEMIES[k].attack)),
   },
   boss: {
     hp: Math.max(...TROPHY_BOSSES.map((id) => BOSSES[id].hp)),
@@ -33,7 +35,17 @@ const MAX = {
   },
 };
 
-function StatRow({ label, value, max }: { label: string; value: number; max?: number }) {
+function StatRow({
+  label,
+  value,
+  max,
+  shown = value.toLocaleString('en-US'),
+}: {
+  label: string;
+  value: number;
+  max?: number;
+  shown?: string;
+}) {
   return (
     <div className="grid grid-cols-[5.5rem_1fr_3rem] items-center gap-2 text-xs">
       <span className="text-white/70">{label}</span>
@@ -47,7 +59,46 @@ function StatRow({ label, value, max }: { label: string; value: number; max?: nu
       ) : (
         <span />
       )}
-      <span className="text-right font-bold tabular-nums">{value.toLocaleString('en-US')}</span>
+      <span className="text-right font-bold tabular-nums">{shown}</span>
+    </div>
+  );
+}
+
+/** Each boss move with the hearts one hit takes; summons and the pull deal nothing themselves. */
+function BossAttacks({ id }: { id: BossId }) {
+  const t = useTranslation(metralhadoresText).trophies;
+  const rows = [
+    ...bossMoves(id).map((move) => ({
+      key: move,
+      label: t.moves[move],
+      damage: BOSS_MOVE_DAMAGE[move],
+      note: move === 'suction' ? t.pull : t.minions,
+    })),
+    { key: 'contact', label: t.contact, damage: BOSS_CONTACT_DAMAGE, note: '' },
+  ];
+  return (
+    <div className="flex flex-col gap-1">
+      <h4 className="text-xs font-bold text-white/70 uppercase">{t.attacks}</h4>
+      <ul className="flex flex-col gap-1">
+        {rows.map((row) => (
+          <li key={row.key} className="grid grid-cols-[1fr_3.5rem_2.5rem] items-center gap-2 text-xs">
+            <span className="text-white/85">{row.label}</span>
+            {row.damage === null ? (
+              <span className="col-span-2 text-right text-white/50 italic">{row.note}</span>
+            ) : (
+              <>
+                <div className="h-2 overflow-hidden rounded-full bg-black/50">
+                  <div
+                    className="h-full bg-rose-500"
+                    style={{ width: `${(row.damage / QUARTERS) * 100}%` }}
+                  />
+                </div>
+                <span className="text-right font-bold tabular-nums">{formatHearts(row.damage)} ♥</span>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -115,9 +166,18 @@ function FoeDetails({
       <div className="flex flex-col gap-1.5">
         <StatRow label={t.hp} value={spec.hp} max={max.hp} />
         <StatRow label={t.speed} value={spec.speed} max={max.speed} />
+        {!boss && (
+          <StatRow
+            label={t.attack}
+            value={ENEMIES[foe as EnemyKind].attack}
+            max={MAX.mutant.attack}
+            shown={`${formatHearts(ENEMIES[foe as EnemyKind].attack)} ♥`}
+          />
+        )}
         <StatRow label={t.points} value={spec.score} />
         <StatRow label={t.splatted} value={count} />
       </div>
+      {boss && <BossAttacks id={foe} />}
       {foe === 'yvolanda' ? (
         <p className="text-center text-xs text-white/50">{t.tower}</p>
       ) : (

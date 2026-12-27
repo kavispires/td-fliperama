@@ -2,6 +2,7 @@
  * Draws one frame of Metralhadores on the 480×360 logical canvas (world y + 90 px of sky headroom) and turns
  * engine events into juice: goo, shake, flashes, popups and the multi-kill splash. Never mutates the engine.
  */
+
 import { BOSSES } from '../engine/bosses';
 import { CHARACTERS } from '../engine/characters';
 import {
@@ -12,10 +13,10 @@ import {
   CAGE_WIDTH,
   FLOOR_Y,
   HEADROOM,
-  MAX_HP,
   VIEW_HEIGHT,
   VIEW_WIDTH,
 } from '../engine/constants';
+import { QUARTERS } from '../engine/damage';
 import { ENEMIES } from '../engine/enemies';
 import type {
   BossId,
@@ -29,6 +30,7 @@ import type {
 } from '../engine/types';
 import { WEAPONS } from '../engine/weapons';
 import { drawBackdrop } from './backgrounds';
+import { fallenY } from './corpseFall';
 import { GooSystem } from './goo';
 import type { Ctx2D } from './procedural';
 import {
@@ -501,6 +503,7 @@ export class MetralhadoresRenderer {
       if (c.x < s.cameraX - c.cell || c.x > s.cameraX + VIEW_WIDTH + c.cell) continue;
       const bursting = c.age < BURST_TIME;
       const frame = MONSTER_FRAME[bursting ? 'burst' : 'remains'];
+      const floor = FLOOR_Y + c.depth;
       ctx.globalAlpha = Math.min(1, life - c.age);
       const sheet = this.bank.get(c.key).canvas;
       this.drawSprite(
@@ -510,7 +513,7 @@ export class MetralhadoresRenderer {
         frame,
         c.cell,
         c.x,
-        bursting ? c.y : FLOOR_Y + c.depth,
+        bursting ? c.y : fallenY(c.y, floor, c.age - BURST_TIME),
         c.facing,
         false,
       );
@@ -1095,8 +1098,8 @@ export class MetralhadoresRenderer {
 
   private drawScreenFx(ctx: Ctx2D, s: GameState, dt: number) {
     const p = s.player;
-    // Low-HP vignette.
-    if (p.hp > 0 && p.hp <= Math.max(1, MAX_HP - 3) && s.phase === 'playing') {
+    // Low-HP vignette: one heart or less left.
+    if (p.hp > 0 && p.hp <= QUARTERS && s.phase === 'playing') {
       const pulse = 0.35 + Math.sin(this.clock * 5) * 0.12;
       const g = ctx.createRadialGradient(
         VIEW_WIDTH / 2,

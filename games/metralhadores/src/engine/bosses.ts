@@ -1,4 +1,4 @@
-import type { BossId, BossSpec } from './types';
+import type { BossId, BossMoveId, BossSpec } from './types';
 
 /**
  * The 8 stage mini-bosses (25–30 s each with Flaviane's ~65 DPS) and Yvolanda's 3-phase finale
@@ -134,6 +134,12 @@ export const YVOLANDA_PHASES: readonly (readonly BossSpec['moves'][number][])[] 
   ['cross_dash', 'pillars', 'grates', 'cross_dash', 'pillars'],
   ['cross_dash', 'energy_wave', 'cross_dash', 'pillars', 'cross_dash', 'grates'],
 ];
+
+/** Every move a boss can use, in first-use order (Yvolanda: across all phases). */
+export function bossMoves(id: BossId): BossMoveId[] {
+  const all = id === 'yvolanda' ? YVOLANDA_PHASES.flat() : BOSSES[id].moves;
+  return [...new Set(all)];
+}
 
 export function bossPhaseFor(id: BossId, hpRatio: number): number {
   if (id === 'yvolanda') return hpRatio > 0.65 ? 1 : hpRatio > 0.3 ? 2 : 3;

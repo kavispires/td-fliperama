@@ -138,6 +138,8 @@ export type EnemySpec = {
   id: EnemyKind;
   behavior: Behavior;
   hp: number;
+  /** Damage to the player in quarter hearts (1–3), from touching it or from its own shots and hazards. */
+  attack: number;
   speed: number;
   width: number;
   height: number;
@@ -284,6 +286,8 @@ export type Zone = {
   age: number;
   /** Already hurt the player this activation. */
   spent: boolean;
+  /** Damage to the player in quarter hearts. */
+  damage: number;
 };
 
 export type Blast = {
@@ -297,6 +301,8 @@ export type Blast = {
   /** A Tatu-Botijão blast: hurts the player too and chains into other Tatus. */
   tatu: boolean;
   owner: BulletOwner;
+  /** Damage to the player in quarter hearts (enemy blasts only). */
+  hurt: number;
 };
 
 export type CrateState = { active: boolean; id: number; x: number; hp: number; hitFlash: number };
@@ -418,10 +424,10 @@ export type GameConfig = {
   /** A Biotônico bottle waits in this stage (this friend hasn't drunk this stage's yet). */
   tonicBottle?: boolean;
   /**
-   * Campaign retry after losing to the boss: start at the stage's last lock (its final NO ESCAPE!), right before
-   * the boss, instead of the beginning.
+   * Campaign retry after dying: the index of the last lock (NO ESCAPE!) the friend won; the run resumes right
+   * after it, one heart short of full.
    */
-  checkpoint?: boolean;
+  checkpoint?: number;
   /** With `checkpoint`: the friend drank this stage's bottle before falling, so they start with it (clearing keeps it). */
   tonicDrunk?: boolean;
   /** Trophy Room horde: fight only these mutants on `stageIndex`'s backdrop… */
@@ -459,7 +465,7 @@ export type GameEvent =
     }
   | { type: 'explosion'; x: number; y: number; radius: number; chain: boolean }
   | { type: 'telegraph'; x: number; y: number }
-  | { type: 'player_hurt'; hp: number }
+  | { type: 'player_hurt'; hp: number; lost: number }
   | { type: 'dash' }
   | { type: 'bomb'; x: number }
   | { type: 'pickup'; kind: PickupKind; full: boolean }
@@ -521,6 +527,8 @@ export type GameState = {
   /** Ticks of recent kills, for the 5+ multi-kill splash. */
   recentKills: number[];
   hitsTaken: number;
+  /** Quarter hearts lost this run. */
+  damageTaken: number;
   nextId: number;
   events: GameEvent[];
 };
@@ -555,6 +563,8 @@ export type SaveData = {
   rescueOrder: CharacterId[];
   unlockedCharacters: CharacterId[];
   selectedCharacter: CharacterId;
+  /** The friend who fell in the last campaign run: they sit the next one out ("X needs to recover"). */
+  resting: CharacterId | null;
   /** Highest stage index (0..8) the player may start. */
   highestUnlockedStage: number;
   clearedStages: number[];
@@ -571,5 +581,5 @@ export type SaveData = {
   heroStats: Partial<Record<CharacterId, HeroStats>>;
 };
 
-/** `kills`: mutants and bosses splatted; `damageTaken`: hearts lost. */
+/** `kills`: mutants and bosses smashed; `damageTaken`: quarter hearts lost. */
 export type HeroStats = { kills: number; damageTaken: number };

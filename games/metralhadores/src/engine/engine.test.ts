@@ -1,14 +1,34 @@
 import { describe, expect, it } from 'vitest';
+import { updateEnemy } from './ai';
 import { createAutopilot } from './autopilot';
 import { damageEnemy, hurtPlayer, killEnemy, updateBullets, updateBurn } from './combat';
-import { FLOOR_Y, LOCK_MARGIN, MAX_HP, OVERCHARGE_TIME, QUEIJINHO_SHIELD, VIEW_WIDTH } from './constants';
+import {
+  FLOOR_Y,
+  JABUTI_TURN_DELAY,
+  LOCK_MARGIN,
+  MAX_HP,
+  OVERCHARGE_TIME,
+  QUEIJINHO_SHIELD,
+  VIEW_WIDTH,
+} from './constants';
+import { BOSS_CONTACT_DAMAGE, BOSS_MOVE_DAMAGE, contactDamage, formatHearts, QUARTERS } from './damage';
+import { ENEMIES } from './enemies';
 import { claim, makePool } from './pools';
-import { cheatWin, drainEvents, fellToBoss, stageProgress, stepGame } from './simulation';
+import { cheatWin, drainEvents, lastWonLock, stageProgress, stepGame } from './simulation';
 import { STAGE_COUNT, STAGES, stageDistance, stageMarkers } from './stages';
 import { input, makeGame, playing, run } from './testHelpers';
 import type { BossMoveId, Enemy, GameEvent, GameState, HordeBossId } from './types';
 import { playerWeapon, WEAPONS } from './weapons';
-import { dropPickup, isTargetable, queueBlast, spawnBullet, spawnCrate, spawnEnemy } from './world';
+import {
+  addZone,
+  dropPickup,
+  isTargetable,
+  queueBlast,
+  spawnBoss,
+  spawnBullet,
+  spawnCrate,
+  spawnEnemy,
+} from './world';
 
 const events = (s: GameState, type: GameEvent['type']) => drainEvents(s).filter((e) => e.type === type);
 
@@ -121,11 +141,60 @@ describe('brigadeiro rampage', () => {
   it('makes the friend invincible until it wears off', () => {
     const s = playing(makeGame());
     s.player.overcharge = OVERCHARGE_TIME;
-    expect(hurtPlayer(s)).toBe(false);
+    expect(hurtPlayer(s, 2)).toBe(false);
     run(s, OVERCHARGE_TIME + 0.1);
     expect(s.player.overcharge).toBe(0);
-    expect(hurtPlayer(s)).toBe(true);
-    expect(s.player.hp).toBe(MAX_HP - 1);
+    expect(hurtPlayer(s, 2)).toBe(true);
+    expect(s.player.hp).toBe(MAX_HP - 2);
+  });
+});
+
+describe('quarter-heart damage', () => {
+  it('starts every friend on 3 hearts and dies once the last quarter is gone', () => {
+    const s = playing(makeGame());
+    expect(s.player.hp).toBe(3 * QUARTERS);
+    expect(hurtPlayer(s, 3)).toBe(true);
+    expect(s.player.hp).toBe(9);
+    s.player.invuln = 0;
+    s.player.hp = 1;
+    hurtPlayer(s, 3);
+    expect(s.player.hp).toBe(0);
+    expect(s.damageTaken).toBe(4);
+    expect(drainEvents(s)).toContainEqual({ type: 'player_hurt', hp: 0, lost: 1 });
+  });
+
+  it('keeps mutants at ¼–¾ and lets only boss attacks reach a full heart', () => {
+    for (const spec of Object.values(ENEMIES)) {
+      expect(spec.attack).toBeGreaterThanOrEqual(1);
+      expect(spec.attack).toBeLessThanOrEqual(3);
+    }
+    expect(Math.max(...Object.values(BOSS_MOVE_DAMAGE).map((d) => d ?? 0))).toBe(QUARTERS);
+  });
+
+  it('hurts by the attacker: mutant touch, boss bump and body attack', () => {
+    const s = playing(makeGame());
+    expect(contactDamage(spawnEnemy(s, 'motomelo', s.player.x + 200))).toBe(3);
+    const boss = spawnBoss(s, 'boi_boteco', s.player.x + 200);
+    expect(contactDamage(boss)).toBe(BOSS_CONTACT_DAMAGE);
+    boss.state = 'attack';
+    boss.move = 'stampede';
+    expect(contactDamage(boss)).toBe(QUARTERS);
+  });
+
+  it('stamps enemy shots, hazards and blasts with their damage', () => {
+    const s = playing(makeGame());
+    expect(spawnBullet(s, 'enemy', { shot: 'spark', x: 0, y: 0 }).damage).toBe(ENEMIES.benjasapo.attack);
+    expect(spawnBullet(s, 'enemy', { shot: 'capsule', x: 0, y: 0 }).damage).toBe(BOSS_MOVE_DAMAGE.capsules);
+    expect(addZone(s, 'pillar', 0, 10, 0, 10, 0, 1).damage).toBe(QUARTERS);
+    expect(addZone(s, 'bite', 0, 10, 0, 10, 0, 1).damage).toBe(ENEMIES.desentupiranha.attack);
+    const hp = s.player.hp;
+    queueBlast(s, s.player.x, FLOOR_Y - 20, 40, 0, 0, false, 'enemy', 3);
+    run(s, 0.05);
+    expect(s.player.hp).toBe(hp - 3);
+  });
+
+  it('writes quarters as hearts', () => {
+    expect([0, 1, 2, 3, 4, 11, 12].map(formatHearts)).toEqual(['0', '¼', '½', '¾', '1', '2¾', '3']);
   });
 });
 
@@ -163,6 +232,21 @@ describe('weapons', () => {
     };
     expect(damageTaken('flaviane')).toBe(0);
     expect(damageTaken('mariana')).toBeGreaterThan(0);
+  });
+
+  it('the Jabutifiltro takes JABUTI_TURN_DELAY to turn its shell toward a friend behind it', () => {
+    const s = playing(makeGame({ characterId: 'kavis' }));
+    const shell = spawnEnemy(s, 'jabutifiltro', s.player.x + 140);
+    shell.facing = 1;
+    const dt = 1 / 60;
+    let waited = 0;
+    while (shell.facing === 1 && waited < 5) {
+      updateEnemy(s, shell, dt);
+      waited += dt;
+    }
+    expect(shell.facing).toBe(-1);
+    expect(waited).toBeGreaterThan(JABUTI_TURN_DELAY);
+    expect(waited).toBeLessThan(JABUTI_TURN_DELAY + 0.05);
   });
 
   it('splash shots open crates', () => {
@@ -283,36 +367,51 @@ describe('stage progress tracker', () => {
   });
 });
 
-describe('boss checkpoint', () => {
-  it('starts a checkpoint retry at the final NO ESCAPE!, with any bottle drunk before falling', () => {
+describe('death checkpoint', () => {
+  it('resumes right after the last NO ESCAPE! won, one heart short, with any bottle drunk before falling', () => {
+    const plain = makeGame({ stageIndex: 3 });
+    const locks = plain.stage.segments.flatMap((seg, i) => (seg.kind === 'lock' ? [i] : []));
     const s = makeGame({
       stageIndex: 3,
-      checkpoint: true,
+      checkpoint: locks[0],
       tonicLevel: 1,
       tonicDrunk: true,
       tonicBottle: true,
     });
-    const { segments } = s.stage;
-    const lastLock = segments.findLastIndex((seg) => seg.kind === 'lock');
-    expect(s.segIndex).toBe(lastLock);
-    expect(s.locked).toBe(true);
-    expect(events(s, 'lock')).toEqual([{ type: 'lock', tag: 2 }]);
-    expect(stageProgress(s)).toBeCloseTo(stageMarkers(s.stage).at(-2)?.at ?? -1);
+    expect(s.segIndex).toBe(locks[0] + 1);
+    expect(s.stage.segments[s.segIndex].kind).toBe('push');
+    expect(s.locked).toBe(false);
     expect(s.tonicPending).toBe(false);
     expect(s.player.tonic).toBe(2);
-    expect(s.player.maxHp).toBe(MAX_HP + 2);
+    expect(s.player.maxHp).toBe(MAX_HP + 2 * QUARTERS);
+    expect(s.player.hp).toBe(s.player.maxHp - QUARTERS);
+    expect(stageProgress(s)).toBeCloseTo(stageMarkers(s.stage).find((m) => m.kind === 'lock')?.at ?? -1);
     expect(s.player.x - s.cameraX).toBeGreaterThan(0);
     expect(s.player.x - s.cameraX).toBeLessThan(VIEW_WIDTH);
   });
 
-  it('only offers the checkpoint after falling to a campaign boss', () => {
+  it('goes straight back to the boss after winning the final NO ESCAPE!', () => {
+    const plain = makeGame({ stageIndex: 3 });
+    const lastLock = plain.stage.segments.findLastIndex((seg) => seg.kind === 'lock');
+    const s = makeGame({ stageIndex: 3, checkpoint: lastLock });
+    expect(s.stage.segments[s.segIndex].kind).toBe('boss');
+    expect(s.player.hp).toBe(MAX_HP - QUARTERS);
+  });
+
+  it('finds the last lock won, none before the first, and never in Trophy Room fights', () => {
     const s = makeGame();
-    expect(fellToBoss(s)).toBe(false);
+    const locks = s.stage.segments.flatMap((seg, i) => (seg.kind === 'lock' ? [i] : []));
+    s.segIndex = locks[0];
+    expect(lastWonLock(s)).toBeNull();
+    s.segIndex = locks[0] + 1;
+    expect(lastWonLock(s)).toBe(locks[0]);
+    s.segIndex = locks[1];
+    expect(lastWonLock(s)).toBe(locks[0]);
     s.segIndex = s.stage.segments.length - 1;
-    expect(fellToBoss(s)).toBe(true);
+    expect(lastWonLock(s)).toBe(locks.at(-1));
     const horde = makeGame({ hordeBosses: ['picaserra'] });
     horde.segIndex = horde.stage.segments.length - 1;
-    expect(fellToBoss(horde)).toBe(false);
+    expect(lastWonLock(horde)).toBeNull();
   });
 });
 
@@ -340,7 +439,7 @@ describe('Biotônico Fontoura', () => {
 
   it('drinking it adds a full heart, damage and speed on top of the saved level', () => {
     const s = makeGame({ characterId: 'kavis', tonicBottle: true, tonicLevel: 1 });
-    expect(s.player.maxHp).toBe(MAX_HP + 1);
+    expect(s.player.maxHp).toBe(MAX_HP + QUARTERS);
     const bottle = reachBottle(s);
     if (!bottle) throw new Error('no bottle');
     s.player.hp = 2;
@@ -350,8 +449,8 @@ describe('Biotônico Fontoura', () => {
     stepGame(s, input());
     expect(drainEvents(s)).toContainEqual({ type: 'pickup', kind: 'tonic', full: false });
     expect(s.player.tonic).toBe(2);
-    expect(s.player.maxHp).toBe(MAX_HP + 2);
-    expect(s.player.hp).toBe(MAX_HP + 2);
+    expect(s.player.maxHp).toBe(MAX_HP + 2 * QUARTERS);
+    expect(s.player.hp).toBe(MAX_HP + 2 * QUARTERS);
     expect(playerWeapon(s.player).damage).toBeCloseTo(WEAPONS.kavis.damage * 1.2);
   });
 });

@@ -24,8 +24,14 @@ export const PLAYER_WIDTH = 16;
 export const PLAYER_HEIGHT = 34;
 /** Gun height above the feet. */
 export const MUZZLE_HEIGHT = 20;
-/** Hearts every friend starts with; each Biotônico adds one (up to `TONIC_MAX` more for the campaign). */
-export const MAX_HP = 4;
+/**
+ * Health is counted in quarter hearts (`QUARTERS` in damage.ts). Every friend starts with 3 hearts; each Biotônico
+ * adds one more (up to `TONIC_MAX` for the campaign).
+ */
+export const MAX_HEARTS = 3;
+export const MAX_HP = MAX_HEARTS * 4;
+/** Quarters a Biotônico adds to the heart pool. */
+export const TONIC_HP = 4;
 export const HURT_INVULN = 1.0;
 export const START_BOMBS = 2;
 export const MAX_BOMBS = 3;
@@ -38,7 +44,8 @@ export const DASH_COOLDOWN = 0.85;
 /** Brigadeiro rampage: invincible, twice the shots per second, rampage music, for this long. */
 export const OVERCHARGE_TIME = 5;
 export const OVERCHARGE_RATE = 2;
-export const HEAL_AMOUNT = 2;
+/** A health pickup restores one heart. */
+export const HEAL_AMOUNT = 4;
 export const FULL_HEAL_SCORE = 500;
 
 // --- Combat ------------------------------------------------------------------------------------------
@@ -54,7 +61,10 @@ export const BOMB_DAMAGE = 260;
 export const BOMB_BOSS_SHARE = 0.08;
 export const BURN_DPS = 9;
 export const CRATE_HP = 30;
-export const PICKUP_LIFE = 9;
+/** Seconds a dropped heart, bomb or Brigadeiro waits before fading. */
+export const PICKUP_LIFE = 12;
+/** Chance an elite mutant drops a heart when it dies. */
+export const ELITE_HEART_DROP = 0.2;
 /** A Queijinho can't be hurt (or auto-aimed) for this long after popping out of its Capiqueijo. */
 export const QUEIJINHO_SHIELD = 2;
 
@@ -89,3 +99,6 @@ export const INTRO_TIME = 1.6;
 export const RESCUE_TIME = 2.6;
 export const FINALE_TIME = 3.4;
 export const DOWN_TIME = 1.6;
+
+/** Seconds Jabutifiltro takes to swing its shell around once a friend gets behind it. */
+export const JABUTI_TURN_DELAY = 1.2;

@@ -9,6 +9,7 @@ import {
   CAGE_WIDTH,
   CHAIN_DELAY,
   COMBO_WINDOW,
+  ELITE_HEART_DROP,
   FLOOR_Y,
   FULL_HEAL_SCORE,
   HEADROOM,
@@ -22,6 +23,7 @@ import {
   QUEIJINHO_SHIELD,
   TATU_BLAST_DAMAGE,
   TATU_BLAST_RADIUS,
+  TONIC_HP,
   TONIC_MAX,
   VIEW_WIDTH,
 } from './constants';
@@ -155,6 +157,7 @@ export function killEnemy(s: GameState, e: Enemy, byTatu = false, silent = false
       byTatu ? CHAIN_DELAY : 0,
       true,
       'enemy',
+      ENEMIES.tatubotijao.attack,
     );
   } else if (e.kind === 'capiqueijo') {
     for (const dir of [-1, 1] as const) {
@@ -167,7 +170,8 @@ export function killEnemy(s: GameState, e: Enemy, byTatu = false, silent = false
     }
   }
   if (e.boss) bossDefeated(s, e);
-  else if (ENEMIES[e.kind as EnemyKind].elite && random(s) < 0.06) dropPickup(s, 'health', e.x, centerY(e));
+  else if (ENEMIES[e.kind as EnemyKind].elite && random(s) < ELITE_HEART_DROP)
+    dropPickup(s, 'health', e.x, centerY(e));
 }
 
 /** The boss falls: every minion pops, the arena clears and the rescue (or Yvolanda's finale) begins. */
@@ -188,14 +192,18 @@ function bossDefeated(s: GameState, boss: Enemy): void {
   }
 }
 
-export function hurtPlayer(s: GameState): boolean {
+/** Takes `quarters` (¼ heart each) off the player unless they're protected; true when it landed. */
+export function hurtPlayer(s: GameState, quarters: number): boolean {
   const p = s.player;
+  if (quarters <= 0) return false;
   if (s.phase !== 'playing' || p.invuln > 0 || p.dashIframes > 0 || p.overcharge > 0 || p.hp <= 0)
     return false;
-  p.hp -= 1;
+  const lost = Math.min(quarters, p.hp);
+  p.hp -= lost;
   p.invuln = HURT_INVULN;
   s.hitsTaken += 1;
-  emit(s, { type: 'player_hurt', hp: p.hp });
+  s.damageTaken += lost;
+  emit(s, { type: 'player_hurt', hp: p.hp, lost });
   if (p.hp <= 0) {
     s.phase = 'down';
     s.phaseTimer = 0;
@@ -306,7 +314,7 @@ function hitCrate(s: GameState, c: GameState['crates'][number], damage: number):
   const p = s.player;
   const roll = random(s);
   const kind: PickupKind =
-    p.hp < p.maxHp - 1 && roll < 0.6
+    p.hp <= p.maxHp - HEAL_AMOUNT && roll < 0.6
       ? 'health'
       : p.bombs < MAX_BOMBS && roll < 0.45
         ? 'bomb'
@@ -340,7 +348,7 @@ function enemyBulletHits(s: GameState, b: Bullet): boolean {
     if (p.dashIframes <= 0) p.push = b.push;
     return false;
   }
-  if (hurtPlayer(s) && !b.pierce) return true;
+  if (hurtPlayer(s, b.damage) && !b.pierce) return true;
   return false;
 }
 
@@ -348,11 +356,11 @@ function landEnemyShot(s: GameState, b: Bullet): void {
   switch (b.shot) {
     case 'ember':
       b.active = false;
-      addZone(s, 'fire_ring', b.x - 16, 32, FLOOR_Y - 8, 8, 0, 1.1);
+      addZone(s, 'fire_ring', b.x - 16, 32, FLOOR_Y - 8, 8, 0, 1.1, b.damage);
       return;
     case 'pressure_cooker':
       b.active = false;
-      queueBlast(s, b.x, FLOOR_Y - 8, b.splash || 40, 0, 0, false, 'enemy');
+      queueBlast(s, b.x, FLOOR_Y - 8, b.splash || 40, 0, 0, false, 'enemy', b.damage);
       return;
     case 'capsule': {
       b.active = false;
@@ -369,7 +377,7 @@ function landEnemyShot(s: GameState, b: Bullet): void {
       return;
     case 'sludge':
       b.active = false;
-      addZone(s, 'beer', b.x - 13, 26, FLOOR_Y - 4, 6, 0, 1.2);
+      addZone(s, 'beer', b.x - 13, 26, FLOOR_Y - 4, 6, 0, 1.2, b.damage);
       return;
     case 'hubcap':
       if (b.bounces > 0) {
@@ -477,7 +485,7 @@ export function updateBlasts(s: GameState, dt: number): void {
     }
     if (enemyOwned) {
       const p = s.player;
-      if (Math.hypot(p.x - blast.x, playerCenterY() - blast.y) < blast.radius + 8) hurtPlayer(s);
+      if (Math.hypot(p.x - blast.x, playerCenterY() - blast.y) < blast.radius + 8) hurtPlayer(s, blast.hurt);
     }
   }
 }
@@ -508,7 +516,7 @@ export function updateZones(s: GameState, dt: number): void {
     const inside = p.x + 6 > z.x && p.x - 6 < z.x + z.w && z.y < FLOOR_Y && z.y + z.h > FLOOR_Y - 34;
     if (!inside) continue;
     const lingering = z.kind === 'fire_ring' || z.kind === 'beer' || z.kind === 'stink';
-    if (hurtPlayer(s) && !lingering) z.spent = true;
+    if (hurtPlayer(s, z.damage) && !lingering) z.spent = true;
   }
 }
 
@@ -556,7 +564,7 @@ export function updatePickups(s: GameState, dt: number): void {
     else if (item.kind === 'tonic') {
       // A permanent boost (saved by the app): one more heart, filled up, and a stronger, quicker friend.
       p.tonic = Math.min(TONIC_MAX, p.tonic + 1);
-      p.maxHp = MAX_HP + p.tonic;
+      p.maxHp = MAX_HP + p.tonic * TONIC_HP;
       p.hp = p.maxHp;
     } else if (p.bombs >= MAX_BOMBS) {
       full = true;

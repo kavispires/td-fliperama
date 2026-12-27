@@ -1,5 +1,5 @@
 /** The 16 mutant behaviours (spec §6). Every lunge, roll and sweeping shot telegraphs for 0.5 s first. */
-import { FLOOR_Y, LOCK_MARGIN, TELEGRAPH, VIEW_WIDTH } from './constants';
+import { FLOOR_Y, JABUTI_TURN_DELAY, LOCK_MARGIN, TELEGRAPH, VIEW_WIDTH } from './constants';
 import { ENEMIES } from './enemies';
 import { random, randomRange } from './prng';
 import type { Enemy, EnemyKind, GameState } from './types';
@@ -185,7 +185,7 @@ export function updateEnemy(s: GameState, e: Enemy, dt: number): void {
       // Turns slowly, so a dash behind the shell buys a few free shots.
       if (Math.sign(dx) !== e.facing && adx > 4) {
         e.a += dt;
-        if (e.a > 0.8) {
+        if (e.a > JABUTI_TURN_DELAY) {
           e.facing = e.facing === 1 ? -1 : 1;
           e.a = 0;
         }
