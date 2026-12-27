@@ -9,7 +9,7 @@ import clsx from 'clsx';
 import { Bandage, Droplets, Lock, Map as MapIcon, Trophy } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ALL_CHARACTER_IDS, CHARACTERS, charactersFor } from '../engine/characters';
-import { TONIC_DAMAGE, TONIC_MAX, TONIC_SPEED } from '../engine/constants';
+import { TONIC_MAX } from '../engine/constants';
 import { formatHearts } from '../engine/damage';
 import type { ClearOutcome, Foe } from '../engine/progress';
 import {
@@ -21,11 +21,12 @@ import {
   tonicLevel,
 } from '../engine/progress';
 import type { CharacterId, SaveData } from '../engine/types';
-import { playerWeapon, WEAPONS } from '../engine/weapons';
+import { playerWeapon, TONIC_UPGRADES, WEAPONS } from '../engine/weapons';
 import { gunInfo } from '../i18n/content';
 import { type MetralhadoresText, metralhadoresText } from '../i18n/text';
 import { foeArt, foeName } from './foes';
 import { SheetCell } from './SheetCell';
+import { perkText } from './tonicPerks';
 
 const format = (n: number) => n.toLocaleString('en-US');
 
@@ -267,6 +268,7 @@ export function CharacterSelect({
   onBack: () => void;
 }) {
   const t = useTranslation(metralhadoresText).character;
+  const perks = useTranslation(metralhadoresText).perks;
   const language = useLanguage();
   const open = playableCharacters(save);
   // Trophy Room hordes are practice: only campaign runs make a friend rest.
@@ -343,15 +345,14 @@ export function CharacterSelect({
           <StatBar label={t.range} value={w.range / MAX_STATS.range} />
           <StatBar label={t.speed} value={w.moveSpeedMult / MAX_STATS.speed} />
           <p className="mt-1 font-display text-sm font-black text-orange-300">{t.tonic(tonic, TONIC_MAX)}</p>
-          <p className="text-xs text-white/70">
-            {tonic > 0
-              ? t.tonicBoost(
-                  tonic,
-                  Math.round(TONIC_DAMAGE * tonic * 100),
-                  Math.round(TONIC_SPEED * tonic * 100),
-                )
-              : t.tonicHint}
-          </p>
+          <ol className="flex flex-col gap-0.5 text-left text-xs">
+            {TONIC_UPGRADES[selected].map((perk, i) => (
+              <li key={i} className={i < tonic ? 'font-bold text-orange-200' : 'text-white/50'}>
+                {t.tonicTier(i + 1)}: {perkText(perk, perks)}
+              </li>
+            ))}
+          </ol>
+          {tonic === 0 && <p className="text-xs text-white/70">{t.tonicHint}</p>}
           <p className="mt-1 text-xs text-white/70 tabular-nums">
             {t.record(
               save.heroStats[selected]?.kills ?? 0,

@@ -35,8 +35,8 @@ const GUNS: Record<Language, Record<CharacterId, { name: string; quirk: string }
   en: {
     flaviane: { name: 'Assault Rifle', quirk: 'Thermos carbine firing hot bean tracers.' },
     maris: { name: 'Dual SMGs', quirk: 'Twin machine pistols. +20% speed, quicker dash.' },
-    didigo: { name: 'Tri-Shotgun', quirk: 'Three-prong benjamin muzzle: a wide 3-pellet blast.' },
-    bia: { name: 'Confetti Star Cannon', quirk: 'A wide circus burst of four popping confetti stars.' },
+    didigo: { name: 'Tri-Shotgun', quirk: 'Three-prong benjamin muzzle: a tight 3-pellet blast.' },
+    bia: { name: 'Confetti Star Cannon', quirk: 'A circus burst of five popping confetti stars.' },
     mariana: { name: 'Harpoon Sniper', quirk: 'Full-screen steel spikes that ignore shields and armour.' },
     marcelo: { name: 'Bazooka', quirk: 'Chunky D20 rockets. Every 6th shot: NAT 20 double damage.' },
     drica: { name: 'Flamethrower', quirk: 'Short-range orange-purple fire that keeps burning.' },
@@ -55,8 +55,11 @@ const GUNS: Record<Language, Record<CharacterId, { name: string; quirk: string }
       name: 'Submetralhadoras Duplas',
       quirk: 'Duas pistolas automáticas. +20% de corrida e esquiva rápida.',
     },
-    didigo: { name: 'Tri-Escopeta', quirk: 'Cano de benjamim com três pinos: rajada larga de 3 bagos.' },
-    bia: { name: 'Canhão de Confete', quirk: 'Rajada circense de quatro estrelas de confete que estouram.' },
+    didigo: {
+      name: 'Tri-Escopeta',
+      quirk: 'Cano de benjamim com três pinos: rajada concentrada de 3 bagos.',
+    },
+    bia: { name: 'Canhão de Confete', quirk: 'Rajada circense de cinco estrelas de confete que estouram.' },
     mariana: {
       name: 'Arpão de Precisão',
       quirk: 'Espetos de aço de tela inteira que ignoram escudos e armadura.',

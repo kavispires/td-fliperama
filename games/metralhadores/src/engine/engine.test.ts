@@ -18,7 +18,7 @@ import { cheatWin, drainEvents, lastWonLock, stageProgress, stepGame } from './s
 import { STAGE_COUNT, STAGES, stageDistance, stageMarkers } from './stages';
 import { input, makeGame, playing, run } from './testHelpers';
 import type { BossMoveId, Enemy, GameEvent, GameState, HordeBossId } from './types';
-import { playerWeapon, WEAPONS } from './weapons';
+import { effectiveWeapon, playerWeapon, WEAPONS } from './weapons';
 import {
   addZone,
   dropPickup,
@@ -453,7 +453,7 @@ describe('Biotônico Fontoura', () => {
     expect(bottle?.active).toBe(true);
   });
 
-  it('drinking it adds a full heart, damage and speed on top of the saved level', () => {
+  it("drinking it adds a full heart and the friend's next upgrade on top of the saved level", () => {
     const s = makeGame({ characterId: 'kavis', tonicBottle: true, tonicLevel: 1 });
     expect(s.player.maxHp).toBe(MAX_HP + QUARTERS);
     const bottle = reachBottle(s);
@@ -467,7 +467,101 @@ describe('Biotônico Fontoura', () => {
     expect(s.player.tonic).toBe(2);
     expect(s.player.maxHp).toBe(MAX_HP + 2 * QUARTERS);
     expect(s.player.hp).toBe(MAX_HP + 2 * QUARTERS);
-    expect(playerWeapon(s.player).damage).toBeCloseTo(WEAPONS.kavis.damage * 1.2);
+    // Kavis: bottle 1 is speed and a quicker dash, bottle 2 is +8% damage.
+    expect(playerWeapon(s.player)).toEqual(effectiveWeapon('kavis', 2));
+    expect(playerWeapon(s.player).damage).toBeCloseTo(WEAPONS.kavis.damage * 1.08);
+    expect(playerWeapon(s.player).moveSpeedMult).toBeCloseTo(WEAPONS.kavis.moveSpeedMult * 1.05);
+  });
+});
+
+describe('guns', () => {
+  const volley = (s: GameState) =>
+    s.bullets
+      .filter((b) => b.active && b.owner === 'player')
+      .map((b) => (Math.atan2(b.vy, b.vx) * 180) / Math.PI);
+
+  it('spread multi-pellet shots evenly across a cone spreadDeg wide, centred on the target', () => {
+    const s = playing(makeGame({ characterId: 'bia' }));
+    spawnEnemy(s, 'piacava', s.player.x + 150);
+    stepGame(s, input());
+    const angles = volley(s).sort((a, b) => a - b);
+    expect(angles).toHaveLength(WEAPONS.bia.pellets);
+    const [first, last] = [angles[0], angles[angles.length - 1]];
+    expect(last - first).toBeCloseTo(WEAPONS.bia.spreadDeg, 3);
+    const mid = (first + last) / 2;
+    expect(angles[Math.floor(angles.length / 2)]).toBeCloseTo(mid, 3);
+  });
+
+  it("put Bia's stars on a short mutant right in front of her", () => {
+    const s = playing(makeGame({ characterId: 'bia' }));
+    const e = spawnEnemy(s, 'jabutifiltro', s.player.x + 150);
+    e.entered = true;
+    const hp = e.hp;
+    run(s, 1.2);
+    expect(e.active ? e.hp : 0).toBeLessThan(hp);
+  });
+
+  it('pass through exactly as many mutants as their pierce count', () => {
+    const s = playing(makeGame());
+    const line = [0, 1, 2].map((i) => spawnEnemy(s, 'motomelo', s.player.x + 120 + i * 40));
+    const hp = line.map((e) => e.hp);
+    spawnBullet(s, 'player', {
+      shot: 'harpoon',
+      x: s.player.x + 60,
+      y: FLOOR_Y - 14,
+      vx: 600,
+      radius: 3,
+      damage: 1,
+      reach: 400,
+      pierceLeft: 1,
+    });
+    for (let i = 0; i < 40; i++) updateBullets(s, 1 / 60);
+    expect(line.map((e, i) => e.hp < hp[i])).toEqual([true, true, false]);
+  });
+
+  it('ricochet any round with ricochets left on to the next mutant', () => {
+    const s = playing(makeGame());
+    const [a, b] = [0, 1].map((i) => spawnEnemy(s, 'motomelo', s.player.x + 120 + i * 60));
+    const hp = [a.hp, b.hp];
+    spawnBullet(s, 'player', {
+      shot: 'smg',
+      x: s.player.x + 60,
+      y: FLOOR_Y - 14,
+      vx: 500,
+      radius: 3,
+      damage: 1,
+      reach: 400,
+      ricochets: 1,
+    });
+    for (let i = 0; i < 60; i++) updateBullets(s, 1 / 60);
+    expect([a.hp < hp[0], b.hp < hp[1]]).toEqual([true, true]);
+  });
+
+  it("burn with the gun's own strength", () => {
+    const s = playing(makeGame());
+    const e = spawnEnemy(s, 'motomelo', s.player.x + 120);
+    e.hp = 500;
+    damageEnemy(s, e, 0, { fromX: s.player.x, burn: 1, burnDps: 30 });
+    for (let i = 0; i < 30; i++) updateBurn(s, 1 / 60);
+    expect(500 - e.hp).toBeCloseTo(15, 0);
+  });
+
+  it('stack Biotônico upgrades bottle by bottle', () => {
+    const base = WEAPONS.didigo;
+    expect(effectiveWeapon('didigo', 0)).toMatchObject({
+      pellets: 3,
+      range: base.range,
+      fireRate: base.fireRate,
+    });
+    const d3 = effectiveWeapon('didigo', 3);
+    expect(d3.pellets).toBe(5);
+    expect(d3.range).toBe(base.range + 25);
+    expect(d3.fireRate).toBeCloseTo(base.fireRate * 1.2);
+    expect(d3.damage).toBeCloseTo(base.damage * 1.1);
+    expect(effectiveWeapon('marcelo', 3).critEveryN).toBe(4);
+    expect(effectiveWeapon('mariana', 3).pierce).toBe(3);
+    expect(effectiveWeapon('kavis', 3).range).toBeLessThanOrEqual(480);
+    expect(effectiveWeapon('flaviane', 3).pierce).toBe(1);
   });
 });
 

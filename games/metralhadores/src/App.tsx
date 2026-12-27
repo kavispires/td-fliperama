@@ -404,7 +404,7 @@ function Metralhadores() {
     if (!controller || !session) return;
     const b = text.banners;
     const { state } = controller;
-    const splash = splashFor(events, state, text.pickups);
+    const splash = splashFor(events, state, text.pickups, text.perks);
     if (splash) setPickupSplash({ ...splash, key: Date.now() });
     for (const e of events) {
       switch (e.type) {

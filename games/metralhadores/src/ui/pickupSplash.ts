@@ -1,6 +1,8 @@
 import { VIEW_WIDTH } from '../engine/constants';
 import type { GameEvent, GameState, PickupKind } from '../engine/types';
+import { TONIC_UPGRADES } from '../engine/weapons';
 import type { MetralhadoresText } from '../i18n/text';
+import { perkText } from './tonicPerks';
 
 export interface PickupSplash {
   key: number;
@@ -17,12 +19,19 @@ export function splashFor(
   events: readonly GameEvent[],
   state: GameState,
   text: MetralhadoresText['pickups'],
+  perks: MetralhadoresText['perks'],
 ): Omit<PickupSplash, 'key'> | null {
   let got: Omit<PickupSplash, 'key' | 'side'> | null = null;
   for (const event of events) {
     if (event.type !== 'pickup') continue;
     const { name, help } = text[event.kind];
-    got = { kind: event.kind, text: `${name} · ${event.full ? text.full : help}` };
+    // A bottle shows what it just gave this friend (the upgrade for their new level).
+    const perk =
+      event.kind === 'tonic' && !event.full
+        ? TONIC_UPGRADES[state.player.characterId][state.player.tonic - 1]
+        : undefined;
+    const what = event.full ? text.full : perk ? `${perkText(perk, perks)} · ${help}` : help;
+    got = { kind: event.kind, text: `${name} · ${what}` };
   }
   if (!got) return null;
   const screenX = state.player.x - state.cameraX;

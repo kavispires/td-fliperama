@@ -365,7 +365,8 @@ function fireAt(s: GameState, target: Target): void {
     });
   } else {
     for (let i = 0; i < w.pellets; i++) {
-      const fan = w.pellets > 1 ? (i - (w.pellets - 1) / 2) * w.spreadDeg : 0;
+      // Pellets spread evenly across a cone `spreadDeg` wide; a single shot jitters within it.
+      const fan = w.pellets > 1 ? (i / (w.pellets - 1) - 0.5) * w.spreadDeg : 0;
       const jitter = w.pellets === 1 && w.spreadDeg ? randomRange(s, -w.spreadDeg / 2, w.spreadDeg / 2) : 0;
       const a = angle + ((fan + jitter) * Math.PI) / 180;
       spawnBullet(s, 'player', {
@@ -374,19 +375,21 @@ function fireAt(s: GameState, target: Target): void {
         y: my + (w.shot === 'smg' ? (p.shotCount % 2 ? -2 : 2) : 0),
         vx: Math.cos(a) * w.projectileSpeed,
         vy: Math.sin(a) * w.projectileSpeed,
-        radius: (w.shot === 'flame' ? 6 : w.shot === 'd20' ? 5 : 3) * radiusBoost,
+        radius: (w.shot === 'flame' ? 6 : w.shot === 'd20' ? 5 : 3) * radiusBoost * (w.radiusMult ?? 1),
         damage: w.damage * (crit ? 2 : 1),
         reach: w.range + 24,
         life: (w.range + 24) / w.projectileSpeed + 0.05,
         pierce: !!w.piercing,
+        pierceLeft: w.pierce ?? 0,
         armorPiercing: !!w.armorPiercing || crit,
         splash: (w.splashRadius ?? 0) * (crit ? 1.2 : 1),
         burn: w.burnTime ?? 0,
+        burnDps: w.burnDps ?? 0,
         crit,
         knockback: w.knockback,
         homing: w.homing ?? 0,
         targetId: target.id,
-        bounces: w.bounces ?? 0,
+        ricochets: w.ricochets ?? 0,
       });
     }
   }

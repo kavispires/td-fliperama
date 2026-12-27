@@ -70,12 +70,10 @@ export const QUEIJINHO_SHIELD = 2;
 
 /**
  * Biotônico Fontoura: one bottle per stage per friend, up to `TONIC_MAX` for the whole campaign. Each level
- * adds a heart, `TONIC_DAMAGE` damage and `TONIC_SPEED` run speed. The bottle shows up at `TONIC_AT` of the
+ * adds a heart plus that friend's own upgrade (`TONIC_UPGRADES`). The bottle shows up at `TONIC_AT` of the
  * first push and never fades.
  */
 export const TONIC_MAX = 3;
-export const TONIC_DAMAGE = 0.1;
-export const TONIC_SPEED = 0.05;
 export const TONIC_AT = 0.6;
 export const CAGE_HP = 40;
 /** The birdcage hangs on a chain: its box (world px) above the floor, centred on `cage.x`. */

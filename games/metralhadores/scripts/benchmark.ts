@@ -3,13 +3,16 @@
  * twice: a Swarm (about 10 alive at a time) and Light pressure (3 at a time). Drops stay on, as in the game. Writes
  * docs/benchmark.md for tuning the friends.
  *
- *   yarn bench:metralhadores [--seeds 5] [--out games/metralhadores/docs/benchmark.md]
+ * `--tonic N` starts every friend with N Biotônico bottles (hearts and their own upgrades); the report then goes to
+ * docs/benchmark-tonicN.md.
+ *
+ *   yarn bench:metralhadores [--tonic 0] [--seeds 5] [--out games/metralhadores/docs/benchmark.md]
  */
 import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { ALL_CHARACTER_IDS, CHARACTERS } from '../src/engine/characters';
-import { ELITE_HEART_DROP, VIEW_WIDTH } from '../src/engine/constants';
+import { ELITE_HEART_DROP, TONIC_MAX, VIEW_WIDTH } from '../src/engine/constants';
 import { formatHearts, QUARTERS } from '../src/engine/damage';
 import { ENEMIES, ENEMY_NAMES } from '../src/engine/enemies';
 import { createGame, drainEvents, NO_INPUT, stepGame } from '../src/engine/simulation';
@@ -29,7 +32,23 @@ const arg = (name: string) => {
   return i >= 0 ? process.argv[i + 1] : undefined;
 };
 const SEEDS = Number(arg('seeds') ?? 5);
-const OUT = resolve(arg('out') ?? 'games/metralhadores/docs/benchmark.md');
+const TONIC = Math.max(0, Math.min(TONIC_MAX, Number(arg('tonic') ?? 0)));
+const OUT = resolve(arg('out') ?? `games/metralhadores/docs/benchmark${TONIC ? `-tonic${TONIC}` : ''}.md`);
+/**
+ * Mutants nobody survives without dashing (every friend fell to them in the v2.0.12 run): the Overall score
+ * leaves them out so they don't bury the differences between the guns.
+ */
+const DASH_CHECKS: readonly EnemyKind[] = [
+  'jacarecaixa',
+  'samambacuri',
+  'antenagaviao',
+  'pneuanta',
+  'motomelo',
+  'tatubotijao',
+  'capiqueijo',
+  'fogaoonca',
+  'desentupiranha',
+];
 const MUTANTS = Object.keys(ENEMIES) as EnemyKind[];
 
 type Outcome = 'won' | 'died' | 'timeout';
@@ -68,7 +87,7 @@ function arena(characterId: CharacterId, kind: EnemyKind, seed: number): GameSta
     seed,
     horde: [kind],
     rescues: null,
-    tonicLevel: 0,
+    tonicLevel: TONIC,
   });
   // One empty wave: the engine only ends the lock (and wins) once it's spent and nobody is left standing.
   s.stage = { ...s.stage, segments: [{ kind: 'lock', tag: 1, waves: [[]], crate: false }] };
@@ -275,7 +294,7 @@ const runsOf = (x: number) => `${Math.round(x * SEEDS)}/${SEEDS}`;
 const weaponTable = table(
   ['Friend', 'Gun', 'Damage / trigger', 'Triggers / s', 'Range', 'Move'],
   ALL_CHARACTER_IDS.map((id) => {
-    const w = playerWeapon({ characterId: id, tonic: 0 });
+    const w = playerWeapon({ characterId: id, tonic: TONIC });
     return [
       name(id),
       gunInfo('en', id).name,
@@ -418,13 +437,62 @@ const matchupTable = (rows: typeof vsPar) =>
     rows.map((m) => [name(m.c), foe(m.k), sec(m.cell.clear), `×${m.ratio.toFixed(2)}`]),
   );
 
+// --- Overall (without the dash-check mutants) ---------------------------------------------------------
+
+const FAIR = MUTANTS.filter((k) => !DASH_CHECKS.includes(k));
+const fairMean = (sc: Scenario, c: CharacterId, value: (cell: Cell) => number) =>
+  mean(FAIR.map((k) => value(at(sc, c, k))));
+const overallRows = (() => {
+  const raw = ALL_CHARACTER_IDS.map((id) => ({
+    id,
+    swarm: fairMean(SWARM, id, (c) => c.killShare),
+    light: fairMean(LIGHT, id, (c) => c.killShare),
+    kps: fairMean(LIGHT, id, (c) => c.killsPerSec),
+  }));
+  const avg = {
+    swarm: mean(raw.map((r) => r.swarm)),
+    light: mean(raw.map((r) => r.light)),
+    kps: mean(raw.map((r) => r.kps)),
+  };
+  return raw
+    .map((r) => ({ ...r, score: mean([r.swarm / avg.swarm, r.light / avg.light, r.kps / avg.kps]) }))
+    .sort((a, b) => b.score - a.score);
+})();
+/** Target band for the Overall score (docs/balance_plan.md): wider with no bottles, tight at three. */
+const BAND: [number, number] = TONIC === TONIC_MAX ? [0.85, 1.15] : [0.8, 1.3];
+const inBand = (x: number) => x >= BAND[0] && x <= BAND[1];
+const overallTable = table(
+  [
+    '#',
+    'Friend',
+    'Overall',
+    'Swarm: smashed',
+    'Light: smashed',
+    'Light: kills/s',
+    `Band ${BAND[0]}–${BAND[1]}`,
+  ],
+  overallRows.map((r, i) => [
+    String(i + 1),
+    name(r.id),
+    `×${r.score.toFixed(2)}`,
+    pct(r.swarm),
+    pct(r.light),
+    r.kps.toFixed(2),
+    inBand(r.score) ? '✓' : r.score > BAND[1] ? 'strong' : 'weak',
+  ]),
+);
+const overallIntro = `Each friend against the ${FAIR.length} mutants a friend can survive standing still (leaving out
+${DASH_CHECKS.map(foe).join(', ')}, which beat everyone who can't dash). **Overall** averages Swarm smashed,
+Light smashed and Light kills/s, each against the field average (×1.00 = average). Target band:
+${BAND[0]}–${BAND[1]}; ${overallRows.filter((r) => inBand(r.score)).length} of ${overallRows.length} friends are in it.`;
+
 const md = `# Metralhadores benchmark
 
 Generated by \`yarn bench:metralhadores\` (v${version}, ${new Date().toISOString().slice(0, 10)}): every friend
 fights ${TARGET} of each mutant, ${SEEDS} runs per matchup (different seeds), averaged.
 
 **Setup:** a fixed arena (camera locked) with the friend in the middle, exactly ${START_HP / QUARTERS} hearts
-and no Biotônico, **standing still**: no moving, dashing or bombs; the gun auto-aims and fires as in the
+and ${TONIC ? `${TONIC} Biotônico bottle${TONIC > 1 ? 's' : ''} (their own upgrades)` : 'no Biotônico'}, **standing still**: no moving, dashing or bombs; the gun auto-aims and fires as in the
 game. Mutants keep coming until all ${TARGET} have spawned: walkers from alternating sides, while
 Tucachuveiro, Desentupiranha and Samambacuri pop up inside the arena. Drops stay on as in the game (an
 elite drops a heart ${Math.round(ELITE_HEART_DROP * 100)}% of the time), but a friend who stands still only
@@ -439,6 +507,12 @@ Two pressures:
 
 Standing still is a worst case: in play, dashing and stepping out of attacks matter a lot. Read this as
 "how much the gun alone carries a friend", not as overall difficulty.
+
+## Overall
+
+${overallIntro}
+
+${overallTable}
 
 ## Balance flags
 
@@ -470,7 +544,7 @@ ${swarmFriendTable}
 
 ${lightFriendTable}
 
-### Guns (no Biotônico)
+### Guns (${TONIC ? `${TONIC} Biotônico` : 'no Biotônico'})
 
 ${weaponTable}
 
@@ -535,3 +609,8 @@ ${matchupTable(fastest)}
 await mkdir(dirname(OUT), { recursive: true });
 await writeFile(OUT, md);
 console.log(`Wrote ${OUT} in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+console.log(`Overall (band ${BAND[0]}–${BAND[1]}):`);
+for (const r of overallRows)
+  console.log(
+    `  ${name(r.id).padEnd(12)} ×${r.score.toFixed(2)} ${inBand(r.score) ? '' : r.score > BAND[1] ? 'STRONG' : 'WEAK'}`,
+  );

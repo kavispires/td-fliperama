@@ -90,7 +90,16 @@ export type WeaponSpec = {
   splashRadius?: number;
   /** Floor bounces before a lobbed shell explodes. */
   bounces?: number;
+  /** Hops on to the nearest other mutant after a hit (Liana's gumballs). */
+  ricochets?: number;
+  /** Passes through every mutant. */
   piercing?: boolean;
+  /** Passes through this many mutants before it's spent (ignored with `piercing`). */
+  pierce?: number;
+  /** Burn damage per second while a mutant burns (default `BURN_DPS`). */
+  burnDps?: number;
+  /** Scales the shot's hitbox (a fatter sonic wave). */
+  radiusMult?: number;
   armorPiercing?: boolean;
   burnTime?: number;
   /** Every Nth shot is a crit (Marcelo's Nat 20). */
@@ -221,6 +230,8 @@ export type Enemy = {
   /** Inside the lock bounds at least once (only then is it clamped). */
   entered: boolean;
   burn: number;
+  /** Damage per second of the fire it's burning with. */
+  burnDps: number;
   hitFlash: number;
   /** Seconds it can't be hurt or targeted (a fresh Queijinho). */
   invuln: number;
@@ -251,10 +262,15 @@ export type Bullet = {
   /** Distance left before the shot fizzles (player range gating). */
   reach: number;
   pierce: boolean;
+  /** Mutants a counted-pierce shot can still pass through. */
+  pierceLeft: number;
   armorPiercing: boolean;
   splash: number;
   bounces: number;
+  /** Hops left on to another mutant after a hit. */
+  ricochets: number;
   burn: number;
+  burnDps: number;
   crit: boolean;
   knockback: number;
   /** Pushes the player instead of hurting (Ventilobo's gust, px/s). */

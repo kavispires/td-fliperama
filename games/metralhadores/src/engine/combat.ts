@@ -50,6 +50,7 @@ export type DamageOptions = {
   splash?: boolean;
   knockback?: number;
   burn?: number;
+  burnDps?: number;
   /** Killed by a Tatu-Botijão blast: a dying Tatu chains with a short stagger. */
   byTatu?: boolean;
 };
@@ -81,7 +82,10 @@ export function damageEnemy(s: GameState, e: Enemy, amount: number, opts: Damage
   e.hp -= dmg;
   e.hitFlash = 0.08;
   if (e.kind === 'lampiao_aranha' && e.hp > 0) lanternSparks(s, e, before);
-  if (opts.burn) e.burn = Math.max(e.burn, opts.burn);
+  if (opts.burn) {
+    e.burn = Math.max(e.burn, opts.burn);
+    e.burnDps = Math.max(e.burnDps, opts.burnDps || BURN_DPS);
+  }
   const knock = opts.knockback ?? 0;
   const spec = e.boss ? null : ENEMIES[e.kind as EnemyKind];
   const lunging = e.kind === 'motomelo' && e.state === 'attack';
@@ -229,7 +233,7 @@ function shootDown(s: GameState, b: Bullet): boolean {
     if (Math.hypot(o.x - b.x, o.y - b.y) > o.radius + b.radius + 3) continue;
     o.active = false;
     emit(s, { type: 'shot_down', x: o.x, y: o.y });
-    return !b.pierce;
+    return !b.pierce && b.pierceLeft <= 0;
   }
   return false;
 }
@@ -271,16 +275,20 @@ function playerBulletHits(s: GameState, b: Bullet): boolean {
       armorPiercing: b.armorPiercing,
       knockback: b.knockback,
       burn: b.burn,
+      burnDps: b.burnDps,
     });
     if (result === 'blocked') return true;
-    if (b.shot === 'gumball' && b.bounces > 0) {
-      // Liana's gumballs ricochet on to the nearest other mutant.
-      b.bounces -= 1;
+    if (b.ricochets > 0) {
+      // Ricochet rounds (Liana's gumballs) hop on to the nearest other mutant.
+      b.ricochets -= 1;
       b.hits.push(e.id);
       ricochet(s, b);
       return false;
     }
-    if (!b.pierce) return true;
+    if (!b.pierce) {
+      if (b.pierceLeft <= 0) return true;
+      b.pierceLeft -= 1;
+    }
     b.hits.push(e.id);
   }
   for (const c of s.crates) {
@@ -497,7 +505,8 @@ export function updateBurn(s: GameState, dt: number): void {
     e.invuln = Math.max(0, e.invuln - dt);
     if (e.burn <= 0 || e.invuln > 0) continue;
     e.burn -= dt;
-    e.hp -= BURN_DPS * dt;
+    e.hp -= (e.burnDps || BURN_DPS) * dt;
+    if (e.burn <= 0) e.burnDps = 0;
     if (e.hp <= 0) killEnemy(s, e);
   }
 }
