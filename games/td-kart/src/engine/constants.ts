@@ -103,6 +103,7 @@ export const PAO_MIN_RACE_TIME = 20;
 export const PAO_COOLDOWN = 12;
 /** The leader's HUD warning and alarm start this long before impact. */
 export const PAO_WARNING_TIME = 2;
+/** Size of the burst effect only: the Pão de Queijo hits nobody but 1st place. */
 export const PAO_BLAST_RADIUS = 26;
 export const PAO_SPIN_TIME = 1.5;
 export const PAO_COINS_LOST = 3;

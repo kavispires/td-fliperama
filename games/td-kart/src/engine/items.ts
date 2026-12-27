@@ -13,7 +13,6 @@ import {
   KART_RADIUS,
   LIGHTNING_SHRINK_TIME,
   MUSHROOM_TIME,
-  PAO_BLAST_RADIUS,
   PAO_COINS_LOST,
   PAO_COOLDOWN,
   PAO_DIVE_SPEED,
@@ -347,7 +346,8 @@ export function paoWarningFor(state: RaceState, k: KartState): boolean {
 
 /**
  * The flying Pão de Queijo: it follows the main loop high above the track (walls, off-road, items and
- * the void don't matter) towards whoever leads, warns them ~2 s out, then dives and bursts on them.
+ * the void don't matter) towards whoever leads, warns them ~2 s out, then dives and bursts on them. The
+ * target is re-read every step, so if the lead changes mid-flight (even mid-dive) it turns on the new 1st.
  */
 function stepPao(state: RaceState, p: Projectile, track: Track, dt: number): void {
   const target = leaderOf(state);
@@ -400,26 +400,16 @@ function stepPao(state: RaceState, p: Projectile, track: Track, dt: number): voi
   }
 }
 
-/** The leader spins long and drops 3 coins; anyone else inside the blast spins as from a shell. */
+/** Only 1st place is hit: a long spin and 3 coins dropped. Karts beside them are left alone. */
 function paoBlast(state: RaceState, p: Projectile, target: KartState): void {
   p.life = 0;
   state.paoReadyAt = state.time + PAO_COOLDOWN;
-  const hits: string[] = [];
-  if (
-    hitKart(state, target, 'pao_de_queijo', {
-      spin: PAO_SPIN_TIME,
-      ignoreInvuln: true,
-      coinsLost: PAO_COINS_LOST,
-    })
-  ) {
-    hits.push(target.id);
-  }
-  for (const k of state.karts) {
-    if (k === target || k.rescueTimer > 0) continue;
-    if (Math.hypot(k.x - p.x, k.y - p.y) > PAO_BLAST_RADIUS + kartRadius(k)) continue;
-    if (hitKart(state, k, 'pao_blast')) hits.push(k.id);
-  }
-  state.events.push({ type: 'pao_blast', kartId: target.id, x: p.x, y: p.y, hits });
+  const hit = hitKart(state, target, 'pao_de_queijo', {
+    spin: PAO_SPIN_TIME,
+    ignoreInvuln: true,
+    coinsLost: PAO_COINS_LOST,
+  });
+  state.events.push({ type: 'pao_blast', kartId: target.id, x: p.x, y: p.y, hits: hit ? [target.id] : [] });
 }
 
 /** Moves shells (wall bounces, waypoint homing), then resolves hits on karts and on each other. */

@@ -346,7 +346,7 @@ describe('catch-up items', () => {
     return { state, track, me, leader, beside, behind };
   }
 
-  it('Pão de Queijo: flies to the leader, warns them, and the blast also hits karts close by', () => {
+  it('Pão de Queijo: flies to the leader, warns them, and hits only them (not the kart beside them)', () => {
     const { state, track, me, leader, beside, behind } = paoScene();
     leader.coins = 5;
     give(me, 'pao_de_queijo');
@@ -359,7 +359,7 @@ describe('catch-up items', () => {
     expect(state.projectiles).toHaveLength(0);
     expect(leader.spinTimer).toBeGreaterThan(1.2);
     expect(leader.coins).toBe(5 - PAO_COINS_LOST);
-    expect(beside.spinTimer).toBeGreaterThan(0);
+    expect(beside.spinTimer).toBe(0);
     expect(behind.spinTimer).toBe(0);
     expect(me.spinTimer).toBe(0);
     expect(state.paoReadyAt).toBeCloseTo(state.time + PAO_COOLDOWN);
@@ -379,6 +379,23 @@ describe('catch-up items', () => {
     expect(leader.spinTimer).toBe(0);
   });
 
+  it('Pão de Queijo: turns on the new 1st when the lead changes mid-dive', () => {
+    const { state, track, me, leader, beside } = paoScene();
+    give(me, 'pao_de_queijo');
+    fireItem(state, me, 0, track);
+    const pao = state.projectiles[0];
+    for (let i = 0; i < 2000 && !pao.locked && pao.life > 0; i++) runProjectiles(state, 1 / 60);
+    expect(pao.locked).toBe(true);
+    expect(pao.targetId).toBe(leader.id);
+    // The kart beside the leader nudges ahead just as it dives.
+    beside.raceProgress = leader.raceProgress + 0.02;
+    rank(state);
+    expect(beside.rank).toBe(1);
+    runProjectiles(state, 4);
+    expect(beside.spinTimer).toBeGreaterThan(1.2);
+    expect(leader.spinTimer).toBe(0);
+  });
+
   it('Pão de Queijo: a Super Brigadeiro blocks it (the cooldown still starts)', () => {
     const { state, track, me, leader, beside } = paoScene();
     leader.starTimer = 5;
@@ -389,7 +406,7 @@ describe('catch-up items', () => {
     expect(events.some((e) => e.type === 'pao_blast')).toBe(true);
     expect(leader.spinTimer).toBe(0);
     expect(leader.coins).toBe(5);
-    expect(beside.spinTimer).toBeGreaterThan(0);
+    expect(beside.spinTimer).toBe(0);
     expect(paoAllowed(state)).toBe(false);
   });
 
