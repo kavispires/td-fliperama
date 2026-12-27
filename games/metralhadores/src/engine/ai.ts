@@ -2,7 +2,7 @@
 import { FLOOR_Y, JABUTI_TURN_DELAY, LOCK_MARGIN, TELEGRAPH, VIEW_WIDTH } from './constants';
 import { ENEMIES } from './enemies';
 import { random, randomRange } from './prng';
-import type { Enemy, EnemyKind, GameState } from './types';
+import type { Behavior, Enemy, EnemyKind, GameState } from './types';
 import { addZone, centerY, emit, playerCenterY, spawnBullet } from './world';
 
 const GROUND_GRAVITY = 620;
@@ -58,6 +58,8 @@ export function updateEnemy(s: GameState, e: Enemy, dt: number): void {
   const adx = Math.abs(dx);
   e.timer -= dt;
   e.cooldown -= dt;
+  // No attacking from off-screen: a mutant has to come into view first.
+  if (!e.entered) e.cooldown = Math.max(e.cooldown, OFFSCREEN_HOLD);
   switch (spec.behavior) {
     case 'grunt':
       if (e.state === 'move') {
@@ -445,5 +447,19 @@ export function updateEnemy(s: GameState, e: Enemy, dt: number): void {
       } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
       break;
   }
+  if (!e.entered && e.state === 'move' && walksIn(spec.behavior, e)) {
+    // Keep coming until it's in view, even if it's already close enough to the player to stop.
+    const toward = e.x < s.cameraX + VIEW_WIDTH / 2 ? 1 : -1;
+    e.vx = toward * Math.max(spec.speed, Math.sign(e.vx) === toward ? Math.abs(e.vx) : 0);
+  }
   e.x += e.vx * dt;
+}
+
+/** Breather after a mutant walks into view before its first attack. */
+const OFFSCREEN_HOLD = 0.25;
+
+/** Perches, puddles and a Samambacuri still in its pot wait for the player instead of walking in. */
+function walksIn(behavior: Behavior, e: Enemy): boolean {
+  if (behavior === 'perch' || behavior === 'puddle' || behavior === 'dripper') return false;
+  return !(behavior === 'hanger' && e.b === 0);
 }

@@ -275,6 +275,22 @@ describe('Tatu-Botijão chain', () => {
   });
 });
 
+describe('off-screen mutants', () => {
+  it('walk into view before attacking, even when already close enough to the player', () => {
+    const s = playing(makeGame());
+    s.player.x = s.cameraX + VIEW_WIDTH - 40;
+    const e = spawnEnemy(s, 'jacarecaixa', s.cameraX + VIEW_WIDTH + 30);
+    e.cooldown = 0;
+    const startX = e.x;
+    for (let i = 0; i < 30; i++) updateEnemy(s, e, 1 / 60);
+    expect(e.state).toBe('move');
+    expect(e.x).toBeLessThan(startX);
+    e.entered = true;
+    for (let i = 0; i < 60 && e.state === 'move'; i++) updateEnemy(s, e, 1 / 60);
+    expect(e.state).toBe('telegraph');
+  });
+});
+
 describe('camera locks', () => {
   it('keep mutants that entered the arena inside its bounds', () => {
     const s = playing(makeGame());

@@ -482,7 +482,8 @@ function updateEnemies(s: GameState, dt: number): void {
         killEnemy(s, e, false, true);
         continue;
       }
-      e.entered = e.x > s.cameraX && e.x < s.cameraX + VIEW_WIDTH;
+      // In view: at least three quarters of the body on screen.
+      e.entered = e.x - half / 2 >= s.cameraX && e.x + half / 2 <= s.cameraX + VIEW_WIDTH;
     }
     if (!e.boss || e.hp > 0) {
       const hidden = e.state === 'hidden' || (e.kind === 'desentupiranha' && e.state === 'telegraph');
