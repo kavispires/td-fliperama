@@ -61,7 +61,7 @@ public/<id>/          static assets for a game (served at <base><id>/...)
 6. Use a unique localStorage key. Games here share a browser origin with Replayground, so keys must be unique
    across both projects.
 7. When the game appears on the hub (new, or no longer `hidden`), raise the minor version in `package.json`
-   (`1.1.x` → `1.2.0`); see [Versioning](#versioning).
+   (`2.0.x` → `2.1.0`); see [Versioning](#versioning).
 
 Pages are discovered automatically from `games/*/index.html` at build time.
 
@@ -73,8 +73,9 @@ jumps straight to the latest deploy.
 
 - **Patch:** a husky pre-commit hook (`scripts/bump-version.mjs`, installed by `yarn install`) bumps it on every
   commit, unless the commit already changes the version.
-- **Minor:** one per game on the hub, so the hub test checks `minor === visible games - 1`. Set it by hand
-  (`x.y.0`) in the commit that adds or unhides a game.
+- **Minor:** one per game added to the hub since the major, so the hub test checks `minor === visible games - 7`
+  (2.0.0 shipped with 7). Set it by hand (`x.y.0`) in the commit that adds or unhides a game.
+- **Major:** milestones, set by hand (`2.0.0`: the Extended Roster). Update the hub test's baseline with it.
 
 ## Installable app
 

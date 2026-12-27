@@ -160,8 +160,8 @@ describe('controls picker', () => {
   });
 
   it('bumps the minor version once per game on the hub', () => {
-    // Adding (or unhiding) a game raises the minor: two games are 1.1.x, a third makes 1.2.0.
+    // 2.0.0 (the Extended Roster) shipped with 7 games on the hub; adding (or unhiding) one makes 2.1.0, and so on.
     const [major, minor] = packageJson.version.split('.').map(Number);
-    expect([major, minor]).toEqual([1, games.filter((game) => !game.hidden).length - 1]);
+    expect([major, minor]).toEqual([2, games.filter((game) => !game.hidden).length - 7]);
   });
 });
