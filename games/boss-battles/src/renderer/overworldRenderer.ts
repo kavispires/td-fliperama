@@ -248,14 +248,14 @@ export function drawOverworld(ctx: Ctx2D, v: OverworldView): void {
   ctx.drawImage(island(), 0, 0, VIEW_WIDTH, WORLD_HEIGHT);
   const { save } = v;
   const anim = v.reducedMotion ? 0 : v.t;
-  // A drop-in map paints its own main path and castle, so the procedural island gets every dotted line; the
-  // Extended Roster's fork links are always drawn since the map art has no branches.
+  // A drop-in map paints its own paths (Extended forks included) and castle, so only the procedural island gets the
+  // dotted lines and fork trails.
   const customMap = hasCustomMap();
   const count = nodeCount(save);
   // Dotted paths (bright when the far node is open, faint when locked); the way to the next open node is highlighted.
   for (const [from, to] of nodeLinks(save)) {
+    if (customMap) continue;
     const fork = BRANCH_TWINS[from] !== undefined || BRANCH_TWINS[to] !== undefined;
-    if (customMap && !fork) continue;
     const a = NODE_POSITIONS[from];
     const b = NODE_POSITIONS[to];
     const open = isNodeUnlocked(save, to);

@@ -9,7 +9,7 @@ One image per boss room, saved as `<arena>.png` or `<arena>.jpg`. It replaces th
   - the side **walls** (red, x = 32 and x = 928) that fighters can't pass;
   - the **ceiling** (red, y = 252) and the **playfield top** (blue, y = 180);
   - the top band (0–60) that the HUD covers.
-- **Files:** `power_plant`, `stadium` (now Alessia's), `dungeon`, `concert`, `conservatory`, `beach`, `vault`, `studio`, `cafe`, plus `circus` (Bia's big top), `candyland` (Liana) and `alley` (Mateus, with his parked car drawn as a platform on the right) — the last three still need art (`circus.jpg`, `candyland.jpg`, `alley.jpg`).
+- **Files:** `power_plant`, `stadium` (now Alessia's), `dungeon`, `concert`, `conservatory`, `beach`, `vault`, `studio`, `cafe`, plus `circus` (Bia's big top), `candyland` (Liana) and `alley` (Mateus, with his parked car drawn as a platform on the right).
 - **Final boss:** `chaos_castle_1` … `chaos_castle_5`, one per phase (stone bridge, twilight, high tide, storm-red, rainbow highway). A single `chaos_castle` image is used for any phase without its own.
 
 `yarn templates:boss-battles` rewrites the templates. Without an image, the game draws the default room.

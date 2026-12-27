@@ -29,9 +29,9 @@ export const NODE_POSITIONS: readonly { x: number; y: number }[] = [
   { x: 392, y: 160 },
   { x: 344, y: 96 },
   { x: 418, y: 62 },
-  { x: 184, y: 156 },
-  { x: 258, y: 84 },
-  { x: 302, y: 142 },
+  { x: 179, y: 159 },
+  { x: 252, y: 87 },
+  { x: 290, y: 151 },
 ];
 
 const CLASSIC_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8];

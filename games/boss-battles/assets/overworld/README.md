@@ -17,11 +17,11 @@ The island map's backdrop, saved as `map.png` or `map.jpg` (currently `map.jpg`)
 | 7    | 784, 320                 |
 | 8    | 688, 192                 |
 | 9    | 836, 124 (Chaos Castle)  |
-| 3B   | 368, 312 (Extended fork) |
-| 5B   | 516, 168 (Extended fork) |
-| 7B   | 604, 284 (Extended fork) |
+| 3B   | 358, 318 (Extended fork) |
+| 5B   | 504, 174 (Extended fork) |
+| 7B   | 580, 302 (Extended fork) |
 
-- **Extended Roster forks:** with the hub's Extended Roster on, three extra nodes (blue in the template) are alternatives to nodes 3, 5 and 7: each splits off after the previous node and rejoins at the next. The game draws these fork trails itself (solid once open, dashed while locked) until the map art includes them.
+- **Extended Roster forks:** with the hub's Extended Roster on, three extra nodes (blue in the template) are alternatives to nodes 3, 5 and 7: each splits off after the previous node and rejoins at the next. Paint their pads and trails into the map like the main path: with a custom map the game draws no trails at all (the procedural island draws the forks solid once open, dashed while locked).
 - **Covered areas:** the node info panel (top-left) and the "Playing as" tag (bottom-right) sit over the map, so keep important detail out of them.
 
 `yarn templates:boss-battles` rewrites the template. Without a map file, the game draws the default island with its dotted paths.
