@@ -97,7 +97,7 @@ describe('progress', () => {
     ).toEqual(['flaviane']);
   });
 
-  it('lists unlocked friends by name, then locked ones by the stage that frees them', () => {
+  it('lists unlocked friends, then locked ones, each by name', () => {
     const base = newSave('kavis', 7);
     const save = {
       ...base,
@@ -117,12 +117,12 @@ describe('progress', () => {
       'flaviane',
       'kavis',
       'maris',
-      'didigo',
-      'bia',
-      'mariana',
-      'marcelo',
-      'drica',
       'astephanie',
+      'bia',
+      'didigo',
+      'drica',
+      'marcelo',
+      'mariana',
     ]);
   });
 

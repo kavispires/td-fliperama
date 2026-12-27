@@ -1,15 +1,16 @@
 import { useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
+import { rosterOrder } from '@shared/rosterOrder';
 import { Logo, MenuButton, Overlay, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { byName, CHARACTERS, regularIds } from '../engine/characters';
+import { CHARACTERS, regularIds } from '../engine/characters';
 import type { CharacterId, RegularId } from '../engine/types';
 import { bossBattlesText } from '../i18n/text';
 import { SheetCell } from './SheetCell';
 
-/** Alphabetical order (case- and accent-insensitive) used by every hero list. */
+/** Every hero list's order: alphabetical (case- and accent-insensitive), Kafladidristemarmaris last. */
 export function heroOrder<T extends CharacterId>(ids: readonly T[]): T[] {
-  return [...ids].sort(byName);
+  return rosterOrder(ids, (id) => CHARACTERS[id].name);
 }
 
 /** First launch: "Who are you?" as a 3-column grid of plain names; the pick is the only unlocked hero. */

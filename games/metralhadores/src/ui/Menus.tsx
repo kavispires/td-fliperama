@@ -2,6 +2,7 @@ import { DEMO_TEXT } from '@shared/demo';
 import { DOGS, DogPicture } from '@shared/dogs';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
+import { rosterOrder as sharedRosterOrder } from '@shared/rosterOrder';
 import type { Binding, ControlRow } from '@shared/ui/controls';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { Logo, MenuButton, Overlay, PauseMenu, Screen, SettingsButton, TitleBackdrop } from '@shared/ui/kit';
@@ -219,19 +220,17 @@ export function WhoAreYou({ onPick }: { onPick: (id: CharacterId) => void }) {
           roster.length > 9 ? 'max-w-xl grid-cols-4' : 'max-w-md grid-cols-3',
         )}
       >
-        {[...roster]
-          .sort((a, b) => CHARACTERS[a].name.localeCompare(CHARACTERS[b].name))
-          .map((id, i) => (
-            <MenuButton
-              key={id}
-              primary={i === 0}
-              autoFocus={i === 0}
-              onClick={() => onPick(id)}
-              className="normal-case"
-            >
-              {CHARACTERS[id].name}
-            </MenuButton>
-          ))}
+        {sharedRosterOrder(roster, (id) => CHARACTERS[id].name).map((id, i) => (
+          <MenuButton
+            key={id}
+            primary={i === 0}
+            autoFocus={i === 0}
+            onClick={() => onPick(id)}
+            className="normal-case"
+          >
+            {CHARACTERS[id].name}
+          </MenuButton>
+        ))}
       </div>
     </Screen>
   );

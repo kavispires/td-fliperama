@@ -1,5 +1,6 @@
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
+import { rosterOrder } from '@shared/rosterOrder';
 import { Logo, MenuButton, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { ArrowLeft, Crown, Lock, Play } from 'lucide-react';
@@ -43,13 +44,11 @@ export function SquadSelect({
   const drafting = roster.unlockedIds.length > SQUAD_SIZE;
   const ready = canStartMatch(roster);
   const isUnlocked = (id: JosistaId) => roster.unlockedIds.includes(id);
-  const shown = [...playableIds(useRosterMode()), BOSS_ID]
-    .filter((id) => id !== BOSS_ID || isUnlocked(id))
-    .sort(
-      (a, b) =>
-        Number(!isUnlocked(a)) - Number(!isUnlocked(b)) ||
-        JOSISTAS[a].name.localeCompare(JOSISTAS[b].name, undefined, { sensitivity: 'base' }),
-    );
+  const shown = rosterOrder(
+    [...playableIds(useRosterMode()), BOSS_ID].filter((id) => id !== BOSS_ID || isUnlocked(id)),
+    (id) => JOSISTAS[id].name,
+    isUnlocked,
+  );
   return (
     <Screen>
       <Logo small>{stage ? t.title : t.endlessTitle}</Logo>

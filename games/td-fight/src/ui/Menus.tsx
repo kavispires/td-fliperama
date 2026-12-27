@@ -2,6 +2,7 @@ import { useControls } from '@shared/controls';
 import { DEMO_TEXT } from '@shared/demo';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
+import { rosterOrder as sharedRosterOrder } from '@shared/rosterOrder';
 import { type Binding, ControlBadge, ControlsTable, Keycap, XboxButton } from '@shared/ui/controls';
 import {
   type AudioPreferences,
@@ -40,20 +41,16 @@ export function NameSelect({ onPick }: { onPick: (id: FighterId) => void }) {
         <p className="mt-1 text-white/70">{t.intro}</p>
       </div>
       <div className="grid w-full max-w-2xl grid-cols-3 gap-3">
-        {[...roster]
-          .sort((a, b) =>
-            FIGHTERS[a].name.localeCompare(FIGHTERS[b].name, undefined, { sensitivity: 'base' }),
-          )
-          .map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onPick(id)}
-              className="rounded-2xl border border-white/10 bg-white/5 px-3 py-5 font-display text-xl font-black text-white transition hover:-translate-y-1 hover:border-yellow-300/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-yellow-300"
-            >
-              {FIGHTERS[id].name}
-            </button>
-          ))}
+        {sharedRosterOrder(roster, (id) => FIGHTERS[id].name).map((id) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => onPick(id)}
+            className="rounded-2xl border border-white/10 bg-white/5 px-3 py-5 font-display text-xl font-black text-white transition hover:-translate-y-1 hover:border-yellow-300/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-yellow-300"
+          >
+            {FIGHTERS[id].name}
+          </button>
+        ))}
       </div>
     </Screen>
   );
@@ -357,7 +354,7 @@ export function LadderIntro({
         <div className="flex flex-col items-center gap-2">
           <div className="text-xs tracking-[0.25em] text-white/60 uppercase">{t.switchFighter}</div>
           <div className="flex flex-wrap justify-center gap-1.5">
-            {available.map((id) => (
+            {sharedRosterOrder(available, (id) => FIGHTERS[id].name).map((id) => (
               <button
                 key={id}
                 type="button"

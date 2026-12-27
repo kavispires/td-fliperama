@@ -1,5 +1,6 @@
 import { useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
+import { rosterOrder } from '@shared/rosterOrder';
 import { Logo, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { Lock } from 'lucide-react';
@@ -97,7 +98,7 @@ export function ChooseRacer({ onPick }: { onPick: (id: RacerId) => void }) {
         <p className="mt-1 text-white/70">{t.intro}</p>
       </div>
       <div className={`grid w-full max-w-2xl gap-3 ${ids.length > 9 ? 'grid-cols-4' : 'grid-cols-3'}`}>
-        {[...ids].sort(byName).map((id, index) => (
+        {rosterOrder(ids, racerName).map((id, index) => (
           <button
             key={id}
             type="button"
@@ -113,13 +114,7 @@ export function ChooseRacer({ onPick }: { onPick: (id: RacerId) => void }) {
   );
 }
 
-const byName = (a: RacerId, b: RacerId) =>
-  RACERS[a].name.localeCompare(RACERS[b].name, undefined, { sensitivity: 'base' });
-
-/** Unlocked racers first, then locked ones, each group alphabetical by name. */
-export function pickerOrder(ids: readonly RacerId[], isUnlocked: (id: RacerId) => boolean): RacerId[] {
-  return [...ids].sort((a, b) => Number(!isUnlocked(a)) - Number(!isUnlocked(b)) || byName(a, b));
-}
+const racerName = (id: RacerId) => RACERS[id].name;
 
 /** The roster on the setup screen: profile cards 3 per row, locked racers as silhouettes. */
 export function RacerPicker({
@@ -132,8 +127,9 @@ export function RacerPicker({
   onPick: (id: RacerId) => void;
 }) {
   const mode = useRosterMode();
-  const ids = pickerOrder(
+  const ids = rosterOrder(
     ALL_RACER_IDS.filter((id) => inRoster(id, mode) && (id !== BOSS_ID || isUnlocked(id))),
+    racerName,
     isUnlocked,
   );
   return (

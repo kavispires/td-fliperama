@@ -1,5 +1,6 @@
 import { useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
+import { rosterOrder } from '@shared/rosterOrder';
 import { Logo, Screen } from '@shared/ui/kit';
 import { JOSISTAS, playableIds } from '../engine/josistas';
 import type { JosistaId } from '../engine/types';
@@ -17,21 +18,17 @@ export function ChooseStarter({ onPick }: { onPick: (id: JosistaId) => void }) {
         <p className="mt-1 text-white/70">{t.intro}</p>
       </div>
       <div className="grid w-full max-w-2xl grid-cols-3 gap-3">
-        {[...playableIds(useRosterMode())]
-          .sort((a, b) =>
-            JOSISTAS[a].name.localeCompare(JOSISTAS[b].name, undefined, { sensitivity: 'base' }),
-          )
-          .map((id, index) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onPick(id)}
-              data-pad-default={index === 0 ? '' : undefined}
-              className="rounded-2xl border border-white/10 bg-white/5 px-3 py-5 font-display text-xl font-black text-white transition hover:-translate-y-1 hover:border-accent-bright/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-bright"
-            >
-              {JOSISTAS[id].name}
-            </button>
-          ))}
+        {rosterOrder(playableIds(useRosterMode()), (id) => JOSISTAS[id].name).map((id, index) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => onPick(id)}
+            data-pad-default={index === 0 ? '' : undefined}
+            className="rounded-2xl border border-white/10 bg-white/5 px-3 py-5 font-display text-xl font-black text-white transition hover:-translate-y-1 hover:border-accent-bright/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-bright"
+          >
+            {JOSISTAS[id].name}
+          </button>
+        ))}
       </div>
     </Screen>
   );

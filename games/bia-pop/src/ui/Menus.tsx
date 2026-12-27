@@ -1,6 +1,7 @@
 import { DEMO_TEXT } from '@shared/demo';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
+import { rosterOrder } from '@shared/rosterOrder';
 import { type Binding, ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { MenuButton, Overlay, PauseMenu, Screen, SettingsButton, TitleBackdrop } from '@shared/ui/kit';
 import clsx from 'clsx';
@@ -114,7 +115,7 @@ function LookPicker({
   const t = useTranslation(biaPopText).title;
   const mode = useRosterMode();
   const look = activeLook(save, mode);
-  const girls = availableGirls(mode);
+  const girls = rosterOrder(availableGirls(mode), (girl) => t.girls[girl]);
   const outfitName = (girl: GirlId, outfit: GirlOutfit) => t.outfitNames[girl]?.[outfit] ?? t.skins[outfit];
   return (
     <>

@@ -1,8 +1,9 @@
 /** Save-data rules (spec §2, §11.5): unlocks, stage progress and best scores. Pure, so tests cover it. */
 
 import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
+import { rosterOrder as sharedRosterOrder } from '@shared/rosterOrder';
 import { BOSSES } from './bosses';
-import { ALL_CHARACTER_IDS, byName, charactersFor, EXTENDED_CHARACTER_IDS, STARTER } from './characters';
+import { ALL_CHARACTER_IDS, CHARACTERS, charactersFor, EXTENDED_CHARACTER_IDS, STARTER } from './characters';
 import { TONIC_MAX } from './constants';
 import { ENEMIES, REGULAR_ENEMIES } from './enemies';
 import { shuffle } from './prng';
@@ -168,14 +169,14 @@ export function playableCharacters(save: SaveData): CharacterId[] {
   return save.unlockAllPartyMode ? [...roster] : roster.filter((id) => save.unlockedCharacters.includes(id));
 }
 
-/** The character-select grid: playable friends by name, then locked ones in the order their cages come. */
+/** The character-select grid: playable friends, then locked ones, each alphabetical. */
 export function rosterOrder(save: SaveData): CharacterId[] {
   const open = playableCharacters(save);
-  const locked = charactersFor(save.rosterMode).filter((id) => !open.includes(id));
-  return [
-    ...[...open].sort(byName),
-    ...locked.sort((a, b) => rescueStageOf(save, a) - rescueStageOf(save, b)),
-  ];
+  return sharedRosterOrder(
+    charactersFor(save.rosterMode),
+    (id) => CHARACTERS[id].name,
+    (id) => open.includes(id),
+  );
 }
 
 export function isStageUnlocked(save: SaveData, stage: number): boolean {

@@ -215,8 +215,3 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
 export function isRegularId(id: string): id is RegularId {
   return (ALL_REGULAR_IDS as readonly string[]).includes(id);
 }
-
-/** Case-insensitive alphabetical order by display name. */
-export function byName(a: CharacterId, b: CharacterId): number {
-  return CHARACTERS[a].name.localeCompare(CHARACTERS[b].name, undefined, { sensitivity: 'base' });
-}

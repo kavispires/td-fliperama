@@ -1,5 +1,6 @@
 import { useLanguage, useTranslation } from '@shared/i18n';
 import type { RosterMode } from '@shared/rosterMode';
+import { rosterOrder } from '@shared/rosterOrder';
 import { MenuButton, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { ArrowLeft, Bomb, Coins, Crown, Play, Star } from 'lucide-react';
@@ -44,22 +45,18 @@ export function NameSelect({ roster, onPick }: { roster: RosterMode; onPick: (id
       <div
         className={clsx('grid w-full max-w-3xl grid-cols-3 gap-3', roster === 'extended' && 'sm:grid-cols-4')}
       >
-        {[...rosterIds(roster)]
-          .sort((a, b) =>
-            CHARACTERS[a].name.localeCompare(CHARACTERS[b].name, undefined, { sensitivity: 'base' }),
-          )
-          .map((id, index) => (
-            <button
-              key={id}
-              type="button"
-              // biome-ignore lint/a11y/noAutofocus: keyboard and pad players start on the first name
-              autoFocus={index === 0}
-              onClick={() => onPick(id)}
-              className="font-display rounded-2xl border border-white/10 bg-white/5 px-3 py-5 text-xl font-black text-white transition hover:-translate-y-1 hover:border-accent-bright/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-bright"
-            >
-              {CHARACTERS[id].name}
-            </button>
-          ))}
+        {rosterOrder(rosterIds(roster), (id) => CHARACTERS[id].name).map((id, index) => (
+          <button
+            key={id}
+            type="button"
+            // biome-ignore lint/a11y/noAutofocus: keyboard and pad players start on the first name
+            autoFocus={index === 0}
+            onClick={() => onPick(id)}
+            className="font-display rounded-2xl border border-white/10 bg-white/5 px-3 py-5 text-xl font-black text-white transition hover:-translate-y-1 hover:border-accent-bright/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-accent-bright"
+          >
+            {CHARACTERS[id].name}
+          </button>
+        ))}
       </div>
     </Screen>
   );

@@ -1,5 +1,6 @@
 import { useLanguage, useTranslation } from '@shared/i18n';
 import type { RosterMode } from '@shared/rosterMode';
+import { rosterOrder } from '@shared/rosterOrder';
 import { MenuButton, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
@@ -61,7 +62,11 @@ export function CharacterSelect({ roster, selected, unlocked, onSelect, onNext, 
       <h2 className="font-display text-3xl font-black text-accent-bright italic sm:text-4xl">{t.title}</h2>
       <div className="grid w-full max-w-3xl gap-4 md:grid-cols-[1fr_1.1fr]">
         <div className={clsx('grid gap-2 self-start', roster === 'extended' ? 'grid-cols-4' : 'grid-cols-3')}>
-          {rosterIds(roster).map((id) =>
+          {rosterOrder(
+            rosterIds(roster),
+            (id) => CHARACTERS[id].name,
+            (id) => unlocked.includes(id),
+          ).map((id) =>
             !unlocked.includes(id) ? (
               <span
                 key={id}

@@ -58,8 +58,3 @@ export const CHARACTERS: Record<CharacterId, CharacterSpec> = {
   liana: { id: 'liana', name: 'Liana', color: '#F9A8D4', skin: '#a26a45', hair: '#24170f', style: 'bow' },
   mateus: { id: 'mateus', name: 'Mateus', color: '#F8FAFC', skin: '#c08a62', hair: '#2b1d14', style: 'bald' },
 };
-
-/** Alphabetical, case- and accent-insensitive (every name list). */
-export function byName(a: CharacterId, b: CharacterId): number {
-  return CHARACTERS[a].name.localeCompare(CHARACTERS[b].name, undefined, { sensitivity: 'base' });
-}

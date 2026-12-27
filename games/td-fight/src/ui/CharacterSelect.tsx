@@ -1,5 +1,6 @@
 import { useLanguage } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
+import { rosterOrder as sharedRosterOrder } from '@shared/rosterOrder';
 import clsx from 'clsx';
 import { useState } from 'react';
 import { BOSS_NAME } from '../engine/boss';
@@ -64,7 +65,12 @@ export function CharacterSelect({
   const [p1, setP1] = useState<FighterId>(available.includes(initialFighter) ? initialFighter : available[0]);
   const [p1Cpu, setP1Cpu] = useState(false);
   const demo = mode === 'versus_ai' && p1Cpu;
-  const opponents: OpponentId[] = [...available];
+  const grid = sharedRosterOrder(
+    rosterOrder,
+    (id) => FIGHTERS[id].name,
+    (id) => available.includes(id),
+  );
+  const opponents: OpponentId[] = sharedRosterOrder(available, (id) => FIGHTERS[id].name);
   // The CPU can only pilot player 1 against another fighter, not against Yvolanda.
   if (specialOpponentsAvailable && mode === 'versus_ai')
     opponents.push('fusion', ...(demo ? [] : ['boss' as const]));
@@ -90,7 +96,7 @@ export function CharacterSelect({
           <div className="mt-1 text-xs text-white/50">{t.stats(def.maxHp, def.speedMult.toFixed(2))}</div>
         </div>
         <div className={clsx('grid flex-1 gap-2', rosterOrder.length > 9 ? 'grid-cols-4' : 'grid-cols-3')}>
-          {rosterOrder.map((id) => {
+          {grid.map((id) => {
             const unlocked = available.includes(id);
             return (
               <button
