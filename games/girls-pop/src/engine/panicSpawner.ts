@@ -19,13 +19,15 @@ import type {
 } from './types';
 
 const COLORS: readonly BalloonColor[] = ['red', 'blue', 'green'];
-const THEMES: readonly Theme[] = ['night', 'sunset', 'city', 'glacier', 'temple'];
+const CLASSIC_THEMES: readonly Theme[] = ['night', 'sunset', 'city', 'glacier', 'temple'];
 
 export const panicSpawnInterval = (level: number): number => Math.max(0.9, 3 - level * 0.08);
 /** Spawning pauses while the screen holds at least this much balloon weight. */
 export const panicMaxWeight = (level: number): number => Math.min(10 + level * 0.8, 30);
 export const panicLevelCapacity = (level: number): number => 100 + level * 6;
-export const panicTheme = (level: number): Theme => THEMES[Math.floor((level - 1) / 5) % THEMES.length];
+/** The backdrop changes every five levels, cycling through `themes`. */
+export const panicTheme = (level: number, themes: readonly Theme[] = CLASSIC_THEMES): Theme =>
+  themes[Math.floor((level - 1) / 5) % themes.length];
 
 function standardTierWeights(level: number): readonly (readonly [BalloonTier, number])[] {
   return [
@@ -93,6 +95,6 @@ export function addPanicProgress(state: GameState): number | null {
   if (panic.progress < capacity) return null;
   panic.progress -= capacity;
   panic.level += 1;
-  state.theme = panicTheme(panic.level);
+  state.theme = panicTheme(panic.level, state.panicThemes);
   return panic.level;
 }

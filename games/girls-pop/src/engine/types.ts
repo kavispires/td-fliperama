@@ -14,7 +14,29 @@ export type BalloonKind = 'standard' | 'hexagon';
 export type BalloonSpecial = 'none' | 'clock' | 'star';
 export type BalloonColor = 'red' | 'blue' | 'green' | 'gold';
 export type BlockType = 'solid' | 'breakable' | 'invisible' | 'ice';
-export type Theme = 'sunset' | 'night' | 'temple' | 'glacier' | 'city';
+export type Theme =
+  | 'sunset'
+  | 'night'
+  | 'temple'
+  | 'glacier'
+  | 'city'
+  | 'beach'
+  | 'desert'
+  | 'carnival'
+  | 'forest'
+  | 'volcano'
+  | 'cosmos';
+/** The three Tours, played in order: each unlocks when the previous one is cleared. */
+export type TourId = 'classic' | 'encore' | 'superstar';
+
+/** Ping-pong movement for a block: `span` tiles along `axis`, averaging `speed` tiles per second. */
+export interface MovingBlockSpec {
+  axis: 'x' | 'y';
+  span: number;
+  speed: number;
+  /** Starting point in the cycle, 0…1 (0 = at the start position, 0.5 = at the far end). */
+  phase?: number;
+}
 
 export interface InputState {
   left: boolean;
@@ -65,6 +87,8 @@ export interface Balloon {
   radius: number;
   rotation: number;
   enteringArena: boolean;
+  /** Takes one extra hit: the first one only cracks the armor off. */
+  armored: boolean;
 }
 
 export interface Projectile {
@@ -104,6 +128,33 @@ export interface Block {
   maxHp: number;
   revealed: boolean;
   hiddenPickup?: PickupType;
+  /** Moving block: where it starts (pixels) and how it travels. */
+  move?: { originX: number; originY: number; axis: 'x' | 'y'; span: number; period: number; phase: number };
+  /** Glass that grows back this many seconds after it breaks. */
+  respawn?: number;
+  /** Conveyor top: pushes whoever stands on it left (-1) or right (1). */
+  conveyor?: -1 | 1;
+}
+
+/** Regenerating glass waiting to grow back; it blinks as a wireframe meanwhile. */
+export interface BrokenBlock {
+  block: Block;
+  timer: number;
+}
+
+/** A balloon that drops in from the ceiling once its delay runs out. */
+export interface PendingBalloon {
+  kind: BalloonKind;
+  tier: BalloonTier;
+  color: BalloonColor;
+  special: BalloonSpecial;
+  armored: boolean;
+  /** Center x in pixels. */
+  x: number;
+  dirX: -1 | 1;
+  /** Seconds until it enters. */
+  timer: number;
+  warned: boolean;
 }
 
 export interface Ladder {
@@ -128,7 +179,12 @@ export interface StageDefinition {
   hint: string;
   theme: Theme;
   timeLimit: number;
+  tour: TourId;
   iceFloor?: boolean;
+  /** The whole floor is a conveyor belt pushing left (-1) or right (1). */
+  conveyorFloor?: -1 | 1;
+  /** Balloon gravity multiplier (1 by default; below 1 makes floaty, slower arcs). */
+  gravityScale?: number;
   /** Tile-grid rectangles (46 × 24 cells inside the arena). */
   blocks: Array<{
     col: number;
@@ -138,6 +194,10 @@ export interface StageDefinition {
     type: BlockType;
     hp?: number;
     hiddenPickup?: PickupType;
+    /** Breakable glass grows back this many seconds after breaking. */
+    respawn?: number;
+    move?: MovingBlockSpec;
+    conveyor?: -1 | 1;
   }>;
   /** Ladders are two tiles wide; `row` is the top tile and `h` the height in tiles. */
   ladders?: Array<{ col: number; row: number; h: number }>;
@@ -152,6 +212,10 @@ export interface StageDefinition {
     row: number;
     dirX: -1 | 1;
     dirY?: -1 | 1;
+    special?: BalloonSpecial;
+    armored?: boolean;
+    /** Seconds into the stage before it drops in from the ceiling (only `col` matters then). */
+    delay?: number;
   }>;
 }
 
@@ -171,6 +235,9 @@ export type GameEvent =
   | { type: 'reveal'; x: number; y: number }
   | { type: 'pickup'; pickup: PickupType; x: number; y: number }
   | { type: 'shield_break'; x: number; y: number }
+  | { type: 'armor_break'; x: number; y: number; radius: number }
+  | { type: 'drop_warning'; x: number }
+  | { type: 'glass_regrow'; x: number; y: number }
   | { type: 'player_hit'; x: number; y: number; reason: 'balloon' | 'time' }
   | { type: 'life_up' }
   | { type: 'freeze' }
@@ -199,6 +266,12 @@ export interface GameState {
   theme: Theme;
   timeRemaining: number;
   iceFloor: boolean;
+  conveyorFloor: -1 | 0 | 1;
+  gravityScale: number;
+  /** Seconds the current stage has been playing (moving blocks follow it). */
+  stageTime: number;
+  /** Backdrops Panic cycles through as its level climbs. */
+  panicThemes: readonly Theme[];
   score: number;
   lives: number;
   nextLifeScore: number;
@@ -207,6 +280,8 @@ export interface GameState {
   projectiles: Projectile[];
   pickups: Pickup[];
   blocks: Block[];
+  brokenBlocks: BrokenBlock[];
+  pendingBalloons: PendingBalloon[];
   ladders: Ladder[];
   floatingTexts: FloatingText[];
   nextId: number;
@@ -232,6 +307,7 @@ export interface HudSnapshot {
   weapon: WeaponType;
   hasShield: boolean;
   stageIndex: number;
+  tourId: TourId;
   stageCode: string;
   stageName: string;
   timeRemaining: number;

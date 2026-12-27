@@ -4,6 +4,7 @@ import {
   ARENA_LEFT,
   ARENA_RIGHT,
   ARENA_TOP,
+  ARMOR_HOP_FACTOR,
   BASE_VX,
   BLUE_SPEED_FACTOR,
   CEILING_DAMPING,
@@ -38,6 +39,7 @@ export interface BalloonInit {
   special?: BalloonSpecial;
   vy?: number;
   enteringArena?: boolean;
+  armored?: boolean;
 }
 
 export const balloonRadius = (kind: BalloonKind, tier: BalloonTier): number =>
@@ -70,6 +72,7 @@ export function createBalloon(init: BalloonInit): Balloon {
     radius,
     rotation: 0,
     enteringArena: init.enteringArena ?? false,
+    armored: init.armored ?? false,
   };
 }
 
@@ -97,17 +100,29 @@ export function pushOutOfBlocks(balloon: Balloon, blocks: readonly Block[]): voi
   clampToArena(balloon);
 }
 
-/** Advances one balloon by `dt` seconds, bouncing off the arena and blocks. */
-export function stepBalloon(balloon: Balloon, blocks: Block[], dt: number, events: GameEvent[]): void {
+/**
+ * Advances one balloon by `dt` seconds, bouncing off the arena and blocks. `gravityScale` below 1 (low
+ * gravity) keeps every bounce height but stretches the arcs out in time.
+ */
+export function stepBalloon(
+  balloon: Balloon,
+  blocks: Block[],
+  dt: number,
+  events: GameEvent[],
+  gravityScale = 1,
+): void {
   const r = balloon.radius;
   const hex = balloon.kind === 'hexagon';
+  const gravity = GRAVITY * gravityScale;
+  const bounceVy = TIERS[balloon.tier].bounceVy * Math.sqrt(gravityScale);
+  const ceilingMinVy = CEILING_MIN_VY * Math.sqrt(gravityScale);
   balloon.x += balloon.vx * dt;
   if (hex) {
     balloon.y += balloon.vy * dt;
   } else {
     // Exact for constant gravity, so every arc peaks at the tier's bounce height.
-    balloon.y += balloon.vy * dt + 0.5 * GRAVITY * dt * dt;
-    balloon.vy += GRAVITY * dt;
+    balloon.y += balloon.vy * dt + 0.5 * gravity * dt * dt;
+    balloon.vy += gravity * dt;
   }
   if (hex) balloon.rotation += dt * (balloon.vx > 0 ? 2 : -2);
 
@@ -122,14 +137,12 @@ export function stepBalloon(balloon: Balloon, blocks: Block[], dt: number, event
   if (balloon.enteringArena && balloon.y - r >= ARENA_TOP) balloon.enteringArena = false;
   if (!balloon.enteringArena && balloon.y - r < ARENA_TOP) {
     balloon.y = ARENA_TOP + r;
-    balloon.vy = hex
-      ? Math.abs(balloon.vy)
-      : Math.max(Math.abs(balloon.vy) * CEILING_DAMPING, CEILING_MIN_VY);
+    balloon.vy = hex ? Math.abs(balloon.vy) : Math.max(Math.abs(balloon.vy) * CEILING_DAMPING, ceilingMinVy);
   }
 
   if (balloon.y + r > ARENA_BOTTOM) {
     balloon.y = ARENA_BOTTOM - r;
-    balloon.vy = hex ? -Math.abs(balloon.vy) : -TIERS[balloon.tier].bounceVy;
+    balloon.vy = hex ? -Math.abs(balloon.vy) : -bounceVy;
   }
 
   for (const block of blocks) {
@@ -144,17 +157,22 @@ export function stepBalloon(balloon: Balloon, blocks: Block[], dt: number, event
     if (Math.abs(contact.nx) > Math.abs(contact.ny)) {
       balloon.vx = Math.sign(contact.nx) * Math.abs(balloon.vx);
     } else if (contact.ny < 0) {
-      balloon.vy = hex ? -Math.abs(balloon.vy) : -TIERS[balloon.tier].bounceVy;
+      balloon.vy = hex ? -Math.abs(balloon.vy) : -bounceVy;
     } else {
       balloon.vy = hex
         ? Math.abs(balloon.vy)
-        : Math.max(Math.abs(balloon.vy) * CEILING_DAMPING, CEILING_MIN_VY);
+        : Math.max(Math.abs(balloon.vy) * CEILING_DAMPING, ceilingMinVy);
     }
   }
 }
 
 /** Two children one tier smaller, moving apart, or none when the balloon is already the smallest. */
-export function splitBalloon(balloon: Balloon, blocks: readonly Block[], nextId: () => number): Balloon[] {
+export function splitBalloon(
+  balloon: Balloon,
+  blocks: readonly Block[],
+  nextId: () => number,
+  gravityScale = 1,
+): Balloon[] {
   if (isSmallest(balloon)) return [];
   const tier = (balloon.tier + 1) as BalloonTier;
   const childRadius = balloonRadius(balloon.kind, tier);
@@ -162,7 +180,7 @@ export function splitBalloon(balloon: Balloon, blocks: readonly Block[], nextId:
   const hopVy =
     balloon.kind === 'hexagon'
       ? undefined
-      : -Math.min(TIERS[tier].bounceVy * SPLIT_HOP_FACTOR, SPLIT_HOP_MAX);
+      : -Math.min(TIERS[tier].bounceVy * SPLIT_HOP_FACTOR, SPLIT_HOP_MAX) * Math.sqrt(gravityScale);
   return ([-1, 1] as const).map((dir) => {
     const child = createBalloon({
       id: nextId(),
@@ -184,4 +202,12 @@ export function splitBalloon(balloon: Balloon, blocks: readonly Block[], nextId:
 /** Danger weight of what's on screen: Σ(4 − tier) for balloons, Σ(3 − tier) for hexagons. */
 export function balloonWeight(balloons: readonly Balloon[]): number {
   return balloons.reduce((sum, b) => sum + (b.kind === 'hexagon' ? 3 - b.tier : 4 - b.tier), 0);
+}
+
+/** Armor cracking off: the balloon hops up a little instead of splitting. */
+export function crackArmor(balloon: Balloon, gravityScale = 1): void {
+  balloon.armored = false;
+  if (balloon.kind === 'hexagon') return;
+  balloon.vy =
+    -Math.min(TIERS[balloon.tier].bounceVy * ARMOR_HOP_FACTOR, SPLIT_HOP_MAX) * Math.sqrt(gravityScale);
 }

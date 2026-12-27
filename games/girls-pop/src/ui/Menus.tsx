@@ -4,7 +4,7 @@ import { rosterOrder } from '@shared/rosterOrder';
 import { type Binding, ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { Infinity as InfinityIcon, Play, Trophy } from 'lucide-react';
+import { Infinity as InfinityIcon, Lock, Play, Trophy } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   activeLook,
@@ -14,13 +14,13 @@ import {
   type GirlOutfit,
   type Look,
 } from '../engine/girls';
-import { STAGES } from '../engine/stages';
-import type { GameMode, GameSpeed, HudSnapshot } from '../engine/types';
+import { STAGES, STAGES_PER_TOUR, TOUR_IDS, TOURS } from '../engine/stages';
+import type { GameMode, GameSpeed, HudSnapshot, TourId } from '../engine/types';
 import { PRIZE_HELP, PRIZE_ORDER, stageText } from '../i18n/content';
 import { biaPopText } from '../i18n/text';
 import { girlSheetUrl } from '../renderer/biaSprite';
 import { drawGirlPortrait } from '../renderer/girlFallback';
-import type { SaveData } from '../state/useSaveStore';
+import { isTourUnlocked, type SaveData } from '../state/useSaveStore';
 import { PickupIcon } from './GameHud';
 
 export const POSTER_URL = `${import.meta.env.BASE_URL}girls-pop/poster.jpg`;
@@ -160,6 +160,11 @@ export function TitleScreen({
   const number = useNumber();
   const [confirmReset, setConfirmReset] = useState(false);
   const rosterMode = useRosterMode();
+  const unlocked = TOUR_IDS.filter((id) => isTourUnlocked(save, id));
+  const [picked, setTour] = useState<TourId>(() => unlocked[unlocked.length - 1]);
+  const tour = isTourUnlocked(save, picked) ? picked : 'classic';
+  const tourStart = TOURS[tour].start;
+  const furthest = save.furthestStageByTour[tour];
   return (
     <Screen className="relative isolate justify-end pb-14">
       <TitleBackdrop src={POSTER_URL} />
@@ -169,29 +174,30 @@ export function TitleScreen({
       </p>
       <div className="flex w-full max-w-sm flex-col gap-3">
         <LookPicker save={save} onGirl={onGirl} onOutfit={onOutfit} />
-        <MenuButton primary autoFocus onClick={() => onStart('tour', 0)}>
+        <TourPicker save={save} tour={tour} onTour={setTour} />
+        <MenuButton primary autoFocus onClick={() => onStart('tour', tourStart)}>
           <span className="inline-flex items-center gap-2">
-            <Play className="size-5" aria-hidden="true" /> {t.tour}
+            <Play className="size-5" aria-hidden="true" /> {t.tours[tour]}
           </span>
         </MenuButton>
-        {save.furthestStage > 0 && (
+        {furthest > 0 && (
           <fieldset className="rounded-2xl border border-white/10 bg-ink/70 px-2 pt-0.5 pb-2 backdrop-blur-sm">
             <legend className="px-1 text-xs tracking-widest text-white/60 uppercase">{t.startFrom}</legend>
             <div className="grid grid-cols-10 gap-1">
-              {STAGES.map((stage, index) => {
-                const locked = index > save.furthestStage;
-                const name = stageText(index, language).name;
+              {STAGES.slice(tourStart, tourStart + STAGES_PER_TOUR).map((stage, local) => {
+                const locked = local > furthest;
+                const name = stageText(tourStart + local, language).name;
                 return (
                   <button
                     key={stage.id}
                     type="button"
                     disabled={locked}
-                    onClick={() => onStart('tour', index)}
+                    onClick={() => onStart('tour', tourStart + local)}
                     title={locked ? t.lockedStage : name}
                     aria-label={t.stageButton(stage.code, name)}
                     className="font-display rounded-md border border-white/15 bg-white/10 py-1 text-sm font-black hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-accent-bright disabled:cursor-not-allowed disabled:opacity-30"
                   >
-                    {stage.code}
+                    {stage.code.slice(2)}
                   </button>
                 );
               })}
@@ -207,9 +213,9 @@ export function TitleScreen({
       </div>
       <dl className="flex flex-wrap justify-center gap-x-5 gap-y-1 rounded-2xl border border-white/10 bg-ink/70 px-4 py-2 text-sm backdrop-blur-sm">
         <div className="flex items-center gap-1.5">
-          <dt className="text-white/60">{t.tour}</dt>
+          <dt className="text-white/60">{t.tours[tour]}</dt>
           <dd className="inline-flex items-center gap-1 font-mono text-accent-bright">
-            <Trophy className="size-3.5" aria-hidden="true" /> {number(save.highScores.tour)}
+            <Trophy className="size-3.5" aria-hidden="true" /> {number(save.highScoresByTour[tour])}
           </dd>
         </div>
         <div className="flex items-center gap-1.5">
@@ -255,6 +261,56 @@ export function TitleScreen({
   );
 }
 
+/** The last stage of the Tour that unlocks `tour`. */
+const unlockCode = (tour: TourId): string => {
+  const requires = TOURS[tour].requires;
+  return requires ? STAGES[TOURS[requires].start + STAGES_PER_TOUR - 1].code : '';
+};
+
+/** Classic, Encore and Superstar; a locked Tour shows what clears it. */
+function TourPicker({
+  save,
+  tour,
+  onTour,
+}: {
+  save: SaveData;
+  tour: TourId;
+  onTour: (tour: TourId) => void;
+}) {
+  const t = useTranslation(biaPopText).title;
+  return (
+    <fieldset className="rounded-2xl border border-white/10 bg-ink/70 px-2 pt-0.5 pb-2 backdrop-blur-sm">
+      <legend className="px-1 text-xs tracking-widest text-white/60 uppercase">{t.tourPicker}</legend>
+      <div className="grid grid-cols-3 gap-1.5">
+        {TOUR_IDS.map((id) => {
+          const open = isTourUnlocked(save, id);
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={open && tour === id}
+              disabled={!open}
+              onClick={() => onTour(id)}
+              className={clsx(
+                'flex min-h-11 flex-col items-center justify-center rounded-xl border-2 px-1 py-1 text-center leading-tight focus-visible:outline-2 focus-visible:outline-accent-bright disabled:cursor-not-allowed',
+                open && tour === id
+                  ? 'border-accent bg-accent/20'
+                  : 'border-white/15 bg-white/5 enabled:hover:bg-white/10 disabled:opacity-60',
+              )}
+            >
+              <span className="font-display inline-flex items-center gap-1 text-xs font-black tracking-wide uppercase italic">
+                {!open && <Lock className="size-3" aria-hidden="true" />}
+                {t.tours[id]}
+              </span>
+              {!open && <span className="text-[10px] text-white/70">{t.tourLocked(unlockCode(id))}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 /** A message card over the arena that never takes input (ready, stage clear). */
 function Banner({ children }: { children: ReactNode }) {
   return (
@@ -272,6 +328,10 @@ interface OverlayProps {
   hud: HudSnapshot;
   stageBonus: number;
   newRecord: boolean;
+  /** After a Tour win: the Tour to offer next, and whether this win just unlocked it. */
+  nextTour?: TourId | null;
+  justUnlocked?: boolean;
+  onNextTour?: () => void;
   onResume: () => void;
   onRetry: () => void;
   onSettings: () => void;
@@ -283,12 +343,17 @@ export function PhaseOverlay({
   hud,
   stageBonus,
   newRecord,
+  nextTour = null,
+  justUnlocked = false,
+  onNextTour,
   onResume,
   onRetry,
   onSettings,
   onMenu,
 }: OverlayProps) {
-  const t = useTranslation(biaPopText).phase;
+  const text = useTranslation(biaPopText);
+  const t = text.phase;
+  const tours = text.title.tours;
   const language = useLanguage();
   const number = useNumber();
   const stage = stageText(hud.stageIndex, language);
@@ -336,8 +401,13 @@ export function PhaseOverlay({
               hud.phase === 'victory' ? 'text-accent-bright' : 'text-white',
             )}
           >
-            {hud.phase === 'victory' ? t.tourComplete : t.gameOver}
+            {hud.phase === 'victory' ? t.tourComplete(tours[hud.tourId]) : t.gameOver}
           </p>
+          {hud.phase === 'victory' && nextTour && justUnlocked && (
+            <p className="animate-pulse rounded-full bg-linear-to-r from-pink-400 via-amber-300 to-cyan-300 px-4 py-1 font-display text-base font-black tracking-wide text-ink uppercase italic">
+              {t.nextTourUnlocked}
+            </p>
+          )}
           <p className="font-mono text-lg">{t.points(number(hud.score))}</p>
           {hud.mode === 'panic' && <p className="text-sm text-white/70">{t.reachedLevel(hud.panicLevel)}</p>}
           {newRecord && (
@@ -346,7 +416,17 @@ export function PhaseOverlay({
             </p>
           )}
           <div className="flex flex-wrap justify-center gap-2">
-            <MenuButton icon="retry" primary autoFocus onClick={onRetry}>
+            {hud.phase === 'victory' && nextTour && onNextTour && (
+              <MenuButton icon="next" primary autoFocus onClick={onNextTour}>
+                {t.playTour(tours[nextTour])}
+              </MenuButton>
+            )}
+            <MenuButton
+              icon="retry"
+              primary={!(hud.phase === 'victory' && nextTour)}
+              autoFocus={!(hud.phase === 'victory' && nextTour)}
+              onClick={onRetry}
+            >
               {hud.phase === 'game_over' && hud.mode === 'tour' ? t.continueFrom(hud.stageCode) : t.playAgain}
             </MenuButton>
             <MenuButton icon="home" back onClick={onMenu}>
@@ -440,6 +520,8 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
             ))}
           </ul>
           <p className="text-xs text-white/60">{t.glass}</p>
+          <h3 className="font-display text-lg font-bold text-white">{t.tours}</h3>
+          <p>{t.toursText}</p>
         </div>
       </div>
       <div className="mt-5 text-right">

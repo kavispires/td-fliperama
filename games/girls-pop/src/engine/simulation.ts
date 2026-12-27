@@ -10,6 +10,8 @@ import {
   CLOCK_TIME,
   COMBO_CAP,
   DROP_CHANCE,
+  DROP_FAST_FORWARD,
+  DROP_WARNING_TIME,
   DYNAMITE_WAVE_INTERVAL,
   FIRE_COOLDOWN,
   FIRST_LIFE_MILESTONE,
@@ -17,6 +19,7 @@ import {
   FLOATING_TEXT_TTL,
   FRUIT_BASE_POINTS,
   FRUIT_MAX_POINTS,
+  GLASS_RESPAWN,
   GRAPPLE_TIME,
   HARPOON_SPEED,
   HEX_TIERS,
@@ -28,10 +31,12 @@ import {
   MUZZLE_HEIGHT,
   MUZZLE_OFFSET_X,
   PANIC_DANGER_WEIGHT,
+  PANIC_ENTRY_VY,
   PANIC_RESPAWN_CLEAR_RADIUS,
   PICKUP_GRAVITY,
   PICKUP_SIZE,
   PICKUP_TTL,
+  PLAYER_BODY_HALF_WIDTH,
   PLAYER_HEIGHT,
   PLAYER_HIT_TIME,
   READY_TIME,
@@ -50,12 +55,21 @@ import {
   TIMER_EPSILON,
 } from './constants';
 import { addPanicProgress, panicLevelCapacity, panicTheme, stepPanicSpawner } from './panicSpawner';
-import { balloonWeight, createBalloon, isSmallest, splitBalloon, stepBalloon } from './physics';
+import {
+  balloonRadius,
+  balloonWeight,
+  crackArmor,
+  createBalloon,
+  isSmallest,
+  splitBalloon,
+  stepBalloon,
+} from './physics';
 import { bodyRect, createPlayer, hurtbox, landingSurface, stepPlayer } from './player';
 import { random, seedFromString, weightedPick } from './prng';
-import { STAGES } from './stages';
+import { isTourFinale, STAGES, TOURS, tourOf } from './stages';
 import type {
   Balloon,
+  Block,
   GameEvent,
   GameMode,
   GameState,
@@ -64,6 +78,7 @@ import type {
   Pickup,
   PickupType,
   Projectile,
+  Theme,
 } from './types';
 
 export const NO_MISS_BONUS = 5000;
@@ -94,6 +109,8 @@ export interface NewGameOptions {
   mode: GameMode;
   seed: string;
   stageIndex?: number;
+  /** Panic's backdrop cycle (the Classic five by default; unlocked Tours add theirs). */
+  panicThemes?: readonly Theme[];
 }
 
 /** Stage grid to arena pixels; rows sit `SKY_ROWS` below the ceiling so layouts stay floor-relative. */
@@ -105,7 +122,8 @@ function newId(state: GameState): number {
   return state.nextId;
 }
 
-export function createInitialState({ mode, seed, stageIndex = 0 }: NewGameOptions): GameState {
+export function createInitialState({ mode, seed, stageIndex = 0, panicThemes }: NewGameOptions): GameState {
+  const themes = panicThemes?.length ? panicThemes : TOURS.classic.themes;
   const state: GameState = {
     mode,
     phase: 'ready',
@@ -113,9 +131,13 @@ export function createInitialState({ mode, seed, stageIndex = 0 }: NewGameOption
     tick: 0,
     rngState: seedFromString(seed),
     stageIndex,
-    theme: mode === 'panic' ? panicTheme(1) : STAGES[stageIndex].theme,
+    theme: mode === 'panic' ? panicTheme(1, themes) : STAGES[stageIndex].theme,
     timeRemaining: 0,
     iceFloor: false,
+    conveyorFloor: 0,
+    gravityScale: 1,
+    stageTime: 0,
+    panicThemes: themes,
     score: 0,
     lives: STARTING_LIVES,
     nextLifeScore: FIRST_LIFE_MILESTONE,
@@ -128,6 +150,8 @@ export function createInitialState({ mode, seed, stageIndex = 0 }: NewGameOption
     projectiles: [],
     pickups: [],
     blocks: [],
+    brokenBlocks: [],
+    pendingBalloons: [],
     ladders: [],
     floatingTexts: [],
     nextId: 0,
@@ -153,36 +177,74 @@ export function loadStage(state: GameState, index: number): void {
   state.stageIndex = index;
   state.theme = stage.theme;
   state.iceFloor = stage.iceFloor ?? false;
+  state.conveyorFloor = stage.conveyorFloor ?? 0;
+  state.gravityScale = stage.gravityScale ?? 1;
+  state.stageTime = 0;
   state.timeRemaining = stage.timeLimit;
-  state.blocks = stage.blocks.map((block) => ({
-    id: newId(state),
-    type: block.type,
-    x: tileX(block.col),
-    y: tileY(block.row),
-    w: block.w * TILE,
-    h: block.h * TILE,
-    hp: block.hp ?? 1,
-    maxHp: block.hp ?? 1,
-    revealed: block.type !== 'invisible',
-    hiddenPickup: block.hiddenPickup,
-  }));
+  state.blocks = stage.blocks.map((def) => {
+    const block: Block = {
+      id: newId(state),
+      type: def.type,
+      x: tileX(def.col),
+      y: tileY(def.row),
+      w: def.w * TILE,
+      h: def.h * TILE,
+      hp: def.hp ?? 1,
+      maxHp: def.hp ?? 1,
+      revealed: def.type !== 'invisible',
+      hiddenPickup: def.hiddenPickup,
+    };
+    if (def.respawn !== undefined) block.respawn = def.respawn || GLASS_RESPAWN;
+    if (def.conveyor) block.conveyor = def.conveyor;
+    if (def.move) {
+      block.move = {
+        originX: block.x,
+        originY: block.y,
+        axis: def.move.axis,
+        span: def.move.span * TILE,
+        period: (2 * def.move.span) / def.move.speed,
+        phase: def.move.phase ?? 0,
+      };
+      placeMovingBlock(block, 0);
+    }
+    return block;
+  });
+  state.brokenBlocks = [];
   state.ladders = (stage.ladders ?? []).map((ladder) => ({
     x: tileX(ladder.col),
     top: tileY(ladder.row),
     bottom: tileY(ladder.row + ladder.h),
   }));
-  state.balloons = stage.balloons.map((balloon) =>
-    createBalloon({
-      id: newId(state),
+  state.balloons = stage.balloons
+    .filter((balloon) => !balloon.delay)
+    .map((balloon) =>
+      createBalloon({
+        id: newId(state),
+        kind: balloon.kind,
+        tier: balloon.tier,
+        color: balloon.color,
+        x: tileX(balloon.col),
+        y: tileY(balloon.row),
+        dirX: balloon.dirX,
+        dirY: balloon.dirY,
+        special: balloon.special,
+        armored: balloon.armored,
+      }),
+    );
+  state.pendingBalloons = stage.balloons
+    .filter((balloon) => balloon.delay)
+    .map((balloon) => ({
       kind: balloon.kind,
       tier: balloon.tier,
       color: balloon.color,
+      special: balloon.special ?? 'none',
+      armored: balloon.armored ?? false,
       x: tileX(balloon.col),
-      y: tileY(balloon.row),
       dirX: balloon.dirX,
-      dirY: balloon.dirY,
-    }),
-  );
+      timer: balloon.delay ?? 0,
+      warned: false,
+    }))
+    .sort((a, b) => a.timer - b.timer);
   const shield = state.player.hasShield;
   state.player = createPlayer(tileX(stage.playerSpawn.col), tileY(stage.playerSpawn.row), 'single');
   state.player.hasShield = shield;
@@ -198,6 +260,106 @@ export function loadStage(state: GameState, index: number): void {
   state.phase = 'ready';
   state.phaseTimer = READY_TIME;
   state.events.push({ type: 'ready' });
+}
+
+/** Puts a moving block where its ping-pong cycle has it at `time` seconds into the stage. */
+function placeMovingBlock(block: Block, time: number): void {
+  const move = block.move;
+  if (!move) return;
+  const offset = move.span * (0.5 - 0.5 * Math.cos(2 * Math.PI * (time / move.period + move.phase)));
+  if (move.axis === 'x') block.x = move.originX + offset;
+  else block.y = move.originY + offset;
+}
+
+/** Slides the moving blocks; whoever (or whatever prize) stands on one rides along. */
+function stepMovingBlocks(state: GameState, dt: number): void {
+  state.stageTime += dt;
+  const { player } = state;
+  for (const block of state.blocks) {
+    if (!block.move) continue;
+    const fromX = block.x;
+    const fromY = block.y;
+    placeMovingBlock(block, state.stageTime);
+    const dx = block.x - fromX;
+    const dy = block.y - fromY;
+    if (dx === 0 && dy === 0) continue;
+    const standsOn = (x: number, y: number, half: number) =>
+      Math.abs(y - fromY) < 0.5 && x + half > fromX && x - half < fromX + block.w;
+    if (player.ladder < 0 && standsOn(player.x, player.y, PLAYER_BODY_HALF_WIDTH)) {
+      player.x = Math.min(
+        ARENA_RIGHT - PLAYER_BODY_HALF_WIDTH,
+        Math.max(ARENA_LEFT + PLAYER_BODY_HALF_WIDTH, player.x + dx),
+      );
+      player.y += dy;
+    }
+    for (const pickup of state.pickups) {
+      if (!standsOn(pickup.x, pickup.y, PICKUP_SIZE / 2)) continue;
+      pickup.x += dx;
+      pickup.y += dy;
+    }
+  }
+  for (const { block } of state.brokenBlocks) placeMovingBlock(block, state.stageTime);
+}
+
+/** Regenerating glass grows back once its timer is up and nothing is in the way. */
+function stepBrokenBlocks(state: GameState, dt: number): void {
+  if (state.brokenBlocks.length === 0) return;
+  const body = bodyRect(state.player);
+  const waiting: GameState['brokenBlocks'] = [];
+  for (const broken of state.brokenBlocks) {
+    broken.timer = Math.max(0, broken.timer - dt);
+    const { block } = broken;
+    const blocked =
+      rectsOverlap(body, block) || state.balloons.some((b) => circleOverlapsRect(b.x, b.y, b.radius, block));
+    if (broken.timer > TIMER_EPSILON || blocked) {
+      waiting.push(broken);
+      continue;
+    }
+    block.hp = block.maxHp;
+    state.blocks.push(block);
+    state.events.push({ type: 'glass_regrow', x: block.x + block.w / 2, y: block.y + block.h / 2 });
+  }
+  state.brokenBlocks = waiting;
+}
+
+/** Counts down the delayed balloons, warns before each drops in, and keeps the stage from going quiet. */
+function stepPendingBalloons(state: GameState, dt: number): void {
+  const pending = state.pendingBalloons;
+  if (pending.length === 0) return;
+  if (state.balloons.length === 0) {
+    const skip = pending[0].timer - DROP_FAST_FORWARD;
+    if (skip > 0) for (const next of pending) next.timer -= skip;
+  }
+  const waiting: GameState['pendingBalloons'] = [];
+  for (const next of pending) {
+    next.timer -= dt;
+    if (!next.warned && next.timer <= DROP_WARNING_TIME) {
+      next.warned = true;
+      state.events.push({ type: 'drop_warning', x: next.x });
+    }
+    if (next.timer > TIMER_EPSILON) {
+      waiting.push(next);
+      continue;
+    }
+    const radius = balloonRadius(next.kind, next.tier);
+    state.balloons.push(
+      createBalloon({
+        id: newId(state),
+        kind: next.kind,
+        tier: next.tier,
+        color: next.color,
+        special: next.special,
+        armored: next.armored,
+        x: Math.min(ARENA_RIGHT - radius, Math.max(ARENA_LEFT + radius, next.x)),
+        y: ARENA_TOP - radius - 1,
+        dirX: next.dirX,
+        dirY: 1,
+        vy: PANIC_ENTRY_VY,
+        enteringArena: true,
+      }),
+    );
+  }
+  state.pendingBalloons = waiting;
 }
 
 export function setPaused(state: GameState, paused: boolean): void {
@@ -279,7 +441,12 @@ function popBalloon(state: GameState, balloon: Balloon): Balloon[] {
     const level = addPanicProgress(state);
     if (level !== null) state.events.push({ type: 'level_up', level });
   }
-  return splitBalloon(balloon, state.blocks, () => newId(state));
+  return splitBalloon(balloon, state.blocks, () => newId(state), state.gravityScale);
+}
+
+function breakArmor(state: GameState, balloon: Balloon): void {
+  crackArmor(balloon, state.gravityScale);
+  state.events.push({ type: 'armor_break', x: balloon.x, y: balloon.y, radius: balloon.radius });
 }
 
 /** Star balloon: every balloon on screen pops cleanly for base points. */
@@ -418,7 +585,10 @@ function damageBlock(state: GameState, id: number): void {
   state.events.push({ type: 'block_hit', x: block.x + block.w / 2, y: block.y + block.h / 2, broken });
   if (!broken) return;
   state.blocks = state.blocks.filter((b) => b.id !== id);
+  if (block.respawn) state.brokenBlocks.push({ block, timer: block.respawn });
   if (block.hiddenPickup) spawnPickup(state, block.hiddenPickup, block.x + block.w / 2, block.y + block.h);
+  // Regrown glass doesn't hand out its prize twice.
+  block.hiddenPickup = undefined;
 }
 
 /** Each rope or bullet pops at most one balloon per tick: the lowest one it touches. */
@@ -450,6 +620,11 @@ function resolveHits(state: GameState): void {
       survivors.push(balloon);
       continue;
     }
+    if (balloon.armored) {
+      breakArmor(state, balloon);
+      survivors.push(balloon);
+      continue;
+    }
     if (balloon.special === 'star') star = true;
     children.push(...popBalloon(state, balloon));
   }
@@ -464,12 +639,18 @@ function stepDynamite(state: GameState, dt: number): void {
   const next: Balloon[] = [];
   let split = false;
   for (const balloon of state.balloons) {
+    if (balloon.armored) {
+      breakArmor(state, balloon);
+      split = true;
+      next.push(balloon);
+      continue;
+    }
     if (isSmallest(balloon)) {
       next.push(balloon);
       continue;
     }
     split = true;
-    next.push(...splitBalloon(balloon, state.blocks, () => newId(state)));
+    next.push(...splitBalloon(balloon, state.blocks, () => newId(state), state.gravityScale));
   }
   state.balloons = next;
   state.dynamiteWaves = split ? state.dynamiteWaves - 1 : 0;
@@ -608,14 +789,16 @@ function clearStage(state: GameState): void {
 export function cheatWin(state: GameState): boolean {
   if (state.mode !== 'tour' || (state.phase !== 'playing' && state.phase !== 'ready')) return false;
   state.balloons = [];
+  state.pendingBalloons = [];
   state.dynamiteWaves = 0;
   clearStage(state);
   return true;
 }
 
+/** On to the Tour's next stage; its tenth one wins the Tour. */
 function advanceStage(state: GameState): void {
   const next = state.stageIndex + 1;
-  if (next >= STAGES.length) {
+  if (isTourFinale(state.stageIndex) || next >= STAGES.length) {
     state.phase = 'victory';
     state.events.push({ type: 'victory' });
     return;
@@ -629,6 +812,7 @@ function stepPlaying(state: GameState, input: InputState, dt: number): void {
     state.hitStopTimer -= dt;
     return;
   }
+  stepMovingBlocks(state, dt);
   stepPlayer(state, input, dt);
   fire(state, input);
   state.player.spraying =
@@ -640,18 +824,22 @@ function stepPlaying(state: GameState, input: InputState, dt: number): void {
     state.freezeTimer = Math.max(0, state.freezeTimer - dt);
   } else {
     const balloonDt = state.slowTimer > 0 ? dt * SLOW_FACTOR : dt;
-    for (const balloon of state.balloons) stepBalloon(balloon, state.blocks, balloonDt, state.events);
+    for (const balloon of state.balloons) {
+      stepBalloon(balloon, state.blocks, balloonDt, state.events, state.gravityScale);
+    }
   }
 
   resolveHits(state);
   stepDynamite(state, dt);
+  stepBrokenBlocks(state, dt);
   stepPickups(state, dt);
   checkPlayerHit(state);
   if (state.phase !== 'playing') return;
 
   if (state.mode === 'tour') {
     state.timeRemaining = Math.max(0, state.timeRemaining - dt);
-    if (state.balloons.length === 0 && state.dynamiteWaves === 0) {
+    stepPendingBalloons(state, dt);
+    if (state.balloons.length === 0 && state.pendingBalloons.length === 0 && state.dynamiteWaves === 0) {
       clearStage(state);
     } else if (state.timeRemaining <= 0) {
       loseLife(state, 'time');
@@ -726,6 +914,7 @@ export function toHudSnapshot(state: GameState): HudSnapshot {
     weapon: state.player.weapon,
     hasShield: state.player.hasShield,
     stageIndex: state.stageIndex,
+    tourId: tourOf(state.stageIndex),
     stageCode: stage.code,
     stageName: stage.name,
     timeRemaining: Math.ceil(state.timeRemaining),

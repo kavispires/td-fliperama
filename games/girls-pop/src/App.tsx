@@ -11,10 +11,18 @@ import { SoundEngine } from './audio/soundEngine';
 import { musicRate, stageTrack } from './audio/soundtrack';
 import { GAME_SPEED_SCALE } from './engine/constants';
 import { activeLook } from './engine/girls';
-import { STAGES } from './engine/stages';
-import type { GameEvent, GameMode, HudSnapshot } from './engine/types';
+import {
+  localIndex,
+  nextTour,
+  panicThemesFor,
+  STAGES_PER_TOUR,
+  TOUR_IDS,
+  TOURS,
+  tourOf,
+} from './engine/stages';
+import type { GameEvent, GameMode, HudSnapshot, TourId } from './engine/types';
 import { biaPopText } from './i18n/text';
-import { useSaveStore } from './state/useSaveStore';
+import { isTourUnlocked, useSaveStore } from './state/useSaveStore';
 import { DogPraise, PRAISE_DOG, type Praise } from './ui/DogPraise';
 import { GameCanvas } from './ui/GameCanvas';
 import { GameHud } from './ui/GameHud';
@@ -49,8 +57,10 @@ export function App() {
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [stageBonus, setStageBonus] = useState(0);
   const [newRecord, setNewRecord] = useState(false);
-  /** Finishing the Tour: congratulations and the credits before the score card. */
+  /** Finishing the Superstar Tour: congratulations and the credits before the score card. */
   const [ending, setEnding] = useState(false);
+  /** The Tour this win unlocked for the first time, for the "Next Tour Unlocked!" banner. */
+  const [freshTour, setFreshTour] = useState<TourId | null>(null);
   const text = useTranslation(biaPopText);
   const sessionCount = useRef(0);
 
@@ -126,11 +136,14 @@ export function App() {
       setHud(null);
       setNewRecord(false);
       setEnding(false);
+      setFreshTour(null);
       setPraise(null);
       setCallout(null);
+      const save = useSaveStore.getState();
       setSession({
         mode,
         stageIndex,
+        panicThemes: panicThemesFor(TOUR_IDS.filter((id) => isTourUnlocked(save, id))),
         seed: `${Date.now()}-${sessionCount.current}`,
         id: sessionCount.current,
         demo,
@@ -145,10 +158,13 @@ export function App() {
     setSession(null);
   }, []);
   useDemoExit(!!session?.demo, leaveDemo);
-  /** Tour from a random stage already reached, or Panic. */
+  /** A random stage already reached in an unlocked Tour, or Panic. */
   const startDemo = () => {
+    const reached = TOUR_IDS.filter((id) => isTourUnlocked(save, id)).flatMap((id) =>
+      Array.from({ length: save.furthestStageByTour[id] + 1 }, (_, local) => TOURS[id].start + local),
+    );
     const panic = Math.random() < 0.25;
-    start(panic ? 'panic' : 'tour', panic ? 0 : Math.floor(Math.random() * (save.furthestStage + 1)), true);
+    start(panic ? 'panic' : 'tour', panic ? 0 : reached[Math.floor(Math.random() * reached.length)], true);
   };
 
   const onEvents = useCallback(
@@ -172,13 +188,26 @@ export function App() {
             line: Math.floor(Math.random() * biaPopText.en.dog.praise('').length),
           }));
           sound.bark(PRAISE_DOG.barkPitch, 0.35);
-          store.reachStage(Math.min(STAGES.length - 1, state.stageIndex + 1));
+          store.reachStage(
+            tourOf(state.stageIndex),
+            Math.min(STAGES_PER_TOUR - 1, localIndex(state.stageIndex) + 1),
+          );
         } else if (event.type === 'game_over' || event.type === 'victory') {
+          const tour = tourOf(state.stageIndex);
           if (event.type === 'victory') {
-            store.completeTour();
-            setEnding(true);
+            const next = nextTour(tour);
+            setFreshTour(next && !store.completedTours.includes(tour) ? next : null);
+            store.completeTour(tour);
+            if (!next) setEnding(true);
           }
-          setNewRecord(store.recordRun(state.mode, state.score, state.panic.level));
+          setNewRecord(
+            store.recordRun(
+              state.mode,
+              state.score,
+              state.panic.level,
+              state.mode === 'tour' ? tour : undefined,
+            ),
+          );
         }
       }
     },
@@ -219,9 +248,12 @@ export function App() {
     );
   }
 
-  /** A Tour game over continues from that stage with a fresh score; a victory starts over from stage 1. */
+  /** A Tour game over continues from that stage with a fresh score; a win replays that Tour from its start. */
+  const tour = tourOf(controller.state.stageIndex);
+  const following = session.mode === 'tour' ? nextTour(tour) : null;
   const retry = () => {
-    if (session.mode === 'panic' || hud?.phase === 'victory') start(session.mode, 0);
+    if (session.mode === 'panic') start('panic', 0);
+    else if (hud?.phase === 'victory') start('tour', TOURS[tour].start);
     else if (hud?.phase === 'game_over') start('tour', controller.state.stageIndex);
     else start('tour', session.stageIndex);
   };
@@ -261,6 +293,9 @@ export function App() {
             hud={hud}
             stageBonus={stageBonus}
             newRecord={newRecord}
+            nextTour={following}
+            justUnlocked={freshTour !== null}
+            onNextTour={following ? () => start('tour', TOURS[following].start) : undefined}
             onResume={() => controller.resume()}
             onRetry={retry}
             onSettings={() => setShowSettings(true)}

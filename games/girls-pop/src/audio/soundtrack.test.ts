@@ -7,12 +7,14 @@ import { encodeMidi, renderTrack } from './music';
 import { HURRY_RATE, musicRate, scoreFor, stageTrack, THEMES, TRACK_IDS } from './soundtrack';
 
 describe('Girls Pop! soundtrack', () => {
-  it('has its own song for the title, every stage and Panic', () => {
+  it('has a song for the title, each Classic stage, each new Tour theme and Panic', () => {
     const tracks = new Set(STAGES.map((_, index) => stageTrack(index)));
-    expect(tracks.size).toBe(STAGES.length);
+    expect(tracks.size).toBe(16);
     for (const id of tracks) expect(THEMES[id]).toBeDefined();
+    expect(stageTrack(0)).toBe('01');
+    expect(stageTrack(10)).toBe(STAGES[10].theme);
     expect(TRACK_IDS).toEqual(expect.arrayContaining(['menu', 'panic']));
-    expect(TRACK_IDS).toHaveLength(STAGES.length + 2);
+    expect(TRACK_IDS).toHaveLength(18);
 
     const melodies = TRACK_IDS.map((id) => {
       const score = scoreFor(id);

@@ -403,6 +403,7 @@ describe('stage flow', () => {
   it('clearing the last stage is a victory', () => {
     const state = createInitialState({ mode: 'tour', seed: 'x', stageIndex: STAGES.length - 1 });
     state.balloons = [];
+    state.pendingBalloons = [];
     state.phase = 'playing';
     run(state, 1 + ticksFor(STAGE_CLEAR_TIME));
     expect(state.phase).toBe('victory');

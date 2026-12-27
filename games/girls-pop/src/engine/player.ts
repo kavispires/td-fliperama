@@ -4,6 +4,7 @@ import {
   ARENA_LEFT,
   ARENA_RIGHT,
   CLIMB_SPEED,
+  CONVEYOR_SPEED,
   HURTBOX_HEIGHT,
   HURTBOX_WIDTH,
   ICE_DRIFT_TIME,
@@ -61,27 +62,40 @@ interface Surface {
   left: number;
   right: number;
   ice: boolean;
+  /** Conveyor push: -1 left, 1 right, 0 none. */
+  conveyor: number;
 }
 
+type SurfaceState = Pick<GameState, 'blocks' | 'ladders' | 'iceFloor'> & { conveyorFloor?: number };
+
 /** Everything the player (or a pickup) can stand on: the floor, block tops, and ladder tops (one-way). */
-export function surfaces(state: Pick<GameState, 'blocks' | 'ladders' | 'iceFloor'>): Surface[] {
-  const list: Surface[] = [{ top: ARENA_BOTTOM, left: ARENA_LEFT, right: ARENA_RIGHT, ice: state.iceFloor }];
+export function surfaces(state: SurfaceState): Surface[] {
+  const list: Surface[] = [
+    {
+      top: ARENA_BOTTOM,
+      left: ARENA_LEFT,
+      right: ARENA_RIGHT,
+      ice: state.iceFloor,
+      conveyor: state.conveyorFloor ?? 0,
+    },
+  ];
   for (const block of state.blocks) {
-    list.push({ top: block.y, left: block.x, right: block.x + block.w, ice: block.type === 'ice' });
+    list.push({
+      top: block.y,
+      left: block.x,
+      right: block.x + block.w,
+      ice: block.type === 'ice',
+      conveyor: block.conveyor ?? 0,
+    });
   }
   for (const ladder of state.ladders) {
-    list.push({ top: ladder.top, left: ladder.x, right: ladder.x + LADDER_WIDTH, ice: false });
+    list.push({ top: ladder.top, left: ladder.x, right: ladder.x + LADDER_WIDTH, ice: false, conveyor: 0 });
   }
   return list;
 }
 
 /** The surface directly under feet at (x, y), if any. */
-export function supportAt(
-  state: Pick<GameState, 'blocks' | 'ladders' | 'iceFloor'>,
-  x: number,
-  y: number,
-  halfWidth = HALF,
-): Surface | null {
+export function supportAt(state: SurfaceState, x: number, y: number, halfWidth = HALF): Surface | null {
   for (const surface of surfaces(state)) {
     if (Math.abs(surface.top - y) < EPS && x + halfWidth > surface.left && x - halfWidth < surface.right) {
       return surface;
@@ -92,7 +106,7 @@ export function supportAt(
 
 /** Highest surface crossed while falling from `fromY` to `toY`. */
 export function landingSurface(
-  state: Pick<GameState, 'blocks' | 'ladders' | 'iceFloor'>,
+  state: SurfaceState,
   x: number,
   fromY: number,
   toY: number,
@@ -176,7 +190,8 @@ export function stepPlayer(state: GameState, input: InputState, dt: number): voi
   const target = dir * PLAYER_SPEED;
   player.vx = player.onIce ? approach(player.vx, target, (PLAYER_SPEED / ICE_DRIFT_TIME) * dt) : target;
 
-  let x = player.x + player.vx * dt;
+  const drift = (support?.conveyor ?? 0) * CONVEYOR_SPEED;
+  let x = player.x + (player.vx + drift) * dt;
   x = Math.min(ARENA_RIGHT - HALF, Math.max(ARENA_LEFT + HALF, x));
   for (const block of state.blocks) {
     const overlapsVertically = block.y < player.y - EPS && block.y + block.h > player.y - PLAYER_HEIGHT;

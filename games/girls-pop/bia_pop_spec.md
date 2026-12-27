@@ -198,6 +198,7 @@ Only **one weapon** is active at a time (picking up a new weapon replaces the ol
 - Each stage has a **countdown timer** (default `99 s`; running out of time costs a life and restarts the stage).
 - Clearing all balloons and hexagons finishes the stage → Stage Clear overlay with time bonus → brief transition to next stage.
 - Players start with `3` lives.
+- **Tours (shipped):** 30 stages in three Tours of ten: Classic (`1-01`–`1-10`), Encore (`2-xx`) and Superstar (`3-xx`). Each Tour unlocks when the one before is beaten, and each run starts fresh (3 lives, single harpoon). Saves keep progress and a high score per Tour. Encore and Superstar add regenerating glass, moving blocks, conveyors, armored balloons, delayed drop-ins, low gravity and placed clock/star balloons. See [`docs/tours_spec.md`](docs/tours_spec.md).
 
 ### 5.2 Panic Mode (Endless Survival)
 

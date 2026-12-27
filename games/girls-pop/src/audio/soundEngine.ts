@@ -149,6 +149,18 @@ export class SoundEngine {
           this.hiss(0.35, 0.45, 400);
           this.tone(120, 40, 0.3, 'sine', 0.35);
           break;
+        case 'armor_break':
+          this.tone(1400, 1300, 0.16, 'square', 0.1);
+          this.tone(2800, 2500, 0.1, 'triangle', 0.08);
+          this.hiss(0.12, 0.25, 6500);
+          break;
+        case 'drop_warning':
+          this.tone(1050, 1050, 0.06, 'square', 0.08);
+          this.tone(1050, 1050, 0.06, 'square', 0.08, 0.14);
+          break;
+        case 'glass_regrow':
+          this.arpeggio([1320, 1760], 0.03, 'sine', 0.06);
+          break;
         case 'shield_break':
           this.hiss(0.2, 0.3, 2000);
           this.tone(900, 200, 0.25, 'triangle', 0.15);

@@ -22,7 +22,7 @@ function stage(index: number): GameState {
   return state;
 }
 
-const LADDER_STAGE = STAGES.findIndex((s) => s.code === '04');
+const LADDER_STAGE = STAGES.findIndex((s) => s.code === '1-04');
 const ICE_STAGE = STAGES.findIndex((s) => s.iceFloor);
 
 describe('walking', () => {

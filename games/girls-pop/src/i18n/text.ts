@@ -1,12 +1,12 @@
 import type { Localized } from '@shared/i18n';
 import type { GirlId, GirlOutfit } from '../engine/girls';
-import type { GameSpeed } from '../engine/types';
+import type { GameSpeed, TourId } from '../engine/types';
 
 /**
  * Every player-facing string in Girls Pop!'s UI. Score numbers drawn on the canvas need no translation. Stage and pickup names live in `content.ts`.
  */
 const en = {
-  ending: 'You popped the balloons in every stage of the Tour!',
+  ending: 'You popped the balloons in every stage of all three Tours!',
   speed: {
     heading: 'Game speed',
     options: { slow: 'Slow', normal: 'Normal', fast: 'Faster' } satisfies Record<GameSpeed, string>,
@@ -26,7 +26,13 @@ const en = {
       liana: { dress: 'Frilly dress', shorts: 'Overalls' },
     } as Partial<Record<GirlId, Partial<Record<GirlOutfit, string>>>>,
     tour: 'Tour',
-    tourBlurb: 'Ten stages, a 99-second clock, blocks, ladders and prizes.',
+    tours: {
+      classic: 'Classic Tour',
+      encore: 'Encore Tour',
+      superstar: 'Superstar Tour',
+    } satisfies Record<TourId, string>,
+    tourPicker: 'Pick a Tour',
+    tourLocked: (code: string) => `Clear ${code} to unlock`,
     startFrom: 'Start from stage',
     lockedStage: 'Reach this stage to unlock it',
     stageButton: (code: string, name: string) => `Stage ${code}: ${name}`,
@@ -48,7 +54,9 @@ const en = {
     stageClear: 'Stage clear!',
     bonus: (points: string) => `Bonus +${points}`,
     fireToContinue: 'Fire to continue',
-    tourComplete: 'Tour complete!',
+    tourComplete: (tour: string) => `${tour} complete!`,
+    nextTourUnlocked: 'Next Tour Unlocked!',
+    playTour: (tour: string) => `Play the ${tour}`,
     gameOver: 'Game over',
     points: (points: string) => `${points} pts`,
     reachedLevel: (level: number) => `Reached level ${level}`,
@@ -100,6 +108,9 @@ const en = {
       'Balloons never stop. Pops fill the rainbow gauge; each full gauge is a new level with faster, heavier waves. The arena glows red when it gets crowded.',
     prizes: 'Weapons & prizes',
     glass: 'Glass blocks break when harpooned and may hide prizes.',
+    tours: 'Tours',
+    toursText:
+      'Beat a Tour to unlock the next. The Encore Tour brings glass that grows back and moving blocks that carry you. The Superstar Tour adds conveyor belts, armored balloons that take an extra hit, balloons that drop in later (watch the arrows) and floaty low gravity.',
     done: 'Got it',
   },
   dog: {
@@ -119,7 +130,7 @@ export type BiaPopText = typeof en;
 export const biaPopText: Localized<BiaPopText> = {
   en,
   pt: {
-    ending: 'Você estourou os balões de todas as fases da Turnê!',
+    ending: 'Você estourou os balões de todas as fases das três Turnês!',
     speed: {
       heading: 'Velocidade do jogo',
       options: { slow: 'Lenta', normal: 'Normal', fast: 'Rápida' },
@@ -134,7 +145,9 @@ export const biaPopText: Localized<BiaPopText> = {
         liana: { dress: 'Vestido de babados', shorts: 'Jardineira' },
       },
       tour: 'Turnê',
-      tourBlurb: 'Dez fases, um relógio de 99 segundos, blocos, escadas e prêmios.',
+      tours: { classic: 'Turnê Clássica', encore: 'Turnê Bis', superstar: 'Turnê Estrela' },
+      tourPicker: 'Escolha a Turnê',
+      tourLocked: (code) => `Complete a ${code} para liberar`,
       startFrom: 'Começar da fase',
       lockedStage: 'Chegue nesta fase para liberá-la',
       stageButton: (code, name) => `Fase ${code}: ${name}`,
@@ -156,7 +169,9 @@ export const biaPopText: Localized<BiaPopText> = {
       stageClear: 'Fase completa!',
       bonus: (points) => `Bônus +${points}`,
       fireToContinue: 'Atire para continuar',
-      tourComplete: 'Turnê completa!',
+      tourComplete: (tour) => `${tour} completa!`,
+      nextTourUnlocked: 'Próxima Turnê liberada!',
+      playTour: (tour) => `Jogar a ${tour}`,
       gameOver: 'Fim de jogo',
       points: (points) => `${points} pts`,
       reachedLevel: (level) => `Chegou ao nível ${level}`,
@@ -215,6 +230,9 @@ export const biaPopText: Localized<BiaPopText> = {
         'Os balões nunca param. Cada estouro enche o medidor arco-íris; medidor cheio é um novo nível, com ondas mais rápidas e pesadas. A arena fica vermelha quando lota.',
       prizes: 'Armas e prêmios',
       glass: 'Blocos de vidro quebram com o arpão e podem esconder prêmios.',
+      tours: 'Turnês',
+      toursText:
+        'Complete uma Turnê para liberar a próxima. A Turnê Bis traz vidro que volta a crescer e blocos que se movem e carregam você. A Turnê Estrela adiciona esteiras, balões blindados que aguentam um golpe a mais, balões que caem depois (fique de olho nas setas) e gravidade baixa.',
       done: 'Entendi',
     },
     dog: {

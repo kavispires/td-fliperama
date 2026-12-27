@@ -23,7 +23,8 @@ const readyHud: HudSnapshot = {
   weapon: 'single',
   hasShield: false,
   stageIndex: 0,
-  stageCode: '1',
+  tourId: 'classic',
+  stageCode: '1-01',
   stageName: '',
   timeRemaining: 99,
   comboMultiplier: 1,
@@ -103,8 +104,8 @@ describe('reset progress', () => {
     for (const key of LEGACY_STORAGE_KEYS)
       localStorage.setItem(key, '{"state":{"furthestStage":4},"version":1}');
     const store = useSaveStore.getState();
-    store.reachStage(4);
-    store.recordRun('tour', 12000);
+    store.reachStage('classic', 4);
+    store.recordRun('tour', 12000, undefined, 'classic');
     store.setVolume('musicVolume', 40);
     store.setSkin('shorts');
     const onReset = vi.fn(() => useSaveStore.getState().resetSave());
@@ -130,8 +131,9 @@ describe('reset progress', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, reset' }));
 
     const save = useSaveStore.getState();
-    expect(save.furthestStage).toBe(0);
+    expect(save.furthestStageByTour.classic).toBe(0);
     expect(save.highScores.tour).toBe(0);
+    expect(save.highScoresByTour.classic).toBe(0);
     expect(save.musicVolume).toBe(40);
     expect(save.skin).toBe('shorts');
     for (const key of LEGACY_STORAGE_KEYS) expect(localStorage.getItem(key)).toBeNull();
@@ -144,7 +146,7 @@ describe('save migration', () => {
     localStorage.setItem('bia-pop:v1', '{"state":{"furthestStage":6},"version":1}');
     localStorage.setItem('pop-rush:v1', '{"state":{"furthestStage":2},"version":1}');
     await useSaveStore.persist.rehydrate();
-    expect(useSaveStore.getState().furthestStage).toBe(6);
+    expect(useSaveStore.getState().furthestStageByTour.classic).toBe(6);
     useSaveStore.getState().resetSave();
   });
 });
@@ -202,5 +204,71 @@ describe('Extended Roster girls', () => {
     const save = { girl: 'alessia', skin: 'shorts', outfits: { alessia: 'dress', liana: 'dress' } } as const;
     expect(activeLook(save, 'classic')).toEqual({ girl: 'bia', outfit: 'shorts' });
     expect(activeLook(save, 'extended')).toEqual({ girl: 'alessia', outfit: 'dress' });
+  });
+});
+
+describe('tours', () => {
+  const title = (save: ReturnType<typeof useSaveStore.getState>, onStart = vi.fn()) =>
+    render(
+      <TitleScreen
+        save={save}
+        onStart={onStart}
+        onDemo={vi.fn()}
+        onHowTo={vi.fn()}
+        onSettings={vi.fn()}
+        onReset={vi.fn()}
+        onGirl={vi.fn()}
+        onOutfit={vi.fn()}
+      />,
+    );
+
+  it('locks the Encore and Superstar Tours until the one before is beaten', () => {
+    title({ ...useSaveStore.getState(), completedTours: [] });
+    const encore = screen.getByRole('button', { name: /Encore Tour/ }) as HTMLButtonElement;
+    expect(encore.disabled).toBe(true);
+    expect(screen.getByText('Clear 1-10 to unlock')).toBeTruthy();
+    expect(screen.getByText('Clear 2-10 to unlock')).toBeTruthy();
+  });
+
+  it('starts the newest unlocked Tour, and its stage buttons jump into it', () => {
+    const onStart = vi.fn();
+    title(
+      {
+        ...useSaveStore.getState(),
+        completedTours: ['classic'],
+        furthestStageByTour: { classic: 9, encore: 2, superstar: 0 },
+      },
+      onStart,
+    );
+    expect(screen.getAllByRole('button', { name: 'Encore Tour' })[0].getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Stage 2-03: Wishing Star' }));
+    expect(onStart).toHaveBeenCalledWith('tour', 12);
+    fireEvent.click(screen.getByRole('button', { name: /^Classic Tour$/ }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Classic Tour/ })[1]);
+    expect(onStart).toHaveBeenLastCalledWith('tour', 0);
+  });
+
+  it('offers the next Tour after a win, with a banner when it was just unlocked', () => {
+    const onNextTour = vi.fn();
+    render(
+      <PhaseOverlay
+        hud={{ ...readyHud, phase: 'victory', stageIndex: 9, stageCode: '1-10' }}
+        stageBonus={0}
+        newRecord={false}
+        nextTour="encore"
+        justUnlocked
+        onNextTour={onNextTour}
+        onResume={vi.fn()}
+        onRetry={vi.fn()}
+        onSettings={vi.fn()}
+        onMenu={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Classic Tour complete!')).toBeTruthy();
+    expect(screen.getByText('Next Tour Unlocked!')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Play the Encore Tour' }));
+    expect(onNextTour).toHaveBeenCalled();
   });
 });

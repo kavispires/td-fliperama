@@ -10,9 +10,12 @@ import {
   drawBalloon,
   drawBalloonShadow,
   drawBlock,
+  drawBrokenGlass,
   drawClouds,
+  drawDropWarning,
   drawFrame,
   drawLadder,
+  drawMoveTrack,
   drawPickup,
   drawPlayer,
   drawProjectile,
@@ -139,6 +142,14 @@ export class CanvasRenderer {
         case 'pickup':
           this.burst(event.x, event.y - 6, PICKUP_COLORS[event.pickup], 12, 45, 'spark');
           break;
+        case 'armor_break':
+          this.burst(event.x, event.y, '#e6ecf2', 14, 60 + event.radius * 2, 'shard');
+          this.burst(event.x, event.y, '#ffffff', 6, 50, 'spark');
+          this.ring(event.x, event.y, event.radius, '#c9d2dc');
+          break;
+        case 'glass_regrow':
+          this.burst(event.x, event.y, '#c8f7ff', 8, 25, 'spark');
+          break;
         case 'shield_break':
           this.burst(event.x, event.y - 14, '#7df9ff', 20, 70, 'shard');
           this.kick(2);
@@ -218,6 +229,9 @@ export class CanvasRenderer {
 
     drawClouds(ctx, state.theme, time);
     for (const ladder of state.ladders) drawLadder(ctx, ladder);
+    for (const block of state.blocks) drawMoveTrack(ctx, block);
+    for (const { block } of state.brokenBlocks) drawMoveTrack(ctx, block);
+    for (const { block, timer } of state.brokenBlocks) drawBrokenGlass(ctx, block, timer, time);
     for (const block of state.blocks) drawBlock(ctx, block, state.theme, time);
 
     for (const balloon of state.balloons) {
@@ -250,7 +264,10 @@ export class CanvasRenderer {
 
     this.drawParticles(dt);
     this.drawFloatingTexts(state);
-    drawFrame(ctx, state.theme, state.iceFloor);
+    drawFrame(ctx, state.theme, state.iceFloor, state.conveyorFloor, time);
+    for (const next of state.pendingBalloons) {
+      if (next.warned) drawDropWarning(ctx, next.x, next.timer, time);
+    }
     this.drawOverlays(state, time, dt);
   }
 

@@ -3,7 +3,7 @@ import { connectedGamepad, PAD_START, padDirections, padPressed } from '@shared/
 import { autopilotInput } from '../engine/autopilot';
 import { FIXED_DT, MAX_FRAME_DT } from '../engine/constants';
 import { cheatWin, createInitialState, drainEvents, setPaused, stepSimulation } from '../engine/simulation';
-import type { GameEvent, GameMode, GameState, InputState } from '../engine/types';
+import type { GameEvent, GameMode, GameState, InputState, Theme } from '../engine/types';
 
 export type Control = 'left' | 'right' | 'up' | 'down' | 'fire';
 
@@ -28,6 +28,8 @@ export interface SessionOptions {
   mode: GameMode;
   stageIndex: number;
   seed: string;
+  /** Panic's backdrop cycle (unlocked Tours add theirs). */
+  panicThemes?: readonly Theme[];
   /** Debug mode: SKIP (keyboard) or L R L R (bumpers) clears the stage. */
   cheats?: boolean;
   /** Title-screen demo: the autopilot plays Bia and the player's controls are ignored. */

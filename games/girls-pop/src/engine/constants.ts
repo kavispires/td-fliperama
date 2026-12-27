@@ -37,6 +37,8 @@ export const BASE_VX = 62 * BALL_SPEED_SCALE;
 export const BLUE_SPEED_FACTOR = 1.15;
 export const SPLIT_HOP_FACTOR = 0.72;
 export const SPLIT_HOP_MAX = 165 * BALL_SPEED_SCALE;
+/** An armored balloon's hop when its armor cracks off, as a share of its tier's bounce speed. */
+export const ARMOR_HOP_FACTOR = 0.5;
 export const CEILING_DAMPING = 0.85;
 export const CEILING_MIN_VY = 40 * BALL_SPEED_SCALE;
 /** Downward speed of balloons that Panic mode drops in from above the arena. */
@@ -87,6 +89,8 @@ export const PLAYER_GRAVITY = 700;
 export const PLAYER_MAX_FALL = 360;
 export const CLIMB_SPEED = 80;
 export const ICE_DRIFT_TIME = 0.25;
+/** How fast a conveyor carries whoever stands on it, px/s. */
+export const CONVEYOR_SPEED = 40;
 export const SHOOT_LOCK_TIME = 0.07;
 export const LADDER_WIDTH = 16;
 export const LADDER_GRAB_RANGE = 8;
@@ -108,6 +112,12 @@ export const CLOCK_TIME = 5;
 export const FREEZE_WARNING = 1.5;
 export const DYNAMITE_WAVE_INTERVAL = 0.25;
 export const PICKUP_TTL = 6;
+/** Regenerating glass grows back this many seconds after breaking (unless the stage says otherwise). */
+export const GLASS_RESPAWN = 5;
+/** Delayed balloons blink a warning at the ceiling this long before dropping in. */
+export const DROP_WARNING_TIME = 1.5;
+/** With nothing left to pop, the next drop-in comes within this many seconds. */
+export const DROP_FAST_FORWARD = 1;
 export const PICKUP_BLINK = 2;
 export const PICKUP_GRAVITY = 220;
 export const PICKUP_SIZE = 12;

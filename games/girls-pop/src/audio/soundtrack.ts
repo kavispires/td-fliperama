@@ -1,11 +1,15 @@
 import { loopScore, type Note, type Theme } from '@shared/music/score';
 import { HURRY_TIME } from '../engine/constants';
 import { STAGES } from '../engine/stages';
-import type { HudSnapshot } from '../engine/types';
+import type { HudSnapshot, Theme as StageTheme } from '../engine/types';
 
-/** The title theme, one song per Tour stage (by stage code) and the Panic song. */
-export type TrackId = 'menu' | 'panic' | (typeof STAGE_CODES)[number];
-const STAGE_CODES = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'] as const;
+/**
+ * The title theme, one song per Classic stage (by its number), one per Encore/Superstar theme (shared by the
+ * stages drawn in it) and the Panic song.
+ */
+export type TrackId = 'menu' | 'panic' | (typeof CLASSIC_SONGS)[number] | TourTheme;
+const CLASSIC_SONGS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'] as const;
+type TourTheme = 'beach' | 'desert' | 'carnival' | 'forest' | 'volcano' | 'cosmos';
 
 /**
  * Original bubbly chiptune themes, each matching its stage's scenery: sunsets are breezy, temples
@@ -133,6 +137,72 @@ export const THEMES: Record<TrackId, Theme & { major: boolean }> = {
     question: [0, 4, 7, 12, 16, null, 14, 12],
     answer: [11, 12, 14, null, 7, null, 12, null],
   },
+  // Encore Tour: sunny beach
+  beach: {
+    bpm: 132,
+    root: 65,
+    wave: 'triangle',
+    program: 114,
+    major: true,
+    chords: [0, 5, 7, 5],
+    question: [7, 9, 12, null, 9, 7, 4, null],
+    answer: [5, 4, 2, 4, 0, null, 2, null],
+  },
+  // Encore Tour: desert dusk
+  desert: {
+    bpm: 108,
+    root: 62,
+    wave: 'triangle',
+    program: 71,
+    major: false,
+    chords: [0, 1, 0, 10],
+    question: [0, 1, 4, 5, 7, null, 5, 4],
+    answer: [1, null, 0, null, 10, null, 0, null],
+  },
+  // Encore Tour: carnival night
+  carnival: {
+    bpm: 148,
+    root: 67,
+    wave: 'square',
+    program: 21,
+    major: true,
+    chords: [0, 7, 5, 7],
+    question: [12, 11, 12, 7, 9, null, 7, null],
+    answer: [5, 7, 9, 5, 4, null, 0, null],
+  },
+  // Superstar Tour: misty forest
+  forest: {
+    bpm: 112,
+    root: 62,
+    wave: 'sine',
+    program: 75,
+    major: true,
+    chords: [0, 9, 5, 7],
+    question: [7, null, 9, 12, 9, 7, null, 4],
+    answer: [2, 4, 7, null, 4, 2, 0, null],
+  },
+  // Superstar Tour: volcano
+  volcano: {
+    bpm: 164,
+    root: 52,
+    wave: 'sawtooth',
+    program: 30,
+    major: false,
+    chords: [0, 3, 8, 7],
+    question: [0, 0, 3, 5, 6, 5, 3, 0],
+    answer: [7, null, 8, 7, 6, null, 3, null],
+  },
+  // Superstar Tour: cosmos
+  cosmos: {
+    bpm: 120,
+    root: 64,
+    wave: 'triangle',
+    program: 98,
+    major: true,
+    chords: [0, 4, 9, 2],
+    question: [12, null, 16, 14, 12, null, 7, 9],
+    answer: [11, null, 7, null, 4, 7, 12, null],
+  },
   panic: {
     bpm: 168,
     root: 62,
@@ -147,7 +217,6 @@ export const THEMES: Record<TrackId, Theme & { major: boolean }> = {
 
 export const TRACK_IDS = Object.keys(THEMES) as TrackId[];
 
-/** The song for a Tour stage, by its index in `STAGES`. */
 /** Music speed when the Tour clock runs low; the song speeds up while the stage is still on. */
 export const HURRY_RATE = 1.25;
 
@@ -156,8 +225,23 @@ export function musicRate(hud: HudSnapshot | null): number {
   return hud.phase === 'playing' || hud.phase === 'player_hit' || hud.phase === 'paused' ? HURRY_RATE : 1;
 }
 
+/** Later stages drawn in a Classic backdrop borrow the Classic song made for that scenery. */
+const CLASSIC_THEME_SONGS: Record<Exclude<StageTheme, TourTheme>, TrackId> = {
+  sunset: '01',
+  temple: '02',
+  city: '03',
+  night: '05',
+  glacier: '07',
+};
+
+/** The song for a Tour stage, by its index in `STAGES`: Classic stages have their own, the rest their theme's. */
 export function stageTrack(index: number): TrackId {
-  return STAGES[index].code as TrackId;
+  const stage = STAGES[index];
+  if (stage.tour === 'classic') return stage.code.slice(2) as TrackId;
+  const theme = stage.theme;
+  return theme in CLASSIC_THEME_SONGS
+    ? CLASSIC_THEME_SONGS[theme as keyof typeof CLASSIC_THEME_SONGS]
+    : (theme as TourTheme);
 }
 
 /** One sixteen-bar loop per track, shared by browser playback and MIDI export. */

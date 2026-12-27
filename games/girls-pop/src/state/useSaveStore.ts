@@ -2,7 +2,8 @@ import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { type GirlId, type GirlOutfit, isGirl, isOutfitOf } from '../engine/girls';
-import type { GameMode, GameSpeed } from '../engine/types';
+import { STAGES_PER_TOUR, TOUR_IDS, TOURS } from '../engine/stages';
+import type { GameMode, GameSpeed, TourId } from '../engine/types';
 import { BIA_SKINS, type BiaSkin } from '../renderer/biaSprite';
 
 export const STORAGE_KEY = 'girls-pop:v1';
@@ -20,9 +21,16 @@ function readLegacySave(): string | null {
 export interface SaveData {
   highScores: Record<GameMode, number>;
   bestPanicLevel: number;
-  /** Highest Tour stage index the player has reached (and can start from). */
+  /** Legacy (single-Tour saves): Classic progress now lives in `furthestStageByTour.classic`. */
   furthestStage: number;
+  /** How many times any Tour has been beaten. */
   toursCompleted: number;
+  /** Per Tour: the furthest stage reached (0…9, within that Tour), which the player can start from. */
+  furthestStageByTour: Record<TourId, number>;
+  /** Tours beaten at least once; each one unlocks the next. */
+  completedTours: TourId[];
+  /** Best score per Tour (`highScores.tour` keeps the best across all of them). */
+  highScoresByTour: Record<TourId, number>;
   muted: boolean;
   musicVolume: number;
   effectsVolume: number;
@@ -37,9 +45,11 @@ export interface SaveData {
 }
 
 interface SaveStore extends SaveData {
-  recordRun: (mode: GameMode, score: number, panicLevel?: number) => boolean;
-  reachStage: (index: number) => void;
-  completeTour: () => void;
+  /** Saves a finished run (a Tour run's score also counts for that Tour); returns true for a new record. */
+  recordRun: (mode: GameMode, score: number, panicLevel?: number, tour?: TourId) => boolean;
+  /** Unlocks starting from stage `local` (0…9) of `tour`. */
+  reachStage: (tour: TourId, local: number) => void;
+  completeTour: (tour: TourId) => void;
   toggleMute: () => void;
   setVolume: (channel: VolumeChannel, value: number) => void;
   setSkin: (skin: BiaSkin) => void;
@@ -56,6 +66,9 @@ export const initialSave: SaveData = {
   bestPanicLevel: 0,
   furthestStage: 0,
   toursCompleted: 0,
+  furthestStageByTour: { classic: 0, encore: 0, superstar: 0 },
+  completedTours: [],
+  highScoresByTour: { classic: 0, encore: 0, superstar: 0 },
   muted: false,
   musicVolume: 100,
   effectsVolume: 100,
@@ -66,6 +79,47 @@ export const initialSave: SaveData = {
 };
 
 const SPEEDS: readonly GameSpeed[] = ['slow', 'normal', 'fast'];
+
+/** Classic is always open; the others need the previous Tour beaten. */
+export function isTourUnlocked(save: Pick<SaveData, 'completedTours'>, tour: TourId): boolean {
+  const requires = TOURS[tour].requires;
+  return requires === null || save.completedTours.includes(requires);
+}
+
+const count = (value: unknown, max = Number.POSITIVE_INFINITY): number =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(0, Math.floor(value))) : 0;
+
+/**
+ * Upgrades a save to per-Tour progress. Single-Tour saves (Classic only) move their furthest stage and Tour
+ * record into Classic, and a past win unlocks Encore. Safe to run on an already-upgraded save.
+ */
+export function migrateTours(
+  saved: Partial<SaveData>,
+): Pick<SaveData, 'furthestStageByTour' | 'completedTours' | 'highScoresByTour'> {
+  const byTour = (saved.furthestStageByTour ?? {}) as Partial<Record<TourId, number>>;
+  const scores = (saved.highScoresByTour ?? {}) as Partial<Record<TourId, number>>;
+  const furthestStageByTour = Object.fromEntries(
+    TOUR_IDS.map((id) => [id, count(byTour[id], STAGES_PER_TOUR - 1)]),
+  ) as Record<TourId, number>;
+  furthestStageByTour.classic = Math.max(
+    furthestStageByTour.classic,
+    count(saved.furthestStage, STAGES_PER_TOUR - 1),
+  );
+  const highScoresByTour = Object.fromEntries(TOUR_IDS.map((id) => [id, count(scores[id])])) as Record<
+    TourId,
+    number
+  >;
+  if (saved.highScoresByTour === undefined) highScoresByTour.classic = count(saved.highScores?.tour);
+  const completed = new Set(
+    (Array.isArray(saved.completedTours) ? saved.completedTours : []).filter((id) => TOUR_IDS.includes(id)),
+  );
+  if (count(saved.toursCompleted) >= 1) completed.add('classic');
+  return {
+    furthestStageByTour,
+    completedTours: TOUR_IDS.filter((id) => completed.has(id)),
+    highScoresByTour,
+  };
+}
 
 function volumePercent(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value)
@@ -78,17 +132,32 @@ export const useSaveStore = create<SaveStore>()(
     (set, get) => ({
       ...initialSave,
       /** Saves a finished run; returns true for a new high score. */
-      recordRun: (mode, score, panicLevel) => {
-        const { highScores, bestPanicLevel } = get();
-        const isRecord = score > highScores[mode];
+      recordRun: (mode, score, panicLevel, tour) => {
+        const { highScores, bestPanicLevel, highScoresByTour } = get();
+        const tourRecord = mode === 'tour' && tour !== undefined && score > highScoresByTour[tour];
+        const isRecord = mode === 'tour' && tour !== undefined ? tourRecord : score > highScores[mode];
         set({
-          highScores: isRecord ? { ...highScores, [mode]: score } : highScores,
+          highScores: score > highScores[mode] ? { ...highScores, [mode]: score } : highScores,
+          highScoresByTour:
+            tourRecord && tour !== undefined ? { ...highScoresByTour, [tour]: score } : highScoresByTour,
           bestPanicLevel: mode === 'panic' ? Math.max(bestPanicLevel, panicLevel ?? 0) : bestPanicLevel,
         });
         return isRecord;
       },
-      reachStage: (index) => set((state) => ({ furthestStage: Math.max(state.furthestStage, index) })),
-      completeTour: () => set((state) => ({ toursCompleted: state.toursCompleted + 1 })),
+      reachStage: (tour, local) =>
+        set((state) => ({
+          furthestStageByTour: {
+            ...state.furthestStageByTour,
+            [tour]: Math.min(STAGES_PER_TOUR - 1, Math.max(state.furthestStageByTour[tour], local)),
+          },
+        })),
+      completeTour: (tour) =>
+        set((state) => ({
+          toursCompleted: state.toursCompleted + 1,
+          completedTours: state.completedTours.includes(tour)
+            ? state.completedTours
+            : TOUR_IDS.filter((id) => id === tour || state.completedTours.includes(id)),
+        })),
       toggleMute: () => set((state) => ({ muted: !state.muted })),
       setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),
       setSkin: (skin) => set({ skin }),
@@ -119,6 +188,9 @@ export const useSaveStore = create<SaveStore>()(
         bestPanicLevel,
         furthestStage,
         toursCompleted,
+        furthestStageByTour,
+        completedTours,
+        highScoresByTour,
         muted,
         musicVolume,
         effectsVolume,
@@ -131,6 +203,9 @@ export const useSaveStore = create<SaveStore>()(
         bestPanicLevel,
         furthestStage,
         toursCompleted,
+        furthestStageByTour,
+        completedTours,
+        highScoresByTour,
         muted,
         musicVolume,
         effectsVolume,
@@ -144,6 +219,7 @@ export const useSaveStore = create<SaveStore>()(
         return {
           ...current,
           ...saved,
+          ...migrateTours(saved),
           musicVolume: volumePercent(saved.musicVolume),
           effectsVolume: volumePercent(saved.effectsVolume),
           skin: BIA_SKINS.includes(saved.skin as BiaSkin) ? (saved.skin as BiaSkin) : 'dress',
