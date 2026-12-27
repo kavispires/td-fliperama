@@ -5,6 +5,7 @@ import type { Localized } from '@shared/i18n';
  * `content.ts`. Arcade callouts drawn on the canvas (READY?, GO!, HURRY UP!, K.O.) stay in English.
  */
 const en = {
+  ending: 'You blasted Kafladidristemarmaris off the board and cleared the Campaign!',
   title: {
     tagline: 'Blast your friends off the board',
     campaign: 'Campaign',
@@ -217,6 +218,7 @@ export type KabumText = typeof en;
 export const kabumText: Localized<KabumText> = {
   en,
   pt: {
+    ending: 'Você explodiu o Kafladidristemarmaris para fora do tabuleiro e completou a Campanha!',
     title: {
       tagline: 'Exploda seus amigos para fora do tabuleiro',
       campaign: 'Campanha',

@@ -76,3 +76,14 @@
     animation-name: callout-fade;
   }
 }
+
+/* CreditsRoll: the list starts just below the screen and scrolls until it has left the top. */
+.credits-roll {
+  animation: credits-roll 30s linear forwards;
+}
+
+@keyframes credits-roll {
+  to {
+    transform: translateY(calc(-100% - 100dvh));
+  }
+}

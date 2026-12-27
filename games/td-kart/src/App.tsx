@@ -3,6 +3,7 @@ import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { RosterGuard } from '@shared/RosterGuard';
+import { GameEnding } from '@shared/ui/Ending';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { Pause } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -226,6 +227,8 @@ function TdKart() {
   } | null>(null);
   const sessionCount = useRef(0);
   const demoEnd = useRef(0);
+  /** Winning the Rainbow Showdown: congratulations and the credits before the results. */
+  const [ending, setEnding] = useState(false);
   const fusionSeen = useRef(false);
   const calloutCount = useRef(0);
   const minimapRef = useRef<HTMLCanvasElement>(null);
@@ -362,6 +365,7 @@ function TdKart() {
       setHud(null);
       setPaused(false);
       setFinish(null);
+      setEnding(false);
       setCallout(null);
       setShowGo(false);
       setSession({
@@ -428,7 +432,10 @@ function TdKart() {
       );
     } else if (config.mode === 'boss_showdown') {
       bossWon = rank === 1;
-      if (bossWon) store.winBoss();
+      if (bossWon) {
+        store.winBoss();
+        setEnding(true);
+      }
     }
     setFinish({
       sessionId: current.id,
@@ -647,7 +654,11 @@ function TdKart() {
       actions.push({ label: r.changeSetup, icon: 'back', onClick: toSetup });
       actions.push({ label: r.quit, icon: 'quit', back: true, onClick: toTitle });
     }
-    overlay = (
+    overlay = ending ? (
+      <GameEnding onDone={() => setEnding(false)}>
+        <p className="max-w-md text-white/85">{r.bossWin(boss)}</p>
+      </GameEnding>
+    ) : (
       <ResultsOverlay
         heading={heading}
         subheading={subheading}

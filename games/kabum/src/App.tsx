@@ -1,8 +1,9 @@
 import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
-import { getLanguage } from '@shared/i18n';
+import { getLanguage, useTranslation } from '@shared/i18n';
 import { RosterGuard } from '@shared/RosterGuard';
+import { GameEnding } from '@shared/ui/Ending';
 import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -19,6 +20,7 @@ import {
   stageDef,
 } from './engine/campaign';
 import type { FriendId, GameEvent, GameMode, HudSnapshot, MatchConfig } from './engine/types';
+import { kabumText } from './i18n/text';
 import { type CampaignSave, useSaveStore } from './state/useSaveStore';
 import { CampaignMap, NameSelect, StageIntro } from './ui/Campaign';
 import { CharacterSelect } from './ui/CharacterSelect';
@@ -88,6 +90,9 @@ function Kabum() {
   /** The Campaign stage being played (null in free play). */
   const [campaignStage, setCampaignStage] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<Pick<CampaignOutcome, 'won' | 'news'> | null>(null);
+  /** Beating the last Campaign stage: congratulations and the credits before the usual results. */
+  const [ending, setEnding] = useState(false);
+  const text = useTranslation(kabumText);
   const sessionCount = useRef(0);
   const stats = useRef<MatchStats>(emptyStats());
   const cameos = useMemo(() => new DogCameos(), []);
@@ -188,6 +193,7 @@ function Kabum() {
       setHud(null);
       setNewBest(false);
       setOutcome(null);
+      setEnding(false);
       setCameo(null);
       setSplash(null);
       setSession({
@@ -289,6 +295,7 @@ function Kabum() {
             const won = event.winnerId === 'p1';
             const before = announcedUnlocks(store.campaign, store.campaign.cleared, roster);
             if (won) store.clearStage(campaignStage);
+            if (won && campaignStage === STAGE_COUNT) setEnding(true);
             const { campaign } = useSaveStore.getState();
             setOutcome({
               won,
@@ -444,33 +451,43 @@ function Kabum() {
         }
       >
         {fusionReveal && <FusionReveal paused={phase === 'paused'} />}
-        {hud && !session.demo && !(campaignStage !== null && phase === 'match_end' && !outcome) && (
-          <PhaseOverlay
-            hud={hud}
-            stats={results}
-            newBest={newBest}
-            campaign={
-              campaignStage !== null && outcome
-                ? {
-                    stage: campaignStage,
-                    ...outcome,
-                    onNext:
-                      outcome.won && campaignStage < STAGE_COUNT ? () => openStage(campaignStage + 1) : null,
-                    onMap: toMap,
-                  }
-                : null
-            }
-            onResume={() => controller.resume()}
-            onRestart={() => launch(session.config)}
-            onSettings={() => setShowSettings(true)}
-            onMenu={() => {
-              if (campaignStage !== null) return toMap();
-              setSession(null);
-              setScreen('title');
-            }}
-            onNextRound={() => controller.continueRound()}
-          />
+        {ending && (
+          <GameEnding onDone={() => setEnding(false)}>
+            <p className="max-w-md text-white/85">{text.ending}</p>
+          </GameEnding>
         )}
+        {hud &&
+          !session.demo &&
+          !ending &&
+          !(campaignStage !== null && phase === 'match_end' && !outcome) && (
+            <PhaseOverlay
+              hud={hud}
+              stats={results}
+              newBest={newBest}
+              campaign={
+                campaignStage !== null && outcome
+                  ? {
+                      stage: campaignStage,
+                      ...outcome,
+                      onNext:
+                        outcome.won && campaignStage < STAGE_COUNT
+                          ? () => openStage(campaignStage + 1)
+                          : null,
+                      onMap: toMap,
+                    }
+                  : null
+              }
+              onResume={() => controller.resume()}
+              onRestart={() => launch(session.config)}
+              onSettings={() => setShowSettings(true)}
+              onMenu={() => {
+                if (campaignStage !== null) return toMap();
+                setSession(null);
+                setScreen('title');
+              }}
+              onNextRound={() => controller.continueRound()}
+            />
+          )}
         {splash && (
           <PowerUpCallout
             key={splash.key}

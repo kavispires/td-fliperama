@@ -95,7 +95,6 @@ const en = {
     kicked: (name: string, boss: string) => `${name} kicked ${boss} into next week.`,
     rosterNote: (boss: string) =>
       `Every friend you beat stays on your roster. ${boss} is now in Quick Match.`,
-    backToTitle: 'Back to title',
   },
   howTo: {
     title: 'How to play',
@@ -295,7 +294,6 @@ export const tdFightText: Localized<TdFightText> = {
       kicked: (name, boss) => `${name} chutou ${boss} pra bem longe.`,
       rosterNote: (boss) =>
         `Todo amigo que você vence fica na sua equipe. ${boss} agora aparece na Partida rápida.`,
-      backToTitle: 'Voltar ao início',
     },
     howTo: {
       title: 'Como jogar',

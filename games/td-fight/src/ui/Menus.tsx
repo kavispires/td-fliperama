@@ -3,6 +3,7 @@ import { useLanguage, useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
 import { rosterOrder as sharedRosterOrder } from '@shared/rosterOrder';
 import { type Binding, ControlBadge, ControlsTable, Keycap, XboxButton } from '@shared/ui/controls';
+import { endingText } from '@shared/ui/Ending';
 import {
   type ActionIcon,
   type AudioPreferences,
@@ -645,6 +646,7 @@ export function UnlockModal({ id, onContinue }: { id: FighterId; onContinue: () 
 }
 
 export function ArcadeVictory({ player, onDone }: { player: FighterId; onDone: () => void }) {
+  const credits = useTranslation(endingText);
   const language = useLanguage();
   const t = tdFightText[language].victory;
   const def = FIGHTERS[player];
@@ -659,8 +661,8 @@ export function ArcadeVictory({ player, onDone }: { player: FighterId; onDone: (
         {t.kicked(def.name, BOSS_NAME)} “{fighterText(player, language).victoryQuip}”
       </p>
       <p className="text-white/60">{t.rosterNote(BOSS_NAME)}</p>
-      <MenuButton primary autoFocus back onClick={onDone} icon="home">
-        {t.backToTitle}
+      <MenuButton primary autoFocus onClick={onDone} icon="next">
+        {credits.rollCredits}
       </MenuButton>
     </Screen>
   );

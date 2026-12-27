@@ -6,6 +6,7 @@ import type { GameSpeed } from '../engine/types';
  * Every player-facing string in Girls Pop!'s UI. Score numbers drawn on the canvas need no translation. Stage and pickup names live in `content.ts`.
  */
 const en = {
+  ending: 'You popped the balloons in every stage of the Tour!',
   speed: {
     heading: 'Game speed',
     options: { slow: 'Slow', normal: 'Normal', fast: 'Faster' } satisfies Record<GameSpeed, string>,
@@ -118,6 +119,7 @@ export type BiaPopText = typeof en;
 export const biaPopText: Localized<BiaPopText> = {
   en,
   pt: {
+    ending: 'Você estourou os balões de todas as fases da Turnê!',
     speed: {
       heading: 'Velocidade do jogo',
       options: { slow: 'Lenta', normal: 'Normal', fast: 'Rápida' },

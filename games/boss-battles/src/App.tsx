@@ -3,6 +3,7 @@ import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { RosterGuard } from '@shared/RosterGuard';
+import { CreditsRoll } from '@shared/ui/Ending';
 import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { Pause, Smartphone } from 'lucide-react';
@@ -102,6 +103,7 @@ function BossBattles() {
   const [showSettings, setShowSettings] = useState(false);
   const [showSwap, setShowSwap] = useState(false);
   const [showComplete, setShowComplete] = useState(false);
+  const [showCredits, setShowCredits] = useState(false);
   const [story, setStory] = useState<{ story: Story; then: () => void; node?: number } | null>(null);
   const sessionCount = useRef(0);
   const bannerCount = useRef(0);
@@ -143,7 +145,7 @@ function BossBattles() {
   const fightOver = hud?.phase === 'won' || hud?.phase === 'lost';
   const knockout = hud?.phase === 'boss_down';
   const resultReady = !!session && result?.sessionId === session.id && fightOver;
-  const overlayOpen = showSettings || showHowTo || showSwap || showComplete || !!story;
+  const overlayOpen = showSettings || showHowTo || showSwap || showComplete || showCredits || !!story;
 
   const onOverworld = !session && screen === 'overworld' && !!save.starterId;
   useGamepadMenu(!session ? !onOverworld || overlayOpen : paused || resultReady || overlayOpen);
@@ -153,7 +155,7 @@ function BossBattles() {
     ? hud?.phase === 'won'
       ? 'victory'
       : battleSong(isFinalFight)
-    : showComplete
+    : showComplete || showCredits
       ? 'victory'
       : screen === 'overworld'
         ? 'overworld'
@@ -489,8 +491,15 @@ function BossBattles() {
             />
           )}
           {showComplete && (
-            <GameComplete stars={save.noHitBossIds.length} onContinue={() => setShowComplete(false)} />
+            <GameComplete
+              stars={save.noHitBossIds.length}
+              onContinue={() => {
+                setShowComplete(false);
+                setShowCredits(true);
+              }}
+            />
           )}
+          {showCredits && <CreditsRoll onDone={() => setShowCredits(false)} />}
           {settings}
         </>
       );
@@ -568,7 +577,8 @@ function BossBattles() {
             roster,
           );
           playStory(after, () => {
-            if (gameComplete) setShowComplete(true);
+            // Every castle win ends the game again: the victory card, then the credits.
+            if (config.bossId === FINAL_BOSS_ID) setShowComplete(true);
           });
         }}
       />

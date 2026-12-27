@@ -5,6 +5,7 @@ import { HubLink } from '@shared/HubLink';
 import { getLanguage } from '@shared/i18n';
 import { RosterGuard } from '@shared/RosterGuard';
 import { CalloutBurst } from '@shared/ui/CalloutBurst';
+import { CreditsRoll } from '@shared/ui/Ending';
 import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import clsx from 'clsx';
@@ -28,7 +29,7 @@ import {
 } from './engine/cups';
 import { BOSS_ID } from './engine/josistas';
 import { tableSeats } from './engine/roster';
-import { type StageDef, stageDef } from './engine/stages';
+import { BOSS_STAGE, type StageDef, stageDef } from './engine/stages';
 import { TUTORIAL_INTRO, TUTORIAL_STAGE, type TutorialStep } from './engine/tutorial';
 import type { GameEvent, JosistaId, MatchResult, MoveId } from './engine/types';
 import { MOVE_NAMES } from './i18n/content';
@@ -163,6 +164,7 @@ function League() {
   const [showRecruit, setShowRecruit] = useState(false);
   const [recruitStep, setRecruitStep] = useState(0);
   const [showVictory, setShowVictory] = useState(false);
+  const [showCredits, setShowCredits] = useState(false);
   const [showTrophy, setShowTrophy] = useState(false);
   // The cup being played (null for the Grand Final and Endless); a ref so the event handler reads it fresh.
   const [run, setRunState] = useState<CupRun | null>(null);
@@ -235,7 +237,7 @@ function League() {
   }, [sound, save.muted, save.musicVolume, save.effectsVolume]);
 
   const theme: ThemeId | null = session
-    ? showVictory || showTrophy
+    ? showVictory || showCredits || showTrophy
       ? 'victory'
       : null
     : screen === 'title'
@@ -471,6 +473,8 @@ function League() {
       } else if (result.stageId !== null) {
         const outcome = store.recordStage(result.stageId, result.grade);
         const recruits = [outcome.recruited, outcome.bonusRecruit].filter((id): id is JosistaId => !!id);
+        // Every Grand Final win ends the game again: the victory card, then the credits.
+        const victory = result.cleared && result.stageId === BOSS_STAGE;
         const cup = cupResult(runRef.current, result);
         if (cup) setRun(cup.run);
         if (cup?.trophy && isCupId(cup.id)) cup.newBest = store.recordCup(cup.id, cup.trophy);
@@ -478,12 +482,12 @@ function League() {
           result,
           extras: { homeExhibition: outcome.homeExhibition, newBest: false },
           recruits,
-          victory: outcome.leagueWon,
+          victory,
           cup,
         });
         setRecruitStep(0);
         setShowRecruit(recruits.length > 0);
-        setShowVictory(outcome.leagueWon && recruits.length === 0);
+        setShowVictory(victory && recruits.length === 0);
         setShowTrophy(!!cup?.trophy && recruits.length === 0);
       }
       sound.whistle(true);
@@ -724,7 +728,15 @@ function League() {
           }}
         />
       )}
-      {showVictory && <VictoryOverlay onClose={() => setShowVictory(false)} />}
+      {showVictory && (
+        <VictoryOverlay
+          onClose={() => {
+            setShowVictory(false);
+            setShowCredits(true);
+          }}
+        />
+      )}
+      {showCredits && <CreditsRoll onDone={() => setShowCredits(false)} />}
       {showTrophy && ended?.cup?.trophy && (
         <CupTrophyOverlay cup={ended.cup} onClose={() => setShowTrophy(false)} />
       )}

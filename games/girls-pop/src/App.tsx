@@ -1,8 +1,9 @@
 import { isDebugMode } from '@shared/debug';
 import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
-import { getLanguage } from '@shared/i18n';
+import { getLanguage, useTranslation } from '@shared/i18n';
 import { useRosterMode } from '@shared/rosterMode';
+import { GameEnding } from '@shared/ui/Ending';
 import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -48,6 +49,9 @@ export function App() {
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [stageBonus, setStageBonus] = useState(0);
   const [newRecord, setNewRecord] = useState(false);
+  /** Finishing the Tour: congratulations and the credits before the score card. */
+  const [ending, setEnding] = useState(false);
+  const text = useTranslation(biaPopText);
   const sessionCount = useRef(0);
 
   const sound = useMemo(() => new SoundEngine(), []);
@@ -121,6 +125,7 @@ export function App() {
       sessionCount.current += 1;
       setHud(null);
       setNewRecord(false);
+      setEnding(false);
       setPraise(null);
       setCallout(null);
       setSession({
@@ -169,7 +174,10 @@ export function App() {
           sound.bark(PRAISE_DOG.barkPitch, 0.35);
           store.reachStage(Math.min(STAGES.length - 1, state.stageIndex + 1));
         } else if (event.type === 'game_over' || event.type === 'victory') {
-          if (event.type === 'victory') store.completeTour();
+          if (event.type === 'victory') {
+            store.completeTour();
+            setEnding(true);
+          }
           setNewRecord(store.recordRun(state.mode, state.score, state.panic.level));
         }
       }
@@ -243,7 +251,12 @@ export function App() {
           )
         }
       >
-        {hud && !(session.demo && (hud.phase === 'game_over' || hud.phase === 'victory')) && (
+        {ending && (
+          <GameEnding onDone={() => setEnding(false)}>
+            <p className="max-w-md text-white/85">{text.ending}</p>
+          </GameEnding>
+        )}
+        {hud && !ending && !(session.demo && (hud.phase === 'game_over' || hud.phase === 'victory')) && (
           <PhaseOverlay
             hud={hud}
             stageBonus={stageBonus}

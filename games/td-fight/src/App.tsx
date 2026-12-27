@@ -4,6 +4,7 @@ import { HubLink } from '@shared/HubLink';
 import { useLanguage } from '@shared/i18n';
 import { RosterGuard } from '@shared/RosterGuard';
 import { ButtonPrompt } from '@shared/ui/controls';
+import { CreditsRoll } from '@shared/ui/Ending';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { Pause, RotateCcw, Smartphone } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -75,6 +76,7 @@ type Screen =
   | { kind: 'ladder' }
   | { kind: 'fight' }
   | { kind: 'victory' }
+  | { kind: 'credits' }
   | { kind: 'inspector' };
 
 type Outcome = { kind: 'none' } | { kind: 'won' } | { kind: 'lost' } | { kind: 'unlock'; id: FighterId };
@@ -479,10 +481,12 @@ function TdFight() {
     );
   }
 
+  if (screen.kind === 'credits') return <CreditsRoll onDone={toTitle} />;
+
   if (screen.kind === 'victory' && run) {
     return (
       <>
-        <ArcadeVictory player={run.player} onDone={toTitle} />
+        <ArcadeVictory player={run.player} onDone={() => setScreen({ kind: 'credits' })} />
         <HubLink />
       </>
     );

@@ -3,6 +3,7 @@ import { DemoBadge, useDemoExit } from '@shared/demo';
 import { HubLink } from '@shared/HubLink';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { RosterGuard } from '@shared/RosterGuard';
+import { CreditsRoll } from '@shared/ui/Ending';
 import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { Pause, Smartphone } from 'lucide-react';
@@ -126,6 +127,7 @@ function Metralhadores() {
   const [showHowTo, setShowHowTo] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showVictory, setShowVictory] = useState(false);
+  const [showCredits, setShowCredits] = useState(false);
   /** After a clear: the stage the player is choosing a friend for, in a modal over the finished run. */
   const [nextPick, setNextPick] = useState<number | null>(null);
   const [story, setStoryPlay] = useState<StoryPlay | null>(null);
@@ -201,7 +203,7 @@ function Metralhadores() {
   const resultReady = !!session && result?.sessionId === session.id && runOver;
   // After a clear the slides wait for the run to end, so they sit where the clear card would.
   const storyOpen = !!story && (!session || resultReady);
-  const overlayOpen = showSettings || showHowTo || showVictory || storyOpen;
+  const overlayOpen = showSettings || showHowTo || showVictory || showCredits || storyOpen;
   // Every menu screen is pad-driven; the campaign map reads the pad itself (move, A/Start to enter, B back).
   useGamepadMenu(!session ? screen !== 'map' || overlayOpen : paused || resultReady || overlayOpen);
 
@@ -215,7 +217,7 @@ function Metralhadores() {
           : hud?.bossId
             ? 'boss'
             : 'stage'
-    : showVictory
+    : showVictory || showCredits
       ? 'victory'
       : 'menu';
   useEffect(() => {
@@ -478,7 +480,8 @@ function Metralhadores() {
               if (tonicKept) useSaveStore.getState().recordTonic(state.player.characterId, e.stageIndex);
               setMapNode(Math.min(FINAL_STAGE, e.stageIndex + (outcome.gameComplete ? 0 : 1)));
               setResult({ sessionId: session.id, kind: 'won', outcome, stats, kills, tonicKept });
-              if (outcome.gameComplete) setShowVictory(true);
+              // Every clear of the last stage ends the game again: the victory card, then the credits.
+              if (e.stageIndex === FINAL_STAGE) setShowVictory(true);
               const { stage, boss, friend, partner } = names(e.stageIndex);
               const after = useSaveStore.getState().save;
               setStory({
@@ -684,8 +687,17 @@ function Metralhadores() {
         onBack={() => setNextPick(null)}
       />
     );
+  } else if (finished?.kind === 'won' && showCredits) {
+    overlay = <CreditsRoll onDone={() => setShowCredits(false)} />;
   } else if (finished?.kind === 'won' && showVictory) {
-    overlay = <VictoryOverlay onContinue={() => setShowVictory(false)} />;
+    overlay = (
+      <VictoryOverlay
+        onContinue={() => {
+          setShowVictory(false);
+          setShowCredits(true);
+        }}
+      />
+    );
   } else if (finished?.kind === 'won') {
     overlay = (
       <StageClearOverlay
