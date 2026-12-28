@@ -51,6 +51,7 @@ import {
   PLAYER_FRAME,
   type PlayerFrame,
   type SheetKey,
+  sheetRows,
 } from './sheets';
 import { SpriteBank } from './spriteBank';
 
@@ -382,23 +383,26 @@ export class MetralhadoresRenderer {
     bottom: number,
     facing: 1 | -1,
     flash: boolean,
+    rows = 1,
   ) {
     const pad = (FOOT_PAD / CELL) * cellPx;
     ctx.save();
     ctx.translate(x, bottom + pad);
     if (facing === -1) ctx.scale(-1, 1);
     if (flash) ctx.filter = 'brightness(2.6)';
-    const { x: sx, y: sy } = cellOrigin(kind, frame);
-    ctx.drawImage(sheet, sx, sy, CELL, CELL, -cellPx / 2, -cellPx, cellPx, cellPx);
+    const { x: sx, y: sy } = cellOrigin(kind, frame, rows);
+    ctx.drawImage(sheet, sx, sy, CELL, CELL * rows, -cellPx / 2, -cellPx * rows, cellPx, cellPx * rows);
     ctx.restore();
   }
 
   private drawEnemy(ctx: Ctx2D, e: Enemy) {
     const frame = MONSTER_FRAME[monsterFrame(e, this.clock)];
     if (e.kind === 'yvolanda') this.drawYvolandaGlow(ctx, e);
-    const sheet = e.boss
-      ? this.bank.get({ kind: 'boss', id: e.kind as BossId })
-      : this.bank.get({ kind: 'enemy', id: e.kind as EnemyKind });
+    const key: SheetKey = e.boss
+      ? { kind: 'boss', id: e.kind as BossId }
+      : { kind: 'enemy', id: e.kind as EnemyKind };
+    const sheet = this.bank.get(key);
+    const rows = sheetRows(key);
     if (e.state === 'hidden') {
       ctx.fillStyle = '#4ade80aa';
       ctx.beginPath();
@@ -412,7 +416,7 @@ export class MetralhadoresRenderer {
       }
       return;
     }
-    const cell = enemyCell(e.w, e.h, e.boss);
+    const cell = enemyCell(e.w, e.h, e.boss, rows);
     if (e.state === 'telegraph') {
       ctx.fillStyle = Math.floor(this.clock * 16) % 2 ? '#ef444466' : '#fde04766';
       ctx.beginPath();
@@ -438,6 +442,7 @@ export class MetralhadoresRenderer {
       e.y,
       e.facing,
       e.hitFlash > 0,
+      rows,
     );
     ctx.globalAlpha = 1;
     if (e.burn > 0) {
@@ -454,7 +459,7 @@ export class MetralhadoresRenderer {
         ctx.fill();
       }
     }
-    if (!e.boss && e.hp < e.maxHp && ENEMIES[e.kind as EnemyKind]?.elite) {
+    if (!e.boss && e.hp < e.maxHp && ENEMIES[e.kind as EnemyKind]?.tier === 'elite') {
       ctx.fillStyle = '#111827aa';
       ctx.fillRect(e.x - e.w / 2, e.y - e.h - 6, e.w, 3);
       ctx.fillStyle = '#f87171';
@@ -481,7 +486,7 @@ export class MetralhadoresRenderer {
     Object.assign(corpse, {
       active: true,
       key,
-      cell: enemyCell(spec.width, spec.height, ev.boss),
+      cell: enemyCell(spec.width, spec.height, ev.boss, sheetRows(key)),
       x: ev.x,
       y: ev.bottom,
       depth: 4 + (Math.abs(Math.round(ev.x * 7.3)) % 4),
@@ -516,6 +521,7 @@ export class MetralhadoresRenderer {
         bursting ? c.y : fallenY(c.y, floor, c.age - BURST_TIME),
         c.facing,
         false,
+        sheetRows(c.key),
       );
       ctx.globalAlpha = 1;
     }

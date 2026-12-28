@@ -941,11 +941,11 @@ const BOSS_PAINTERS: Record<BossId, Painter> = {
 // --- Sheet painters -----------------------------------------------------------------------------------
 
 /** Maps a 100-unit hitbox (height `boxH` px, centred) onto frame `i`'s cell, feet on the floor guide. */
-function withCell(ctx: Ctx2D, kind: SheetKey['kind'], i: number, boxH: number, draw: () => void) {
+function withCell(ctx: Ctx2D, kind: SheetKey['kind'], i: number, boxH: number, draw: () => void, rows = 1) {
   const s = boxH / 100;
-  const { x, y } = cellOrigin(kind, i);
+  const { x, y } = cellOrigin(kind, i, rows);
   ctx.save();
-  ctx.translate(x + CELL / 2 - 50 * s, y + CELL - FOOT_PAD - 100 * s);
+  ctx.translate(x + CELL / 2 - 50 * s, y + CELL * rows - FOOT_PAD - 100 * s);
   ctx.scale(s, s);
   ctx.lineWidth = 2.4;
   ctx.lineJoin = 'round';
@@ -976,9 +976,10 @@ function paintMonsterSheet(
   ctx: Ctx2D,
   kind: 'enemy' | 'boss',
   painter: Painter,
-  spec: { width: number; height: number; gooColor: string },
+  spec: { width: number; height: number; gooColor: string; cellRows?: number },
 ) {
-  const cell = enemyCell(spec.width, spec.height, kind === 'boss');
+  const rows = spec.cellRows ?? 1;
+  const cell = enemyCell(spec.width, spec.height, kind === 'boss', rows);
   const boxH = (spec.height / cell) * CELL;
   const hw = (spec.width / spec.height) * 50;
   const around = (sx: number, sy: number, angle = 0, dx = 0) => {
@@ -989,61 +990,76 @@ function paintMonsterSheet(
   };
   const paintCell = (name: string, i: number) => {
     if (name === 'portrait') {
-      paintTrophy(ctx, kind, i, painter, hw);
+      paintTrophy(ctx, kind, i, painter, hw, rows);
       return;
     }
-    withCell(ctx, kind, i, boxH, () => {
-      if (name === 'move1' || name === 'move2') painter(ctx, i, hw);
-      else if (name === 'attack1') {
-        around(1.08, 0.88);
-        painter(ctx, 2, hw);
-      } else if (name === 'attack2') {
-        around(1.1, 1.04, 0.08, 10);
-        painter(ctx, 2, hw);
-      } else if (name === 'attack3') {
-        around(1, 1, -0.12, -4);
-        painter(ctx, 0, hw);
-      } else if (name === 'burst') {
-        around(1.18, 1.18);
-        painter(ctx, 2, hw);
-      } else if (name === 'remains') {
-        ellipse(ctx, 50, 97, hw * 1.5 + 14, 7, spec.gooColor, '');
-        around(1.3, 0.3);
-        painter(ctx, 0, hw);
-      }
-    });
+    withCell(
+      ctx,
+      kind,
+      i,
+      boxH,
+      () => {
+        if (name === 'move1' || name === 'move2') painter(ctx, i, hw);
+        else if (name === 'attack1') {
+          around(1.08, 0.88);
+          painter(ctx, 2, hw);
+        } else if (name === 'attack2') {
+          around(1.1, 1.04, 0.08, 10);
+          painter(ctx, 2, hw);
+        } else if (name === 'attack3') {
+          around(1, 1, -0.12, -4);
+          painter(ctx, 0, hw);
+        } else if (name === 'burst') {
+          around(1.18, 1.18);
+          painter(ctx, 2, hw);
+        } else if (name === 'remains') {
+          ellipse(ctx, 50, 97, hw * 1.5 + 14, 7, spec.gooColor, '');
+          around(1.3, 0.3);
+          painter(ctx, 0, hw);
+        }
+      },
+      rows,
+    );
     if (name === 'burst' || name === 'remains') {
-      const { x, y } = cellOrigin(kind, i);
+      const { x, y } = cellOrigin(kind, i, rows);
       ctx.save();
       ctx.globalCompositeOperation = 'source-atop';
       ctx.fillStyle = name === 'burst' ? 'rgba(255, 255, 255, 0.55)' : 'rgba(17, 24, 39, 0.35)';
-      ctx.fillRect(x, y, CELL, CELL);
+      ctx.fillRect(x, y, CELL, CELL * rows);
       ctx.restore();
     }
     if (name === 'burst') {
-      withCell(ctx, kind, i, boxH, () => {
-        for (let k = 0; k < 8; k++) {
-          const a = (k / 8) * Math.PI * 2;
-          ellipse(ctx, 50 + Math.cos(a) * (hw + 18), 50 + Math.sin(a) * 52, 6, 6, spec.gooColor, '');
-        }
-      });
+      withCell(
+        ctx,
+        kind,
+        i,
+        boxH,
+        () => {
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2;
+            ellipse(ctx, 50 + Math.cos(a) * (hw + 18), 50 + Math.sin(a) * 52, 6, 6, spec.gooColor, '');
+          }
+        },
+        rows,
+      );
     }
   };
   // Squashed and stretched frames can outgrow their cell; keep them from bleeding into a neighbour.
   FRAMES[kind].forEach((name, i) => {
-    const { x, y } = cellOrigin(kind, i);
+    const { x, y } = cellOrigin(kind, i, rows);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(x, y, CELL, CELL);
+    ctx.rect(x, y, CELL, CELL * rows);
     ctx.clip();
     paintCell(name, i);
     ctx.restore();
   });
 }
 
-/** The walk frame mounted on a wooden (gold for mini-bosses) plaque, filling the cell. */
-function paintTrophy(ctx: Ctx2D, kind: 'enemy' | 'boss', i: number, painter: Painter, hw: number) {
-  const { x, y } = cellOrigin(kind, i);
+/** The walk frame mounted on a wooden (gold for mini-bosses) plaque, filling the cell (a tall plaque for tall mutants). */
+function paintTrophy(ctx: Ctx2D, kind: 'enemy' | 'boss', i: number, painter: Painter, hw: number, rows = 1) {
+  const { x, y } = cellOrigin(kind, i, rows);
+  const h = 100 * rows;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(CELL / 100, CELL / 100);
@@ -1053,15 +1069,15 @@ function paintTrophy(ctx: Ctx2D, kind: 'enemy' | 'boss', i: number, painter: Pai
   ctx.beginPath();
   ctx.moveTo(10, 8);
   ctx.lineTo(90, 8);
-  ctx.lineTo(90, 62);
-  ctx.quadraticCurveTo(90, 86, 50, 96);
-  ctx.quadraticCurveTo(10, 86, 10, 62);
+  ctx.lineTo(90, h - 38);
+  ctx.quadraticCurveTo(90, h - 14, 50, h - 4);
+  ctx.quadraticCurveTo(10, h - 14, 10, h - 38);
   ctx.closePath();
   ctx.fillStyle = wood;
   ctx.fill();
   ctx.strokeStyle = '#451a03';
   ctx.stroke();
-  const fit = Math.min(0.66, 66 / (hw * 2 + 30));
+  const fit = Math.min(0.66 * rows, 66 / (hw * 2 + 30));
   ctx.translate(50 - 50 * fit, 14);
   ctx.scale(fit, fit);
   ctx.lineWidth = 2.4;

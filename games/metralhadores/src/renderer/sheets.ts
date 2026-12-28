@@ -2,8 +2,10 @@
  * Drop-in sprite sheet layout: 128 px square cells on a `#FF00FF` background, left to right then top to bottom.
  * Friends are a 4×4 grid (moves, the four-frame jump, actions, then the cage and portraits); mutants and
  * mini-bosses a 4×2 grid (walk, wind-up, strike, recover, death burst, remains, trophy portrait).
- * Yvolanda uses the same 4×2 boss layout. Pickups share one 4×1 sheet, the guns one 4×3 sheet.
+ * Yvolanda uses the same 4×2 boss layout. Tall mutants (`cellRows` 2 or 3) keep the 4×2 grid with cells
+ * 128 px wide and 256 or 384 px tall, so their sheets are 512×512 or 512×768. Pickups share one 4×1 sheet, the guns one 4×3 sheet.
  */
+import { ENEMIES } from '../engine/enemies';
 import type { BossId, CharacterId, Enemy, EnemyKind, PickupKind, ShotKind } from '../engine/types';
 
 export const CELL = 128;
@@ -71,24 +73,30 @@ export function sheetPath(key: SheetKey): string {
   return `${sheetFolder[key.kind]}/${key.id}.png`;
 }
 
-export function sheetSize(kind: SheetKey['kind']): { width: number; height: number } {
-  const columns = COLUMNS[kind];
-  return { width: columns * CELL, height: Math.ceil(FRAMES[kind].length / columns) * CELL };
+/** How many 128 px squares tall a sheet's cells are: 2 or 3 for tall mutants, 1 for everything else. */
+export function sheetRows(key: SheetKey): number {
+  return key.kind === 'enemy' ? (ENEMIES[key.id].cellRows ?? 1) : 1;
 }
 
-/** Top-left pixel of a frame's cell. */
-export function cellOrigin(kind: SheetKey['kind'], frame: number): { x: number; y: number } {
+export function sheetSize(kind: SheetKey['kind'], rows = 1): { width: number; height: number } {
   const columns = COLUMNS[kind];
-  return { x: (frame % columns) * CELL, y: Math.floor(frame / columns) * CELL };
+  return { width: columns * CELL, height: Math.ceil(FRAMES[kind].length / columns) * CELL * rows };
+}
+
+/** Top-left pixel of a frame's cell (`rows`: the sheet's cell height in 128 px squares). */
+export function cellOrigin(kind: SheetKey['kind'], frame: number, rows = 1): { x: number; y: number } {
+  const columns = COLUMNS[kind];
+  return { x: (frame % columns) * CELL, y: Math.floor(frame / columns) * CELL * rows };
 }
 
 /**
- * How many game pixels one 128 px cell covers. Friends: a 34 px tall figure fills the bottom two thirds of a
- * 52 px cell. Mutants and bosses scale with their hitbox so the art can overhang it a little.
+ * How many game pixels one 128 px cell covers (its width; a tall cell is `rows` times that tall). Friends: a
+ * 34 px tall figure fills the bottom two thirds of a 52 px cell. Mutants and bosses scale with their hitbox so
+ * the art can overhang it a little.
  */
 export const PLAYER_CELL = 52;
-export function enemyCell(w: number, h: number, boss: boolean): number {
-  return Math.round(Math.max(w, h) * (boss ? 1.5 : 1.8));
+export function enemyCell(w: number, h: number, boss: boolean, rows = 1): number {
+  return Math.round(Math.max(w, h / rows) * (boss ? 1.5 : 1.8));
 }
 
 /** Feet sit this many cell pixels above the bottom edge (the template's floor guide). */

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { updateEnemy } from './ai';
 import { createAutopilot } from './autopilot';
-import { damageEnemy, hurtPlayer, killEnemy, updateBullets, updateBurn, updateZones } from './combat';
+import {
+  damageEnemy,
+  hurtPlayer,
+  inWeakspot,
+  killEnemy,
+  updateBullets,
+  updateBurn,
+  updateZones,
+} from './combat';
 import {
   FLOOR_Y,
   JABUTI_TURN_DELAY,
@@ -12,12 +20,21 @@ import {
   VIEW_WIDTH,
 } from './constants';
 import { BOSS_CONTACT_DAMAGE, BOSS_MOVE_DAMAGE, contactDamage, formatHearts, QUARTERS } from './damage';
-import { ENEMIES } from './enemies';
+import { ENEMIES, hasTrait, isAirborne } from './enemies';
 import { claim, makePool } from './pools';
-import { cheatWin, drainEvents, lastWonLock, stageProgress, stepGame } from './simulation';
+import { capped, cheatWin, drainEvents, lastWonLock, stageProgress, stepGame } from './simulation';
 import { STAGE_COUNT, STAGES, stageDistance, stageMarkers } from './stages';
 import { input, makeGame, playing, run } from './testHelpers';
-import type { BossMoveId, Enemy, GameEvent, GameState, HordeBossId } from './types';
+import type {
+  BossMoveId,
+  Enemy,
+  EnemyKind,
+  EnemySpec,
+  GameEvent,
+  GameState,
+  HordeBossId,
+  Segment,
+} from './types';
 import { effectiveWeapon, playerWeapon, WEAPONS } from './weapons';
 import {
   addZone,
@@ -840,5 +857,106 @@ describe('boss introduction', () => {
     run(s, 1);
     stepGame(s, input({ dashPressed: true }));
     expect(s.phase).toBe('playing');
+  });
+});
+
+describe('mutant classification', () => {
+  it('sorts the mutants by tier, movement, role and traits (expansion spec §2)', () => {
+    const row = (k: EnemyKind) => {
+      const { tier, movement, role, traits } = ENEMIES[k];
+      return [tier, movement, role, traits];
+    };
+    expect(row('piacava')).toEqual(['swarmer', 'walker', 'melee', []]);
+    expect(row('tatubotijao')).toEqual(['elite', 'walker', 'charger', ['armored', 'explosive']]);
+    expect(row('jacarecaixa')).toEqual(['elite', 'walker', 'tank', ['steady', 'weakspot']]);
+    expect(row('desentupiranha')).toEqual(['standard', 'burrower', 'melee', ['stealth']]);
+  });
+
+  it('fliers, perches and hangers count as airborne', () => {
+    for (const m of ['flier', 'perched', 'hanger'] as const) expect(isAirborne(m)).toBe(true);
+    for (const m of ['walker', 'hopper', 'burrower'] as const) expect(isAirborne(m)).toBe(false);
+  });
+});
+
+/** Runs `body` with mutant `kind`'s spec temporarily patched. */
+function withSpec(kind: EnemyKind, patch: Partial<EnemySpec>, body: () => void) {
+  const spec = ENEMIES[kind];
+  const saved = { ...spec };
+  Object.assign(spec, patch);
+  try {
+    body();
+  } finally {
+    Object.assign(spec, saved);
+  }
+}
+
+describe('wave caps', () => {
+  it('a swarmer comes in a full pack, an elite alone', () => {
+    const packOf = (kind: EnemyKind) => {
+      const s = playing(makeGame());
+      const push: Segment = {
+        kind: 'push',
+        length: 9999,
+        every: 99,
+        cap: 20,
+        pool: [kind],
+        groupSize: [4, 4],
+        crateAt: null,
+      };
+      s.stage = { ...s.stage, segments: [push] };
+      s.segIndex = 0;
+      s.spawnTimer = 0;
+      s.player.invuln = 1;
+      stepGame(s, input());
+      return s.enemies.filter((e) => e.active && e.kind === kind).length;
+    };
+    expect(packOf('chineloquero')).toBe(4);
+    expect(packOf('motomelo')).toBe(2);
+    expect(packOf('pneuanta')).toBe(1);
+  });
+
+  it('allow one tall and one support mutant alive at a time', () => {
+    const s = playing(makeGame());
+    withSpec('piacava', { traits: ['tall'] }, () =>
+      withSpec('micadeira', { role: 'support' }, () => {
+        expect(capped(s, 'piacava')).toBe(false);
+        spawnEnemy(s, 'piacava', s.cameraX + 200);
+        expect(capped(s, 'piacava')).toBe(true);
+        expect(capped(s, 'micadeira')).toBe(false);
+        spawnEnemy(s, 'micadeira', s.cameraX + 260);
+        expect(capped(s, 'micadeira')).toBe(true);
+        expect(capped(s, 'chineloquero')).toBe(false);
+      }),
+    );
+  });
+
+  it('hold back a second tall mutant until the first dies, and the lock waits for it', () => {
+    const s = playing(makeGame());
+    withSpec('piacava', { traits: ['tall'] }, () => {
+      const first = spawnEnemy(s, 'piacava', s.cameraX + 200);
+      s.spawnQueue.push({ kind: 'piacava', fromLeft: false, delay: 0 });
+      s.player.invuln = 1;
+      stepGame(s, input());
+      expect(s.spawnQueue).toHaveLength(1);
+      first.active = false;
+      stepGame(s, input());
+      expect(s.spawnQueue).toHaveLength(0);
+      expect(s.enemies.filter((e) => e.active && e.kind === 'piacava')).toHaveLength(1);
+    });
+  });
+});
+
+describe('tall weak spot', () => {
+  it('only the top third of a tall weak-spot mutant counts', () => {
+    const s = playing(makeGame());
+    withSpec('piacava', { traits: ['tall', 'weakspot'] }, () => {
+      const e = spawnEnemy(s, 'piacava', s.cameraX + 200);
+      expect(inWeakspot(e, e.y - e.h * 0.9)).toBe(true);
+      expect(inWeakspot(e, e.y - e.h * 0.3)).toBe(false);
+      expect(inWeakspot(e, undefined)).toBe(false);
+    });
+    const plain = spawnEnemy(s, 'chineloquero', s.cameraX + 260);
+    expect(inWeakspot(plain, plain.y - plain.h * 0.9)).toBe(false);
+    expect(hasTrait('chineloquero', 'tall')).toBe(false);
   });
 });

@@ -26,6 +26,7 @@ import {
   PICKUP_SHEET,
   type SheetKey,
   sheetPath,
+  sheetRows,
   sheetSize,
 } from './sheets';
 
@@ -66,7 +67,7 @@ export function keyedCanvas(img: CanvasImageSource, width: number, height: numbe
 }
 
 export function proceduralSheet(key: SheetKey): HTMLCanvasElement {
-  const { width, height } = sheetSize(key.kind);
+  const { width, height } = sheetSize(key.kind, sheetRows(key));
   const c = makeCanvas(width, height);
   const ctx = c.getContext('2d');
   if (!ctx) return c;
@@ -81,11 +82,13 @@ export function proceduralSheet(key: SheetKey): HTMLCanvasElement {
  * fallback; cells it leaves empty or doesn't reach (an older, shorter sheet) keep the procedural art.
  */
 function mergedSheet(key: SheetKey, img: HTMLImageElement): HTMLCanvasElement {
+  const rows = sheetRows(key);
   return overlayCells(
     proceduralSheet(key),
     img,
-    FRAMES[key.kind].map((_, frame) => cellOrigin(key.kind, frame)),
+    FRAMES[key.kind].map((_, frame) => cellOrigin(key.kind, frame, rows)),
     (frame) => drawnFacingLeft(key, frame),
+    CELL * rows,
   );
 }
 
@@ -109,6 +112,7 @@ function overlayCells(
   img: HTMLImageElement,
   cells: { x: number; y: number }[],
   mirrored: (frame: number) => boolean = () => false,
+  cellH = CELL,
 ): HTMLCanvasElement {
   const ctx = base.getContext('2d');
   if (!ctx) return base;
@@ -116,19 +120,19 @@ function overlayCells(
   const read = custom.getContext('2d', { willReadFrequently: true });
   for (let frame = 0; frame < cells.length; frame++) {
     const { x, y } = cells[frame];
-    if (x + CELL > custom.width || y + CELL > custom.height) continue;
-    const pixels = read?.getImageData(x, y, CELL, CELL).data;
+    if (x + CELL > custom.width || y + cellH > custom.height) continue;
+    const pixels = read?.getImageData(x, y, CELL, cellH).data;
     let painted = false;
     if (pixels) for (let i = 3; i < pixels.length && !painted; i += 4) painted = pixels[i] > 0;
     if (!painted) continue;
-    ctx.clearRect(x, y, CELL, CELL);
+    ctx.clearRect(x, y, CELL, cellH);
     if (mirrored(frame)) {
       ctx.save();
       ctx.translate(x * 2 + CELL, 0);
       ctx.scale(-1, 1);
-      ctx.drawImage(custom, x, y, CELL, CELL, x, y, CELL, CELL);
+      ctx.drawImage(custom, x, y, CELL, cellH, x, y, CELL, cellH);
       ctx.restore();
-    } else ctx.drawImage(custom, x, y, CELL, CELL, x, y, CELL, CELL);
+    } else ctx.drawImage(custom, x, y, CELL, cellH, x, y, CELL, cellH);
   }
   return base;
 }
@@ -143,8 +147,11 @@ export class SpriteBank {
     const { canvas } = this.get(key);
     const cached = this.palettes.get(canvas);
     if (cached) return cached;
-    const { x, y } = cellOrigin(key.kind, 0);
-    const pixels = canvas.getContext('2d', { willReadFrequently: true })?.getImageData(x, y, CELL, CELL).data;
+    const rows = sheetRows(key);
+    const { x, y } = cellOrigin(key.kind, 0, rows);
+    const pixels = canvas
+      .getContext('2d', { willReadFrequently: true })
+      ?.getImageData(x, y, CELL, CELL * rows).data;
     const colors = pixels ? dominantColors(pixels) : [];
     this.palettes.set(canvas, colors);
     return colors;
@@ -154,7 +161,7 @@ export class SpriteBank {
     return this.resolve(
       sheetPath(key),
       () => {
-        const { width, height } = sheetSize(key.kind);
+        const { width, height } = sheetSize(key.kind, sheetRows(key));
         return { width, height, fallback: () => proceduralSheet(key) };
       },
       (img) => mergedSheet(key, img),

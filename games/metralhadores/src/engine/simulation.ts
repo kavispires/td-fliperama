@@ -43,7 +43,7 @@ import {
   VIEW_WIDTH,
 } from './constants';
 import { contactDamage, QUARTERS } from './damage';
-import { ENEMIES } from './enemies';
+import { ENEMIES, hasTrait, isAirborne } from './enemies';
 import { pick, random, randomInt, randomRange } from './prng';
 import { FINAL_STAGE, hordeStage, STAGES, stageDistance } from './stages';
 import type {
@@ -134,6 +134,7 @@ export function createGame(config: GameConfig): GameState {
     spawnTimer: 0,
     waveIndex: 0,
     waveTimer: 0,
+    spawnQueue: [],
     crateSpawned: false,
     tonicAllowed: !!config.tonicBottle && !config.horde,
     tonicDropped: false,
@@ -235,7 +236,8 @@ function nextSegment(s: GameState): void {
 
 /** Where a newly spawned mutant appears: just off-screen (ahead mostly), or inside the view for perches & puddles. */
 function spawnX(s: GameState, kind: EnemyKind, fromLeft: boolean, i: number): number {
-  const stationary = kind === 'tucachuveiro' || kind === 'desentupiranha' || kind === 'samambacuri';
+  const { movement } = ENEMIES[kind];
+  const stationary = movement === 'perched' || movement === 'burrower' || movement === 'hanger';
   if (s.locked && stationary) return insideViewX(s, 70);
   if (stationary) return s.cameraX + VIEW_WIDTH + 30 + i * 40;
   return fromLeft ? s.cameraX - 20 - i * 24 : s.cameraX + VIEW_WIDTH + 20 + i * 24;
@@ -248,19 +250,53 @@ function spawnOne(s: GameState, kind: EnemyKind, fromLeft: boolean, i: number): 
   return e;
 }
 
+/** Seconds between elite chargers of one ambush wave. */
+const CHARGER_STAGGER = 0.8;
+
+/** At most one tall mutant and one support mutant alive at a time (spec §2). */
+export function capped(s: GameState, kind: EnemyKind): boolean {
+  const tall = hasTrait(kind, 'tall');
+  const support = ENEMIES[kind].role === 'support';
+  if (!tall && !support) return false;
+  return s.enemies.some((e) => {
+    if (!e.active || e.boss) return false;
+    const other = e.kind as EnemyKind;
+    return (tall && hasTrait(other, 'tall')) || (support && ENEMIES[other].role === 'support');
+  });
+}
+
+/** Lets waiting mutants in once their delay is up and nothing caps them. */
+function releaseQueue(s: GameState, dt: number): void {
+  for (let i = 0; i < s.spawnQueue.length; i++) {
+    const q = s.spawnQueue[i];
+    q.delay -= dt;
+    if (q.delay > 0 || capped(s, q.kind)) continue;
+    spawnOne(s, q.kind, q.fromLeft, 0);
+    s.spawnQueue.splice(i--, 1);
+  }
+}
+
 function updateTimeline(s: GameState, dt: number): void {
   const seg = s.stage.segments[s.segIndex];
   if (!seg) return;
   s.segTimer += dt;
+  releaseQueue(s, dt);
   if (seg.kind === 'push') {
     s.spawnTimer -= dt;
     if (s.spawnTimer <= 0 && aliveMutants(s) < seg.cap) {
       const size = seg.groupSize[0] + randomInt(s, seg.groupSize[1] - seg.groupSize[0] + 1);
-      const kind = pick(s, seg.pool);
-      const fromLeft = random(s) < 0.18 && !ENEMIES[kind].isFlier;
-      const count = ENEMIES[kind].elite ? 1 : kind === 'piacava' ? size : Math.min(2, size);
-      for (let i = 0; i < count; i++) spawnOne(s, kind, fromLeft, i);
-      if (!s.stage.horde && kind !== 'piacava' && random(s) < 0.5) spawnOne(s, 'piacava', fromLeft, count);
+      let kind = pick(s, seg.pool);
+      if (capped(s, kind)) {
+        const open = seg.pool.filter((k) => !capped(s, k));
+        kind = open.length ? pick(s, open) : kind;
+      }
+      if (!capped(s, kind)) {
+        const { tier, movement } = ENEMIES[kind];
+        const fromLeft = random(s) < 0.18 && !isAirborne(movement);
+        const count = tier === 'elite' ? 1 : tier === 'swarmer' ? size : Math.min(2, size);
+        for (let i = 0; i < count && !capped(s, kind); i++) spawnOne(s, kind, fromLeft, i);
+        if (!s.stage.horde && kind !== 'piacava' && random(s) < 0.5) spawnOne(s, 'piacava', fromLeft, count);
+      }
       s.spawnTimer = seg.every * randomRange(s, 0.75, 1.25);
     }
     const start = s.segEndX - seg.length;
@@ -280,16 +316,22 @@ function updateTimeline(s: GameState, dt: number): void {
     if (s.waveIndex < seg.waves.length && (s.waveTimer <= 0 || aliveMutants(s) <= 2)) {
       let side = s.waveIndex % 2 === 0;
       let i = 0;
+      let chargers = 0;
       for (const entry of seg.waves[s.waveIndex]) {
+        const { tier, role } = ENEMIES[entry.kind];
         for (let n = 0; n < entry.count; n++) {
-          spawnOne(s, entry.kind, side, i++);
+          // Elite chargers never burst in on the same tick; a second tall or support mutant waits its turn.
+          const stagger = tier === 'elite' && role === 'charger' ? chargers++ : 0;
+          if (stagger > 0 || capped(s, entry.kind))
+            s.spawnQueue.push({ kind: entry.kind, fromLeft: side, delay: stagger * CHARGER_STAGGER });
+          else spawnOne(s, entry.kind, side, i++);
           side = !side;
         }
       }
       s.waveIndex += 1;
       s.waveTimer = 9;
     }
-    if (s.waveIndex >= seg.waves.length && aliveMutants(s) === 0) {
+    if (s.waveIndex >= seg.waves.length && aliveMutants(s) === 0 && s.spawnQueue.length === 0) {
       s.goArrow = 3;
       emit(s, { type: 'go' });
       if (!s.stage.horde) {

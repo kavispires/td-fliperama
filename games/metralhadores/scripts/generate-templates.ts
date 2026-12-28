@@ -15,7 +15,7 @@ import type { BossId, EnemyKind } from '../src/engine/types';
 import { MAP_SIZE, paintMapScenery } from '../src/renderer/mapScenery';
 import type { Ctx2D } from '../src/renderer/procedural';
 import { paintGunSheet, paintPickupSheet } from '../src/renderer/procedural';
-import { GUN_SHEET, PICKUP_SHEET, type SheetKey, sheetSize } from '../src/renderer/sheets';
+import { GUN_SHEET, PICKUP_SHEET, type SheetKey, sheetRows, sheetSize } from '../src/renderer/sheets';
 import {
   paintGhost,
   paintGunTemplate,
@@ -35,7 +35,7 @@ const keys: SheetKey[] = [
 ];
 
 for (const key of keys) {
-  const { width, height } = sheetSize(key.kind);
+  const { width, height } = sheetSize(key.kind, sheetRows(key));
   const ghost = createCanvas(width, height);
   paintGhost(ghost.getContext('2d') as unknown as Ctx2D, key);
   const canvas = createCanvas(width, height);

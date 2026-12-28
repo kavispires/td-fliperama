@@ -14,15 +14,25 @@ import {
   TROPHY_MUTANTS,
   trophyKnown,
 } from '../engine/progress';
-import type { BossId, EnemyKind, SaveData } from '../engine/types';
+import type { BossId, EnemyKind, EnemySpec, SaveData } from '../engine/types';
 import { foeInfo, foeName } from '../i18n/content';
-import { metralhadoresText } from '../i18n/text';
+import { type MetralhadoresText, metralhadoresText } from '../i18n/text';
 import { foeArt } from './foes';
 import { SheetCell } from './SheetCell';
 
 const isBoss = (foe: Foe): foe is BossId => foe in BOSSES;
 
 /** Bars compare a mutant with the other mutants and a boss with the other bosses. */
+/** A mutant's tier (unless standard), how it moves, its role and its traits, as tags. */
+function mutantBadges(spec: EnemySpec, t: MetralhadoresText['trophies']['badges']): string[] {
+  return [
+    ...(spec.tier === 'standard' ? [] : [t.tier[spec.tier]]),
+    t.movement[spec.movement],
+    t.role[spec.role],
+    ...spec.traits.map((trait) => t.trait[trait]),
+  ];
+}
+
 const MAX = {
   mutant: {
     hp: Math.max(...TROPHY_MUTANTS.map((k) => ENEMIES[k].hp)),
@@ -135,11 +145,7 @@ function FoeDetails({
   const max = boss ? MAX.boss : MAX.mutant;
   const tags = boss
     ? [foe === 'yvolanda' ? t.finalBoss : t.miniBoss]
-    : [
-        ENEMIES[foe as EnemyKind].elite && t.elite,
-        ENEMIES[foe as EnemyKind].isFlier && t.flier,
-        ENEMIES[foe as EnemyKind].noKnockback && t.steady,
-      ].filter((tag): tag is string => !!tag);
+    : mutantBadges(ENEMIES[foe as EnemyKind], t.badges);
   return (
     <aside
       aria-label={foeName(language, foe)}

@@ -27,6 +27,7 @@ import {
   TONIC_HP,
   TONIC_MAX,
   VIEW_WIDTH,
+  WEAKSPOT_MULT,
 } from './constants';
 import { ENEMIES } from './enemies';
 import { random } from './prng';
@@ -54,6 +55,8 @@ export type DamageOptions = {
   burnDps?: number;
   /** Killed by a Tatu-Botijão blast: a dying Tatu chains with a short stagger. */
   byTatu?: boolean;
+  /** Where a direct shot struck (world y): a tall mutant's `weakspot` is its top third. */
+  hitY?: number;
 };
 
 export type DamageResult = 'blocked' | 'hit' | 'killed';
@@ -69,6 +72,13 @@ function shieldBlocks(e: Enemy, opts: DamageOptions): boolean {
   return Math.sign(opts.fromX - e.x) === e.facing;
 }
 
+/** A direct shot into the top third of a tall mutant with a weak spot (Torre-Macaco's sparking insulators). */
+export function inWeakspot(e: Enemy, hitY: number | undefined): boolean {
+  if (e.boss || hitY === undefined) return false;
+  const { traits } = ENEMIES[e.kind as EnemyKind];
+  return traits.includes('tall') && traits.includes('weakspot') && hitY <= e.y - (e.h * 2) / 3;
+}
+
 export function damageEnemy(s: GameState, e: Enemy, amount: number, opts: DamageOptions): DamageResult {
   if (!e.active || e.hp <= 0 || e.invuln > 0) return 'blocked';
   if (shieldBlocks(e, opts)) {
@@ -77,8 +87,9 @@ export function damageEnemy(s: GameState, e: Enemy, amount: number, opts: Damage
   }
   let dmg = amount;
   if (e.armored && !opts.armorPiercing) dmg *= 0.5;
-  // Jacaré-Caixa's open mouth is its weak spot (spec §6B).
+  // Jacaré-Caixa's open mouth is its weak spot (spec §6B); a tall mutant's is the top third of its body.
   if (e.kind === 'jacarecaixa' && (e.state === 'telegraph' || e.state === 'attack')) dmg *= 2;
+  else if (inWeakspot(e, opts.hitY)) dmg *= WEAKSPOT_MULT;
   const before = e.hp;
   e.hp -= dmg;
   e.hitFlash = 0.08;
@@ -90,7 +101,7 @@ export function damageEnemy(s: GameState, e: Enemy, amount: number, opts: Damage
   const knock = opts.knockback ?? 0;
   const spec = e.boss ? null : ENEMIES[e.kind as EnemyKind];
   const lunging = e.kind === 'motomelo' && e.state === 'attack';
-  if (knock > 0 && spec && !spec.noKnockback && !lunging)
+  if (knock > 0 && spec && !spec.traits.includes('steady') && !lunging)
     e.x += Math.sign(e.x - opts.fromX || 1) * knock * 0.06;
   if (e.hp <= 0) {
     killEnemy(s, e, opts.byTatu ?? false);
@@ -146,7 +157,7 @@ export function killEnemy(s: GameState, e: Enemy, byTatu = false, silent = false
     kind: e.kind,
     goo: spec.gooColor,
     gibs: spec.gibKinds,
-    elite: e.boss || (!e.boss && !!ENEMIES[e.kind as EnemyKind].elite),
+    elite: e.boss || ENEMIES[e.kind as EnemyKind].tier === 'elite',
     boss: e.boss,
     size: Math.max(e.w, e.h),
     multi: multiKills(s),
@@ -175,7 +186,7 @@ export function killEnemy(s: GameState, e: Enemy, byTatu = false, silent = false
     }
   }
   if (e.boss) bossDefeated(s, e);
-  else if (ENEMIES[e.kind as EnemyKind].elite && random(s) < ELITE_HEART_DROP)
+  else if (ENEMIES[e.kind as EnemyKind].tier === 'elite' && random(s) < ELITE_HEART_DROP)
     dropPickup(s, 'health', e.x, centerY(e));
 }
 
@@ -277,6 +288,7 @@ function playerBulletHits(s: GameState, b: Bullet): boolean {
       knockback: b.knockback,
       burn: b.burn,
       burnDps: b.burnDps,
+      hitY: b.y,
     });
     if (result === 'blocked') return true;
     if (b.ricochets > 0) {

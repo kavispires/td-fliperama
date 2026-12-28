@@ -23,13 +23,15 @@ import {
   PICKUP_SHEET,
   PLAYER_CELL,
   type SheetKey,
+  sheetRows,
   sheetSize,
 } from './sheets';
 
 function hitbox(key: SheetKey): { w: number; h: number; cell: number } {
   if (key.kind === 'player') return { w: PLAYER_WIDTH, h: PLAYER_HEIGHT, cell: PLAYER_CELL };
   const spec = key.kind === 'enemy' ? ENEMIES[key.id] : BOSSES[key.id];
-  return { w: spec.width, h: spec.height, cell: enemyCell(spec.width, spec.height, key.kind === 'boss') };
+  const cell = enemyCell(spec.width, spec.height, key.kind === 'boss', sheetRows(key));
+  return { w: spec.width, h: spec.height, cell };
 }
 
 /** Logical px the HUD covers at the top (hearts, bombs, score) and bottom (boss bar). */
@@ -50,30 +52,32 @@ export function paintGhost(ctx: Ctx2D, key: SheetKey) {
 
 /** A labeled guide over `ghost`, a canvas holding `paintGhost`'s output for the same key. */
 export function paintTemplate(ctx: Ctx2D, key: SheetKey, ghost: CanvasImageSource) {
-  const { width, height } = sheetSize(key.kind);
+  const rows = sheetRows(key);
+  const cellH = CELL * rows;
+  const { width, height } = sheetSize(key.kind, rows);
   ctx.fillStyle = '#FF00FF';
   ctx.fillRect(0, 0, width, height);
   ctx.save();
   ctx.globalAlpha = 0.3;
   FRAMES[key.kind].forEach((_, i) => {
-    const { x, y } = cellOrigin(key.kind, i);
+    const { x, y } = cellOrigin(key.kind, i, rows);
     ctx.save();
     if (drawnFacingLeft(key, i)) {
       ctx.translate(x * 2 + CELL, 0);
       ctx.scale(-1, 1);
     }
-    ctx.drawImage(ghost, x, y, CELL, CELL, x, y, CELL, CELL);
+    ctx.drawImage(ghost, x, y, CELL, cellH, x, y, CELL, cellH);
     ctx.restore();
   });
   ctx.restore();
   const box = hitbox(key);
   const scale = CELL / box.cell;
-  const floor = CELL - FOOT_PAD;
+  const floor = cellH - FOOT_PAD;
   FRAMES[key.kind].forEach((frame, i) => {
-    const { x: x0, y: y0 } = cellOrigin(key.kind, i);
+    const { x: x0, y: y0 } = cellOrigin(key.kind, i, rows);
     ctx.strokeStyle = '#a000a0';
     ctx.lineWidth = 1;
-    ctx.strokeRect(x0 + 0.5, y0 + 0.5, CELL - 1, CELL - 1);
+    ctx.strokeRect(x0 + 0.5, y0 + 0.5, CELL - 1, cellH - 1);
     const portrait = frame === 'portrait' || frame === 'portrait_sad';
     // Portraits fill their cell freely; lying-down frames have no standing hitbox.
     const flat = frame === 'down' || frame === 'remains';

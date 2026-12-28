@@ -152,14 +152,39 @@ export type EnemySpec = {
   speed: number;
   width: number;
   height: number;
-  isFlier?: boolean;
-  /** Elites trigger hit-stop and bigger goo. */
-  elite?: boolean;
-  noKnockback?: boolean;
+  /** Elites trigger hit-stop, bigger goo, a health bar and the odd heart; swarmers come in full packs. */
+  tier: EnemyTier;
+  movement: EnemyMovement;
+  role: EnemyRole;
+  traits: readonly EnemyTrait[];
+  /** Where stages draw it from (see `expansion_spec.md` §2). */
+  pool: EnemyPool;
+  /** Sprite cells are this many 128 px squares tall (tall mutants); default 1. */
+  cellRows?: 1 | 2 | 3;
   gooColor: string;
   gibKinds: readonly string[];
   score: number;
 };
+
+export type EnemyTier = 'swarmer' | 'standard' | 'elite';
+export type EnemyMovement = 'walker' | 'hopper' | 'flier' | 'perched' | 'burrower' | 'hanger';
+export type EnemyRole = 'melee' | 'charger' | 'ranged' | 'controller' | 'tank' | 'support';
+/**
+ * `steady`: no knockback; `shielded`: blocks front shots; `armored`: half damage while tucked; `explosive`:
+ * bursts on death; `splitter`: splits on death; `stealth`: untargetable while hidden; `weakspot`: a 2× zone;
+ * `tall`: a multi-cell silhouette (one alive at a time); `teleporter`: blinks around the arena.
+ */
+export type EnemyTrait =
+  | 'steady'
+  | 'shielded'
+  | 'armored'
+  | 'explosive'
+  | 'splitter'
+  | 'stealth'
+  | 'weakspot'
+  | 'tall'
+  | 'teleporter';
+export type EnemyPool = 'core' | 'odd' | 'even' | 'exclusive' | 'tall' | 'summon';
 
 export type BossSpec = {
   id: BossId;
@@ -527,6 +552,8 @@ export type GameState = {
   spawnTimer: number;
   waveIndex: number;
   waveTimer: number;
+  /** Mutants waiting to join: a tall or support one while another is alive, or a staggered elite charger. */
+  spawnQueue: { kind: EnemyKind; fromLeft: boolean; delay: number }[];
   crateSpawned: boolean;
   /** A Biotônico bottle is still to appear this run. */
   /** This run may drop a bottle (see `GameConfig.tonicBottle`), and whether it already has. */

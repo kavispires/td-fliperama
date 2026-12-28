@@ -9,6 +9,7 @@ import {
   PICKUP_FRAME,
   PLAYER_FRAME,
   type PlayerFrame,
+  sheetRows,
 } from '../renderer/sheets';
 import { SpriteBank } from '../renderer/spriteBank';
 
@@ -34,8 +35,11 @@ function paint(ctx: CanvasRenderingContext2D, art: CellArt) {
         ? ({ kind: 'boss', id: art.id } as const)
         : ({ kind: 'enemy', id: art.id } as const);
   const frame = art.kind === 'friend' ? PLAYER_FRAME[art.frame] : MONSTER_FRAME[art.frame ?? 'portrait'];
-  const { x, y } = cellOrigin(key.kind, frame);
-  ctx.drawImage(bank.get(key).canvas, x, y, CELL, CELL, 0, 0, CELL, CELL);
+  // A tall mutant's cell is fitted into the square, centred.
+  const rows = sheetRows(key);
+  const { x, y } = cellOrigin(key.kind, frame, rows);
+  const w = CELL / rows;
+  ctx.drawImage(bank.get(key).canvas, x, y, CELL, CELL * rows, (CELL - w) / 2, 0, w, CELL);
 }
 
 export function SheetCell({
