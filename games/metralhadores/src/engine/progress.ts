@@ -4,12 +4,20 @@ import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
 import { rosterOrder as sharedRosterOrder } from '@shared/rosterOrder';
 import { BOSSES } from './bosses';
 import { ALL_CHARACTER_IDS, CHARACTERS, charactersFor, EXTENDED_CHARACTER_IDS, STARTER } from './characters';
-import { TONIC_MAX } from './constants';
+import { TONIC_CHECKPOINTS, TONIC_GIFT_KILLS, TONIC_MAX } from './constants';
 import { QUARTERS } from './damage';
 import { ENEMIES, REGULAR_ENEMIES } from './enemies';
 import { shuffle } from './prng';
 import { FINAL_STAGE, STAGES, stageRoster } from './stages';
-import type { BossId, CharacterId, EnemyKind, HeroStats, HordeBossId, SaveData } from './types';
+import type {
+  BossId,
+  CharacterId,
+  EnemyKind,
+  HeroStats,
+  HordeBossId,
+  SaveData,
+  TonicProgress,
+} from './types';
 
 /** The stages' built-in cage order (Stages 1–8). */
 const DEFAULT_ORDER = STAGES.flatMap((stage) => (stage.rescues ? [stage.rescues] : []));
@@ -80,6 +88,7 @@ export function emptySave(mode: RosterMode = 'classic'): SaveData {
     tonicsTaken: [],
     kills: {},
     heroStats: {},
+    tonicProgress: {},
     debuts: {},
   };
 }
@@ -137,6 +146,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     tonicsTaken: sanitizeTonics(data.tonicsTaken),
     kills: sanitizeKills(data.kills, cleared),
     heroStats: sanitizeHeroStats(data.heroStats),
+    tonicProgress: sanitizeTonicProgress(data.tonicProgress, data.heroStats),
     debuts: sanitizeDebuts(data.debuts, data.heroStats),
   };
 }
@@ -299,20 +309,86 @@ function sanitizeTonics(raw: unknown): string[] {
     if (typeof key !== 'string' || kept.includes(key)) continue;
     const [id, stage] = key.split(':');
     if (!isCharacter(id) || !isStage(Number(stage)) || stage !== String(Number(stage))) continue;
-    if (tonicLevel({ tonicsTaken: kept }, id) < TONIC_MAX) kept.push(key);
+    if (bottlesKept(kept, id) < TONIC_MAX) kept.push(key);
   }
   return kept;
 }
 
-/** How many Biotônico bottles a friend has drunk (their boost level, 0..TONIC_MAX). */
-export function tonicLevel(save: Pick<SaveData, 'tonicsTaken'>, id: CharacterId): number {
-  return Math.min(TONIC_MAX, save.tonicsTaken.filter((key) => key.startsWith(`${id}:`)).length);
+const bottlesKept = (tonicsTaken: string[], id: CharacterId) =>
+  tonicsTaken.filter((key) => key.startsWith(`${id}:`)).length;
+
+/**
+ * Keeps valid progress. A save from before this was tracked counts each friend's lifetime kills as campaign
+ * kills (older totals mixed in Trophy Room hordes, close enough), with no ambush toward the next bottle.
+ */
+function sanitizeTonicProgress(raw: unknown, heroStats: unknown): SaveData['tonicProgress'] {
+  const progress: SaveData['tonicProgress'] = {};
+  if (raw && typeof raw === 'object') {
+    for (const [id, value] of Object.entries(raw)) {
+      if (!isCharacter(id) || !value || typeof value !== 'object') continue;
+      const v = value as Partial<Record<keyof TonicProgress, unknown>>;
+      const campaignKills = count(v.campaignKills);
+      progress[id] = {
+        campaignKills,
+        kills: Math.max(campaignKills, count(v.kills)),
+        due: Math.min(TONIC_CHECKPOINTS, count(v.due)),
+      };
+    }
+    return progress;
+  }
+  for (const [id, stats] of Object.entries(sanitizeHeroStats(heroStats)))
+    progress[id as CharacterId] = { campaignKills: stats.kills, kills: stats.kills, due: 0 };
+  return progress;
+}
+
+const noProgress: TonicProgress = { campaignKills: 0, kills: 0, due: 0 };
+
+/** A friend's progress toward their next Biotônico. */
+export function tonicProgress(save: Pick<SaveData, 'tonicProgress'>, id: CharacterId): TonicProgress {
+  return save.tonicProgress[id] ?? noProgress;
 }
 
 /**
- * A stage offers each friend one bottle until they're maxed out, except the stage they debuted on (a friend's
- * very first run, debut not yet recorded, never has one). Party Mode never offers one (it doesn't touch the
- * real progress), but a friend's earned boost still applies there.
+ * Free bottles a friend has earned by smashing mutants: the first for `TONIC_GIFT_KILLS[0]` campaign kills,
+ * the second for `TONIC_GIFT_KILLS[1]` kills counting Trophy Room hordes too.
+ */
+export function tonicGifts(save: Pick<SaveData, 'tonicProgress'>, id: CharacterId): number {
+  const { campaignKills, kills } = tonicProgress(save, id);
+  return (campaignKills >= TONIC_GIFT_KILLS[0] ? 1 : 0) + (kills >= TONIC_GIFT_KILLS[1] ? 1 : 0);
+}
+
+/** A friend's Biotônico level (0..TONIC_MAX): bottles kept plus bottles gifted. */
+export function tonicLevel(save: Pick<SaveData, 'tonicsTaken' | 'tonicProgress'>, id: CharacterId): number {
+  return Math.min(TONIC_MAX, bottlesKept(save.tonicsTaken, id) + tonicGifts(save, id));
+}
+
+/** Adds a run's kills toward `id`'s free bottles (`campaign`: not a Trophy Room horde). Party Mode doesn't count. */
+export function addTonicKills(save: SaveData, id: CharacterId, kills: number, campaign: boolean): SaveData {
+  if (save.unlockAllPartyMode || kills <= 0) return save;
+  const before = tonicProgress(save, id);
+  const next = {
+    ...before,
+    campaignKills: before.campaignKills + (campaign ? kills : 0),
+    kills: before.kills + kills,
+  };
+  return { ...save, tonicProgress: { ...save.tonicProgress, [id]: next } };
+}
+
+/** Stores the ambushes `id` has won since their last bottle dropped (0 right after one drops). */
+export function setTonicDue(save: SaveData, id: CharacterId, due: number): SaveData {
+  if (save.unlockAllPartyMode) return save;
+  const value = Math.max(0, Math.min(TONIC_CHECKPOINTS, Math.floor(due)));
+  return {
+    ...save,
+    tonicProgress: { ...save.tonicProgress, [id]: { ...tonicProgress(save, id), due: value } },
+  };
+}
+
+/**
+ * A stage may drop each friend one bottle until they're maxed out, except the stage they debuted on (a friend's
+ * very first run, debut not yet recorded, never has one). The engine drops it once they've won enough ambushes
+ * (`TONIC_CHECKPOINTS`). Party Mode never offers one (it doesn't touch the real progress), but a friend's earned
+ * boost still applies there.
  */
 export function tonicBottle(save: SaveData, id: CharacterId, stage: number): boolean {
   const debut = save.debuts[id];

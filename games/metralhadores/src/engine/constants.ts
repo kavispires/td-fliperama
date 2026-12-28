@@ -69,12 +69,16 @@ export const ELITE_HEART_DROP = 0.2;
 export const QUEIJINHO_SHIELD = 2;
 
 /**
- * Biotônico Fontoura: one bottle per stage per friend, up to `TONIC_MAX` for the whole campaign. Each level
- * adds a heart plus that friend's own upgrade (`TONIC_UPGRADES`). The bottle shows up at `TONIC_AT` of the
- * first push and never fades.
+ * Biotônico Fontoura: up to `TONIC_MAX` levels per friend for the whole campaign. Each level adds a heart plus
+ * that friend's own upgrade (`TONIC_UPGRADES`). A bottle drops at `TONIC_AT` of the walk after every
+ * `TONIC_CHECKPOINTS` ambushes the friend wins (counted across runs), never during or after the last ambush,
+ * and never fades; it's kept for good by clearing the stage. `TONIC_GIFT_KILLS` hands out free levels:
+ * campaign kills for the first gift, campaign plus Trophy Room kills for the second (about 2 and 5 stages).
  */
 export const TONIC_MAX = 3;
-export const TONIC_AT = 0.6;
+export const TONIC_AT = 0.5;
+export const TONIC_CHECKPOINTS = 2;
+export const TONIC_GIFT_KILLS = [350, 850] as const;
 export const CAGE_HP = 40;
 /** The birdcage hangs on a chain: its box (world px) above the floor, centred on `cage.x`. */
 export const CAGE_WIDTH = 30;
@@ -94,6 +98,9 @@ export const MAX_PICKUPS = 10;
 
 // --- Phases -----------------------------------------------------------------------------------------
 export const INTRO_TIME = 1.6;
+/** How long the boss's introduction card holds the action; a dash press skips it after `BOSS_INTRO_MIN`. */
+export const BOSS_INTRO_TIME = 4;
+export const BOSS_INTRO_MIN = 0.8;
 export const RESCUE_TIME = 2.6;
 export const FINALE_TIME = 3.4;
 export const DOWN_TIME = 1.6;

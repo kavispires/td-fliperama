@@ -57,6 +57,22 @@ body {
   }
 }
 
+/* The boss's introduction card slides in from the right while the action holds. */
+.mt-boss-card {
+  animation: mt-boss-in 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+
+@keyframes mt-boss-in {
+  from {
+    opacity: 0;
+    transform: translateX(30%) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .mt-go {
   animation: mt-go 0.5s ease-in-out infinite alternate;
 }
@@ -117,7 +133,8 @@ body {
   }
   .mt-go,
   .mt-pop,
-  .mt-bounce {
+  .mt-bounce,
+  .mt-boss-card {
     animation: none;
   }
 }

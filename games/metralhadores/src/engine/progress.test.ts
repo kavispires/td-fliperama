@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CHARACTER_IDS, CHARACTER_IDS } from './characters';
+import { TONIC_GIFT_KILLS } from './constants';
 import {
   addHeroStats,
   addKills,
+  addTonicKills,
   applyStageClear,
   drinkTonic,
   emptySave,
@@ -18,11 +20,14 @@ import {
   rosterOrder,
   runCharacter,
   sanitizeSave,
+  setTonicDue,
   stageRescue,
   TROPHY_BOSSES,
   TROPHY_MUTANTS,
   tonicBottle,
+  tonicGifts,
   tonicLevel,
+  tonicProgress,
 } from './progress';
 import { createGame } from './simulation';
 import { STAGES } from './stages';
@@ -162,6 +167,55 @@ describe('progress', () => {
       sanitizeSave({ ...save, tonicsTaken: [...save.tonicsTaken, 'kavis:7', 'nobody:1', 'maris:x'] })
         .tonicsTaken,
     ).toEqual(save.tonicsTaken);
+  });
+});
+
+describe('Biotônico gifts and ambush count', () => {
+  const [first, second] = TONIC_GIFT_KILLS;
+
+  it('gifts a bottle for campaign kills, and a second one counting Trophy Room hordes too', () => {
+    let save: SaveData = { ...newSave('kavis', 1), debuts: { kavis: -1 } };
+    save = addTonicKills(save, 'kavis', first - 1, false);
+    expect(tonicGifts(save, 'kavis')).toBe(0);
+    save = addTonicKills(save, 'kavis', first - 1, true);
+    expect(tonicGifts(save, 'kavis')).toBe(0);
+    save = addTonicKills(save, 'kavis', 1, true);
+    expect(tonicGifts(save, 'kavis')).toBe(1);
+    save = addTonicKills(save, 'kavis', second - tonicProgress(save, 'kavis').kills, false);
+    expect(tonicProgress(save, 'kavis')).toEqual({ campaignKills: first, kills: second, due: 0 });
+    expect(tonicGifts(save, 'kavis')).toBe(2);
+    expect(tonicLevel(save, 'kavis')).toBe(2);
+    // Bottles kept and gifts add up, capped at three, in any order.
+    save = drinkTonic(save, 'kavis', 1);
+    expect(tonicLevel(save, 'kavis')).toBe(3);
+    expect(tonicBottle(save, 'kavis', 2)).toBe(false);
+    expect(drinkTonic(save, 'kavis', 2)).toBe(save);
+  });
+
+  it('keeps the ambushes won since the last bottle, and Party Mode touches none of it', () => {
+    let save = setTonicDue(newSave('kavis', 1), 'kavis', 1);
+    expect(tonicProgress(save, 'kavis').due).toBe(1);
+    save = setTonicDue(save, 'kavis', 5);
+    expect(tonicProgress(save, 'kavis').due).toBe(2);
+    expect(tonicProgress(setTonicDue(save, 'kavis', 0), 'kavis').due).toBe(0);
+    const party = { ...save, unlockAllPartyMode: true };
+    expect(setTonicDue(party, 'kavis', 0)).toBe(party);
+    expect(addTonicKills(party, 'kavis', 999, true)).toBe(party);
+  });
+
+  it('an older save counts lifetime kills as campaign kills; a roster reset starts over', () => {
+    const old = sanitizeSave({
+      ...newSave('kavis', 1),
+      tonicProgress: undefined,
+      heroStats: { kavis: { kills: first + 5, damageTaken: 1 } },
+    });
+    expect(old.tonicProgress).toEqual({ kavis: { campaignKills: first + 5, kills: first + 5, due: 0 } });
+    expect(tonicLevel(old, 'kavis')).toBe(1);
+    expect(sanitizeSave({ ...old, tonicProgress: {} }).tonicProgress).toEqual({});
+    expect(
+      sanitizeSave({ ...old, tonicProgress: { kavis: { campaignKills: 9.5, kills: 3, due: 7 }, nobody: {} } })
+        .tonicProgress,
+    ).toEqual({ kavis: { campaignKills: 9, kills: 9, due: 2 } });
   });
 });
 

@@ -1,5 +1,5 @@
 import { useControls } from '@shared/controls';
-import { useTranslation } from '@shared/i18n';
+import { useLanguage, useTranslation } from '@shared/i18n';
 import { ControlBadge } from '@shared/ui/controls';
 import clsx from 'clsx';
 import { Bomb, Heart, Lock, Skull } from 'lucide-react';
@@ -9,8 +9,11 @@ import { CHARACTERS } from '../engine/characters';
 import { formatHearts, QUARTERS } from '../engine/damage';
 import { STAGES, stageMarkers } from '../engine/stages';
 import type { HudSnapshot } from '../engine/types';
+import { foeInfo } from '../i18n/content';
 import { metralhadoresText } from '../i18n/text';
-import { BOMB_BINDING } from './Menus';
+import { foeArt } from './foes';
+import { BOMB_BINDING, DASH_BINDING } from './Menus';
+import { SheetCell } from './SheetCell';
 
 export type Banner = { id: number; text: string; tone: 'stage' | 'alarm' | 'boss' | 'good' | 'bad' };
 
@@ -189,6 +192,39 @@ export function HudOverlay({ hud }: { hud: HudSnapshot | null }) {
       {hud.showGoArrow && (
         <p className="mt-go absolute top-[42%] right-[4%] text-[1.8em] text-accent-bright">{t.go}</p>
       )}
+    </div>
+  );
+}
+
+/** While the action holds for a boss's entrance: who it is, what it's made of and how it fights. */
+export function BossIntroCard({ hud }: { hud: HudSnapshot | null }) {
+  const t = useTranslation(metralhadoresText).hud;
+  const language = useLanguage();
+  const scheme = useControls();
+  if (hud?.phase !== 'boss_intro' || !hud.bossId) return null;
+  const info = foeInfo(language, hud.bossId);
+  return (
+    <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/45 p-[3cqw]">
+      <section
+        aria-live="polite"
+        aria-label={BOSS_NAMES[hud.bossId]}
+        className="mt-boss-card flex max-h-full w-[min(92%,44rem)] items-center gap-[3cqw] overflow-hidden rounded-2xl border-2 border-rose-500/70 bg-ink-soft/95 p-[2.5cqw] text-left shadow-2xl"
+      >
+        <SheetCell art={foeArt(hud.bossId)} className="w-[24cqw] max-w-48 shrink-0" />
+        <div className="flex min-w-0 flex-col gap-[0.8cqw]">
+          <p className="text-[clamp(9px,1.8cqw,14px)] font-bold tracking-[0.25em] text-rose-300 uppercase">
+            {hud.bossId === 'yvolanda' ? t.finalBoss : t.bossIntro}
+          </p>
+          <h2 className="font-display text-[clamp(18px,5cqw,44px)] leading-none font-black text-white">
+            {BOSS_NAMES[hud.bossId]}
+          </h2>
+          <p className="text-[clamp(9px,1.9cqw,15px)] text-amber-200 italic">{info.combo}</p>
+          <p className="text-[clamp(9px,2cqw,16px)] text-white/85">{info.role}</p>
+          <p className="mt-[0.5cqw] inline-flex items-center gap-2 text-[clamp(9px,1.7cqw,13px)] text-white/60">
+            <ControlBadge scheme={scheme}>{DASH_BINDING[scheme][0]}</ControlBadge> {t.skip}
+          </p>
+        </div>
+      </section>
     </div>
   );
 }

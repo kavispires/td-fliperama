@@ -16,6 +16,8 @@ import {
   updateZones,
 } from './combat';
 import {
+  BOSS_INTRO_MIN,
+  BOSS_INTRO_TIME,
   CAGE_HEIGHT,
   CAGE_TOP,
   CAMERA_PUSH_X,
@@ -35,6 +37,7 @@ import {
   RESCUE_TIME,
   START_BOMBS,
   TONIC_AT,
+  TONIC_CHECKPOINTS,
   TONIC_HP,
   TONIC_MAX,
   VIEW_WIDTH,
@@ -132,7 +135,9 @@ export function createGame(config: GameConfig): GameState {
     waveIndex: 0,
     waveTimer: 0,
     crateSpawned: false,
-    tonicPending: !!config.tonicBottle,
+    tonicAllowed: !!config.tonicBottle && !config.horde,
+    tonicDropped: false,
+    tonicDue: Math.max(0, Math.floor(config.tonicDue ?? 0)),
     goArrow: 0,
     player: createPlayer(
       config.characterId,
@@ -172,7 +177,6 @@ function resumeAfterLock(s: GameState, lockIndex: number): void {
   s.player.x = PLAYER_START_X + walked;
   s.cameraX = Math.max(0, s.player.x - CAMERA_PUSH_X);
   s.segIndex = lockIndex;
-  s.tonicPending = false;
   s.player.hp = Math.max(1, s.player.maxHp - QUARTERS);
 }
 
@@ -223,6 +227,8 @@ function nextSegment(s: GameState): void {
     s.locked = true;
     for (const b of s.bullets) if (b.owner === 'enemy') b.active = false;
     spawnBoss(s, seg.bossId, s.cameraX + VIEW_WIDTH + 50);
+    s.phase = 'boss_intro';
+    s.phaseTimer = 0;
     emit(s, { type: 'boss_intro', bossId: seg.bossId });
   }
 }
@@ -262,9 +268,11 @@ function updateTimeline(s: GameState, dt: number): void {
       s.crateSpawned = true;
       spawnCrate(s, s.cameraX + VIEW_WIDTH - 30);
     }
-    if (s.tonicPending && s.player.x >= start + seg.length * TONIC_AT) {
-      s.tonicPending = false;
+    if (tonicDropDue(s) && s.player.x >= start + seg.length * TONIC_AT) {
+      s.tonicDropped = true;
+      s.tonicDue = 0;
       dropPickup(s, 'tonic', s.cameraX + VIEW_WIDTH - 40, FLOOR_Y - 80, Number.POSITIVE_INFINITY);
+      emit(s, { type: 'tonic_drop' });
     }
     if (s.player.x >= s.segEndX) nextSegment(s);
   } else if (seg.kind === 'lock') {
@@ -284,12 +292,25 @@ function updateTimeline(s: GameState, dt: number): void {
     if (s.waveIndex >= seg.waves.length && aliveMutants(s) === 0) {
       s.goArrow = 3;
       emit(s, { type: 'go' });
+      if (!s.stage.horde) {
+        s.tonicDue = Math.min(TONIC_CHECKPOINTS, s.tonicDue + 1);
+        emit(s, { type: 'checkpoint', due: s.tonicDue });
+      }
       nextSegment(s);
     }
   } else if (s.stage.horde && s.bossSlot < 0 && s.segTimer > HORDE_BOSS_GAP) {
     // Horde boss rush: a beat after one mini-boss falls, the next one (or the win) comes.
     nextSegment(s);
   }
+}
+
+/**
+ * A bottle drops in this walk when the friend has won enough ambushes since their last one, this stage may
+ * offer one, and an ambush still lies ahead (never during or after the last one).
+ */
+function tonicDropDue(s: GameState): boolean {
+  if (!s.tonicAllowed || s.tonicDropped || s.tonicDue < TONIC_CHECKPOINTS) return false;
+  return s.stage.segments.some((seg, i) => i > s.segIndex && seg.kind === 'lock');
 }
 
 /** Seconds between one horde mini-boss falling and the next walking in. */
@@ -530,6 +551,13 @@ export function stepGame(s: GameState, input: InputState, dt = FIXED_DT): void {
         s.phaseTimer = 0;
       }
       return;
+    case 'boss_intro':
+      if (s.phaseTimer >= BOSS_INTRO_TIME || (input.dashPressed && s.phaseTimer >= BOSS_INTRO_MIN)) {
+        s.phase = 'playing';
+        s.phaseTimer = 0;
+        if (s.bossId) emit(s, { type: 'boss_fight', bossId: s.bossId });
+      }
+      return;
     case 'rescue':
       if (s.phaseTimer >= RESCUE_TIME) win(s);
       updatePickups(s, dt);
@@ -608,7 +636,7 @@ export function hudSnapshot(s: GameState): HudSnapshot {
  * finale on the last stage). Returns false when there is nothing to win.
  */
 export function cheatWin(s: GameState): boolean {
-  if (s.phase !== 'playing' && s.phase !== 'intro') return false;
+  if (s.phase !== 'playing' && s.phase !== 'intro' && s.phase !== 'boss_intro') return false;
   for (const e of s.enemies) if (e.active) killEnemy(s, e, false, true);
   for (const b of s.bullets) b.active = false;
   for (const z of s.zones) z.active = false;

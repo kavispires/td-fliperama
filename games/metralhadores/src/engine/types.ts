@@ -424,7 +424,8 @@ export type StageSpec = {
   horde?: boolean;
 };
 
-export type GamePhase = 'intro' | 'playing' | 'rescue' | 'finale' | 'down' | 'won' | 'lost';
+/** `boss_intro`: the action holds while a card introduces the boss that just arrived. */
+export type GamePhase = 'intro' | 'playing' | 'boss_intro' | 'rescue' | 'finale' | 'down' | 'won' | 'lost';
 
 export type GameConfig = {
   characterId: CharacterId;
@@ -437,8 +438,10 @@ export type GameConfig = {
   rescues?: readonly CharacterId[] | null;
   /** The friend's saved Biotônico level. */
   tonicLevel?: number;
-  /** A Biotônico bottle waits in this stage (this friend hasn't drunk this stage's yet). */
+  /** This stage may drop the friend a Biotônico bottle (they haven't drunk this stage's yet, nor maxed out). */
   tonicBottle?: boolean;
+  /** Ambushes the friend has won since their last bottle dropped (`TONIC_CHECKPOINTS` drops the next one). */
+  tonicDue?: number;
   /**
    * Campaign retry after dying: the index of the last lock (NO ESCAPE!) the friend won; the run resumes right
    * after it, one heart short of full.
@@ -490,6 +493,10 @@ export type GameEvent =
   | { type: 'lock'; tag: 1 | 2 }
   | { type: 'go' }
   | { type: 'boss_intro'; bossId: BossId }
+  | { type: 'boss_fight'; bossId: BossId }
+  /** A campaign ambush won; `due`: ambushes won since the friend's last bottle dropped. */
+  | { type: 'checkpoint'; due: number }
+  | { type: 'tonic_drop' }
   | { type: 'boss_phase'; phase: number }
   | { type: 'boss_defeated'; bossId: BossId; x: number; y: number }
   | { type: 'cage_break'; characterId: CharacterId; partnerId: CharacterId | null; x: number }
@@ -520,7 +527,11 @@ export type GameState = {
   waveTimer: number;
   crateSpawned: boolean;
   /** A Biotônico bottle is still to appear this run. */
-  tonicPending: boolean;
+  /** This run may drop a bottle (see `GameConfig.tonicBottle`), and whether it already has. */
+  tonicAllowed: boolean;
+  tonicDropped: boolean;
+  /** Ambushes won since the friend's last bottle dropped, carried over from earlier runs. */
+  tonicDue: number;
   /** Seconds left on the flashing VAI → arrow. */
   goArrow: number;
   player: Player;
@@ -600,7 +611,15 @@ export type SaveData = {
   kills: Partial<Record<EnemyKind | BossId, number>>;
   /** Each friend's lifetime totals across every (non-demo) run. */
   heroStats: Partial<Record<CharacterId, HeroStats>>;
+  /** Each friend's progress toward their next Biotônico (reset with the roster, like `tonicsTaken`). */
+  tonicProgress: Partial<Record<CharacterId, TonicProgress>>;
 };
+
+/**
+ * `campaignKills`: kills in campaign stages (the first free bottle); `kills`: those plus Trophy Room hordes (the
+ * second); `due`: ambushes won since the friend's last bottle dropped.
+ */
+export type TonicProgress = { campaignKills: number; kills: number; due: number };
 
 /** `kills`: mutants and bosses smashed; `damageTaken`: quarter hearts lost. */
 export type HeroStats = { kills: number; damageTaken: number };

@@ -25,6 +25,7 @@ import {
   stageRescue,
   tonicBottle,
   tonicLevel,
+  tonicProgress,
 } from './engine/progress';
 import { lastWonLock } from './engine/simulation';
 import { FINAL_STAGE, STAGES } from './engine/stages';
@@ -34,7 +35,7 @@ import { metralhadoresText } from './i18n/text';
 import { useSaveStore } from './state/useSaveStore';
 import { GameCanvas } from './ui/GameCanvas';
 import { GameController } from './ui/gameController';
-import { type Banner, BannerCallout, HudOverlay } from './ui/Hud';
+import { type Banner, BannerCallout, BossIntroCard, HudOverlay } from './ui/Hud';
 import {
   CharacterSelect,
   GameOverOverlay,
@@ -84,23 +85,35 @@ type Result =
       stats: RunStats;
       kills: Kills;
       tonicKept?: boolean;
+      /** The run's kills earned the friend a free Biotônico: their new level. */
+      tonicGift?: number;
     }
-  /** `checkpoint`: Try again resumes after the last NO ESCAPE! won (`tonicDrunk`: with this stage's bottle). */
-  | { sessionId: number; kind: 'lost'; kills: Kills; checkpoint?: { lock: number; tonicDrunk: boolean } };
+  /**
+   * `checkpoint`: Try again resumes after the last NO ESCAPE! won (`tonicDrunk`: with this stage's bottle;
+   * `tonicDropped`: the stage's bottle already fell, so it won't again).
+   */
+  | {
+      sessionId: number;
+      kind: 'lost';
+      kills: Kills;
+      checkpoint?: Checkpoint;
+      tonicGift?: number;
+    };
+type Checkpoint = { lock: number; tonicDrunk: boolean; tonicDropped: boolean };
 type Kills = Partial<Record<Foe, number>>;
 
 /** Story slides on screen: `onFinish` runs once they're done or skipped; `back` leaves before a stage. */
 type StoryPlay = { id: number; story: Story; onFinish: () => void; back?: () => void };
 
 /** The save's part of a run: who is in the cage(s), the friend's Biotônico level and whether a bottle waits. */
-type NextPick =
-  { kind: 'next'; stage: number } | { kind: 'retry'; checkpoint?: { lock: number; tonicDrunk: boolean } };
+type NextPick = { kind: 'next'; stage: number } | { kind: 'retry'; checkpoint?: Checkpoint };
 
 function runExtras(save: SaveData, characterId: CharacterId, stageIndex: number) {
   return {
     rescues: stageRescue(save, stageIndex),
     tonicLevel: tonicLevel(save, characterId),
     tonicBottle: tonicBottle(save, characterId, stageIndex),
+    tonicDue: tonicProgress(save, characterId).due,
   };
 }
 
@@ -142,7 +155,12 @@ function Metralhadores() {
   // Kills (and the hero's totals) pile up here during a run and reach the save once it ends, so the store
   // isn't written per splat.
   const pendingKills = useRef<Kills>({});
-  const pendingHero = useRef<{ id: CharacterId; kills: number; damageTaken: number } | null>(null);
+  const pendingHero = useRef<{
+    id: CharacterId;
+    kills: number;
+    damageTaken: number;
+    campaign: boolean;
+  } | null>(null);
   const flushKills = useCallback(() => {
     const counts = pendingKills.current;
     const hero = pendingHero.current;
@@ -150,7 +168,10 @@ function Metralhadores() {
     if (hero) pendingHero.current = { ...hero, kills: 0, damageTaken: 0 };
     const store = useSaveStore.getState();
     if (Object.keys(counts).length) store.recordKills(counts);
-    if (hero) store.recordHeroStats(hero.id, hero);
+    if (hero) {
+      store.recordHeroStats(hero.id, hero);
+      store.recordTonicKills(hero.id, hero.kills, hero.campaign);
+    }
   }, []);
   const storyCount = useRef(0);
   const setStory = useCallback((play: Omit<StoryPlay, 'id'> | null) => {
@@ -175,7 +196,9 @@ function Metralhadores() {
   // A run ending any way (quit, retry, leaving the page) banks its kills.
   useEffect(() => {
     if (!session) return;
-    pendingHero.current = session.demo ? null : { id: session.config.characterId, kills: 0, damageTaken: 0 };
+    pendingHero.current = session.demo
+      ? null
+      : { id: session.config.characterId, kills: 0, damageTaken: 0, campaign: !session.config.horde };
     return flushKills;
   }, [session, flushKills]);
   useEffect(() => {
@@ -429,7 +452,13 @@ function Metralhadores() {
         case 'lock':
           showBanner(e.tag === 1 ? b.ambush : b.noEscape, 'alarm');
           break;
-        case 'boss_intro':
+        case 'checkpoint':
+          if (!session.demo) useSaveStore.getState().recordTonicDue(session.config.characterId, e.due);
+          break;
+        case 'tonic_drop':
+          if (!session.demo) useSaveStore.getState().recordTonicDue(session.config.characterId, 0);
+          break;
+        case 'boss_fight':
           showBanner(b.boss(BOSS_NAMES[e.bossId].toUpperCase()), 'boss');
           break;
         case 'boss_phase':
@@ -457,7 +486,11 @@ function Metralhadores() {
             demoEnd.current = window.setTimeout(leaveDemo, 3000);
           } else if (result?.sessionId !== session.id) {
             const kills = { ...pendingKills.current };
+            const hero = session.config.characterId;
+            const levelBefore = tonicLevel(useSaveStore.getState().save, hero);
             flushKills();
+            const levelAfter = tonicLevel(useSaveStore.getState().save, hero);
+            const tonicGift = levelAfter > levelBefore ? levelAfter : undefined;
             if (e.type === 'game_over') {
               // A friend who falls in the campaign must sit the next round out.
               if (!session.config.horde) useSaveStore.getState().restCharacter(session.config.characterId);
@@ -465,8 +498,12 @@ function Metralhadores() {
               const checkpoint =
                 lock === null
                   ? undefined
-                  : { lock, tonicDrunk: state.player.tonic > (session.config.tonicLevel ?? 0) };
-              setResult({ sessionId: session.id, kind: 'lost', kills, checkpoint });
+                  : {
+                      lock,
+                      tonicDrunk: state.player.tonic > (session.config.tonicLevel ?? 0),
+                      tonicDropped: state.tonicDropped,
+                    };
+              setResult({ sessionId: session.id, kind: 'lost', kills, checkpoint, tonicGift });
               break;
             }
             const stats = {
@@ -485,13 +522,13 @@ function Metralhadores() {
                 newBest: false,
                 gameComplete: false,
               };
-              setResult({ sessionId: session.id, kind: 'won', outcome, stats, kills });
+              setResult({ sessionId: session.id, kind: 'won', outcome, stats, kills, tonicGift });
             } else {
               const outcome = useSaveStore.getState().recordClear(e.stageIndex, e.score);
               const tonicKept = state.player.tonic > (session.config.tonicLevel ?? 0);
               if (tonicKept) useSaveStore.getState().recordTonic(state.player.characterId, e.stageIndex);
               setMapNode(Math.min(FINAL_STAGE, e.stageIndex + (outcome.gameComplete ? 0 : 1)));
-              setResult({ sessionId: session.id, kind: 'won', outcome, stats, kills, tonicKept });
+              setResult({ sessionId: session.id, kind: 'won', outcome, stats, kills, tonicKept, tonicGift });
               // Every clear of the last stage ends the game again: the victory card, then the credits.
               if (e.stageIndex === FINAL_STAGE) setShowVictory(true);
               const { stage, boss, friend, partner } = names(e.stageIndex);
@@ -681,7 +718,7 @@ function Metralhadores() {
       seed: freshSeed(),
       ...runExtras(save, characterId, config.stageIndex),
       ...(checkpoint && {
-        tonicBottle: false,
+        ...(checkpoint.tonicDropped && { tonicBottle: false }),
         checkpoint: checkpoint.lock,
         tonicDrunk: checkpoint.tonicDrunk && characterId === config.characterId,
       }),
@@ -724,6 +761,7 @@ function Metralhadores() {
         stats={finished.stats}
         kills={finished.kills}
         tonicKept={finished.tonicKept ? CHARACTERS[config.characterId].name : undefined}
+        tonicGift={finished.tonicGift ? { id: config.characterId, level: finished.tonicGift } : undefined}
         hasNext={!horde && config.stageIndex < FINAL_STAGE}
         onNext={() => setNextPick({ kind: 'next', stage: config.stageIndex + 1 })}
         onReplay={retry}
@@ -737,6 +775,7 @@ function Metralhadores() {
       <GameOverOverlay
         kills={finished.kills}
         checkpoint={!!checkpoint}
+        tonicGift={finished.tonicGift ? { id: config.characterId, level: finished.tonicGift } : undefined}
         onRetry={horde ? retry : () => setNextPick({ kind: 'retry', checkpoint })}
         onStages={leave}
         horde={horde}
@@ -766,6 +805,7 @@ function Metralhadores() {
         onEvents={onEvents}
       >
         <HudOverlay hud={hud} />
+        <BossIntroCard hud={hud} />
         <BannerCallout banner={banner} onDone={() => setBanner(null)} />
         {pickupSplash && <PickupCallout splash={pickupSplash} onDone={() => setPickupSplash(null)} />}
         {!runOver && !session.demo && (

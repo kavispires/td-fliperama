@@ -6,6 +6,7 @@ import { freshSeed } from '../engine/prng';
 import {
   addHeroStats,
   addKills,
+  addTonicKills,
   applyStageClear,
   type ClearOutcome,
   drinkTonic,
@@ -16,6 +17,7 @@ import {
   playableCharacters,
   recordDebut,
   sanitizeSave,
+  setTonicDue,
 } from '../engine/progress';
 import type { CharacterId, HeroStats, SaveData } from '../engine/types';
 
@@ -43,6 +45,10 @@ interface SaveStore extends StoredState {
   recordDebut: (id: CharacterId, stage: number) => void;
   /** A Biotônico bottle was drunk by `id` on `stage`: their boost is permanent. */
   recordTonic: (id: CharacterId, stage: number) => void;
+  /** Adds a run's kills toward `id`'s free Biotônico bottles (`campaign`: not a Trophy Room horde). */
+  recordTonicKills: (id: CharacterId, kills: number, campaign: boolean) => void;
+  /** Ambushes `id` has won since their last bottle dropped. */
+  recordTonicDue: (id: CharacterId, due: number) => void;
   setExaggeratedGoo: (on: boolean) => void;
   setUnlockAll: (on: boolean) => void;
   /** Records story slides as seen (played through or skipped). */
@@ -104,6 +110,9 @@ export const useSaveStore = create<SaveStore>()(
       recordHeroStats: (id, run) => set({ save: addHeroStats(get().save, id, run) }),
       recordDebut: (id, stage) => set({ save: recordDebut(get().save, id, stage) }),
       recordTonic: (id, stage) => set({ save: drinkTonic(get().save, id, stage) }),
+      recordTonicKills: (id, kills, campaign) =>
+        set({ save: addTonicKills(get().save, id, kills, campaign) }),
+      recordTonicDue: (id, due) => set({ save: setTonicDue(get().save, id, due) }),
       setExaggeratedGoo: (on) => set({ save: { ...get().save, exaggeratedGoo: on } }),
       setUnlockAll: (on) => set({ save: sanitizeSave({ ...get().save, unlockAllPartyMode: on }) }),
       markStorySeen: (keys) => {

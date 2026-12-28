@@ -9,7 +9,7 @@ import clsx from 'clsx';
 import { Bandage, Droplets, Lock, Map as MapIcon, Trophy } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ALL_CHARACTER_IDS, CHARACTERS, charactersFor } from '../engine/characters';
-import { TONIC_MAX } from '../engine/constants';
+import { TONIC_CHECKPOINTS, TONIC_GIFT_KILLS, TONIC_MAX } from '../engine/constants';
 import { formatHearts } from '../engine/damage';
 import type { ClearOutcome, Foe } from '../engine/progress';
 import {
@@ -19,9 +19,10 @@ import {
   rosterOrder,
   runCharacter,
   tonicLevel,
+  tonicProgress,
 } from '../engine/progress';
 import type { CharacterId, SaveData } from '../engine/types';
-import { playerWeapon, tonicTotal, WEAPONS } from '../engine/weapons';
+import { playerWeapon, TONIC_UPGRADES, tonicTotal, WEAPONS } from '../engine/weapons';
 import { gunInfo } from '../i18n/content';
 import { type MetralhadoresText, metralhadoresText } from '../i18n/text';
 import { foeArt, foeName } from './foes';
@@ -36,9 +37,12 @@ export const POSTER_URL = `${import.meta.env.BASE_URL}metralhadores/poster.jpg`;
 /** Emergency Bomb: also shown beside the bombs in the run HUD. */
 export const BOMB_BINDING: Binding = { keyboard: ['E', 'K'], xbox: ['X', 'RB'], touch: ['BOMB'] };
 
+/** Dash: also skips the boss's introduction card. */
+export const DASH_BINDING: Binding = { keyboard: ['Space', 'Shift'], xbox: ['A', 'B'], touch: ['DASH'] };
+
 export function controlRows(t: MetralhadoresText['controls']): ControlRow[] {
   return [
-    { label: t.dash, binding: { keyboard: ['Space', 'Shift'], xbox: ['A', 'B'], touch: ['DASH'] } },
+    { label: t.dash, binding: DASH_BINDING },
     { label: t.bomb, binding: BOMB_BINDING },
     { label: t.pause, binding: { keyboard: ['Esc', 'P'], xbox: ['Menu'], touch: ['II'] } },
     { label: t.mute, binding: { keyboard: ['M'], xbox: [], touch: [] } },
@@ -351,6 +355,7 @@ export function CharacterSelect({
               {perkText(tonicTotal(selected, tonic), perks, tonic)}
             </p>
           )}
+          {tonic < TONIC_MAX && <TonicNext save={save} id={selected} />}
           {tonic === 0 && <p className="text-xs text-white/70">{t.tonicHint}</p>}
           <p className="mt-1 text-xs text-white/70 tabular-nums">
             {t.record(
@@ -441,6 +446,47 @@ function KillTally({ kills }: { kills: Partial<Record<Foe, number>> }) {
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
+/** How close a friend is to their next bottle: ambushes toward a drop, kills toward a free one. */
+function TonicNext({ save, id }: { save: SaveData; id: CharacterId }) {
+  const t = useTranslation(metralhadoresText).character;
+  const { due, campaignKills, kills } = tonicProgress(save, id);
+  const [first, second] = TONIC_GIFT_KILLS;
+  const gift =
+    campaignKills < first
+      ? ([campaignKills, first] as const)
+      : kills < second
+        ? ([kills, second] as const)
+        : null;
+  return (
+    <p className="text-left text-xs text-white/70 tabular-nums">
+      {t.tonicDue(due, TONIC_CHECKPOINTS)}
+      {gift && (
+        <>
+          <br />
+          {t.tonicGift(gift[0], gift[1])}
+        </>
+      )}
+    </p>
+  );
+}
+
+/** A free Biotônico the run's kills just earned: who got it, and their new `level`. */
+type TonicGift = { id: CharacterId; level: number };
+
+function TonicGiftLine({ gift }: { gift: TonicGift }) {
+  const t = useTranslation(metralhadoresText);
+  return (
+    <div className="flex flex-col items-center">
+      <p className="font-display font-black text-orange-300">
+        {t.results.tonicGift(CHARACTERS[gift.id].name)}
+      </p>
+      <p className="text-xs font-bold text-orange-200">
+        {perkText(TONIC_UPGRADES[gift.id][gift.level - 1], t.perks)}
+      </p>
+    </div>
+  );
+}
+
 export function StageClearOverlay({
   outcome,
   stats,
@@ -450,6 +496,7 @@ export function StageClearOverlay({
   onStages,
   horde,
   tonicKept,
+  tonicGift,
   kills,
 }: {
   outcome: ClearOutcome;
@@ -457,6 +504,7 @@ export function StageClearOverlay({
   kills: Partial<Record<Foe, number>>;
   /** The friend who drank this stage's Biotônico and kept it by clearing. */
   tonicKept?: string;
+  tonicGift?: TonicGift;
   hasNext: boolean;
   onNext: () => void;
   onReplay: () => void;
@@ -501,6 +549,7 @@ export function StageClearOverlay({
       </dl>
       <KillTally kills={kills} />
       {tonicKept && <p className="font-display font-black text-orange-300">{t.tonicKept(tonicKept)}</p>}
+      {tonicGift && <TonicGiftLine gift={tonicGift} />}
       {outcome.newBest && <p className="font-display font-black text-amber-300">{t.newBest}</p>}
       <div className="flex flex-wrap justify-center gap-2">
         {hasNext && (
@@ -522,11 +571,13 @@ export function StageClearOverlay({
 export function GameOverOverlay({
   kills,
   checkpoint,
+  tonicGift,
   onRetry,
   onStages,
   horde,
 }: {
   kills: Partial<Record<Foe, number>>;
+  tonicGift?: TonicGift;
   /** Died past a NO ESCAPE!: Try again resumes right after the last one won. */
   checkpoint?: boolean;
   onRetry: () => void;
@@ -540,6 +591,7 @@ export function GameOverOverlay({
       <p className="text-sm text-white/80">{t.body}</p>
       {checkpoint && <p className="text-sm font-bold text-accent-bright">{t.checkpoint}</p>}
       <KillTally kills={kills} />
+      {tonicGift && <TonicGiftLine gift={tonicGift} />}
       <div className="flex flex-wrap justify-center gap-2">
         <MenuButton primary autoFocus onClick={onRetry} icon="retry">
           {t.retry}

@@ -397,7 +397,7 @@ describe('death checkpoint', () => {
     expect(s.segIndex).toBe(locks[0] + 1);
     expect(s.stage.segments[s.segIndex].kind).toBe('push');
     expect(s.locked).toBe(false);
-    expect(s.tonicPending).toBe(false);
+    expect(s.tonicDropped).toBe(false);
     expect(s.player.tonic).toBe(2);
     expect(s.player.maxHp).toBe(MAX_HP + 2 * QUARTERS);
     expect(s.player.hp).toBe(s.player.maxHp - QUARTERS);
@@ -444,9 +444,10 @@ describe('Biotônico Fontoura', () => {
     return s.pickups.find((item) => item.active && item.kind === 'tonic');
   };
 
-  it('waits in the first push when offered, and never fades', () => {
-    expect(reachBottle(makeGame())).toBeUndefined();
-    const s = makeGame({ tonicBottle: true });
+  it('waits in the first walk when two ambushes were already won, and never fades', () => {
+    expect(reachBottle(makeGame({ tonicDue: 2 }))).toBeUndefined();
+    expect(reachBottle(makeGame({ tonicBottle: true, tonicDue: 1 }))).toBeUndefined();
+    const s = makeGame({ tonicBottle: true, tonicDue: 2 });
     const bottle = reachBottle(s);
     expect(bottle).toBeDefined();
     run(s, 15);
@@ -454,7 +455,7 @@ describe('Biotônico Fontoura', () => {
   });
 
   it("drinking it adds a full heart and the friend's next upgrade on top of the saved level", () => {
-    const s = makeGame({ characterId: 'kavis', tonicBottle: true, tonicLevel: 1 });
+    const s = makeGame({ characterId: 'kavis', tonicBottle: true, tonicDue: 2, tonicLevel: 1 });
     expect(s.player.maxHp).toBe(MAX_HP + QUARTERS);
     const bottle = reachBottle(s);
     if (!bottle) throw new Error('no bottle');
@@ -724,7 +725,7 @@ describe('Micadeira', () => {
 
 describe('Biotônico bottle', () => {
   it('appears once per run and a full pickup pool never recycles it', () => {
-    const s = playing(makeGame({ tonicBottle: true }));
+    const s = playing(makeGame({ tonicBottle: true, tonicDue: 2 }));
     s.player.x = 2000;
     s.cameraX = s.player.x - 200;
     stepGame(s, input());
@@ -734,5 +735,88 @@ describe('Biotônico bottle', () => {
     expect(bottles()).toBe(1);
     run(s, 2);
     expect(bottles()).toBe(1);
+  });
+});
+
+describe('Biotônico drops every two ambushes won', () => {
+  /** Walks to the boss through cleared ambushes: which segment each bottle fell in, and the ambush counts. */
+  function walkToBoss(config: Parameters<typeof makeGame>[0]) {
+    const s = makeGame({ stageIndex: 0, characterId: 'kavis', ...config });
+    const drops: number[] = [];
+    const dues: number[] = [];
+    for (let i = 0; i < 60 * 240 && s.bossSlot < 0; i++) {
+      s.player.invuln = 1;
+      for (const e of s.enemies) if (e.active && !e.boss) killEnemy(s, e, false, true);
+      stepGame(s, input({ moveX: 1 }));
+      for (const e of drainEvents(s)) {
+        if (e.type === 'tonic_drop') drops.push(s.segIndex);
+        if (e.type === 'checkpoint') dues.push(e.due);
+      }
+    }
+    const walks = s.stage.segments.flatMap((seg, i) => (seg.kind === 'push' ? [i] : []));
+    return { s, drops, dues, walks };
+  }
+
+  it('drops in the walk after the second ambush, never after the last one', () => {
+    const { s, drops, dues, walks } = walkToBoss({ tonicBottle: true });
+    expect(dues).toEqual([1, 2, 1]);
+    expect(drops).toEqual([walks[2]]);
+    expect(s.tonicDue).toBe(1);
+  });
+
+  it('an ambush carried over from an earlier run brings it forward, and the count waits past the last one', () => {
+    const { s, drops, dues, walks } = walkToBoss({ tonicBottle: true, tonicDue: 1 });
+    expect(dues).toEqual([2, 1, 2]);
+    expect(drops).toEqual([walks[1]]);
+    // The third ambush makes it two again, but only the boss is left: the next stage's first walk gets it.
+    expect(s.tonicDue).toBe(2);
+  });
+
+  it('a stage that offers no bottle (the debut, or one already drunk) still counts the ambushes', () => {
+    const { s, drops, dues } = walkToBoss({ tonicBottle: false, tonicDue: 1 });
+    expect(drops).toEqual([]);
+    expect(dues).toEqual([2, 2, 2]);
+    expect(s.tonicDue).toBe(2);
+  });
+
+  it('Trophy Room hordes neither count ambushes nor drop bottles', () => {
+    const s = makeGame({ horde: ['benjasapo'], tonicBottle: true, tonicDue: 2 });
+    expect(s.tonicAllowed).toBe(false);
+  });
+});
+
+describe('boss introduction', () => {
+  function reachBoss(): { s: GameState; events: GameEvent[] } {
+    const s = makeGame({ stageIndex: 0, characterId: 'kavis' });
+    const events: GameEvent[] = [];
+    for (let i = 0; i < 60 * 240 && s.bossSlot < 0; i++) {
+      s.player.invuln = 1;
+      for (const e of s.enemies) if (e.active && !e.boss) killEnemy(s, e, false, true);
+      stepGame(s, input({ moveX: 1 }));
+      events.push(...drainEvents(s));
+    }
+    return { s, events };
+  }
+
+  it('holds the action while the card introduces the boss, then starts the fight', () => {
+    const { s, events } = reachBoss();
+    expect(s.phase).toBe('boss_intro');
+    expect(events.some((e) => e.type === 'boss_intro')).toBe(true);
+    const boss = s.enemies[s.bossSlot];
+    const [bx, px] = [boss.x, s.player.x];
+    run(s, 2, { moveX: 1 });
+    expect([boss.x, s.player.x]).toEqual([bx, px]);
+    run(s, 2.1);
+    expect(s.phase).toBe('playing');
+    expect(drainEvents(s)).toContainEqual({ type: 'boss_fight', bossId: STAGES[0].bossId });
+  });
+
+  it('a dash skips the card after a short grace', () => {
+    const { s } = reachBoss();
+    stepGame(s, input({ dashPressed: true }));
+    expect(s.phase).toBe('boss_intro');
+    run(s, 1);
+    stepGame(s, input({ dashPressed: true }));
+    expect(s.phase).toBe('playing');
   });
 });
