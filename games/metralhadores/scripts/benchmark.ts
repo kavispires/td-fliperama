@@ -14,7 +14,7 @@ import { dirname, resolve } from 'node:path';
 import { ALL_CHARACTER_IDS, CHARACTERS } from '../src/engine/characters';
 import { ELITE_HEART_DROP, TONIC_MAX, VIEW_WIDTH } from '../src/engine/constants';
 import { formatHearts, QUARTERS } from '../src/engine/damage';
-import { ENEMIES, ENEMY_NAMES } from '../src/engine/enemies';
+import { ENEMIES, ENEMY_NAMES, hasTrait } from '../src/engine/enemies';
 import { createGame, drainEvents, NO_INPUT, stepGame } from '../src/engine/simulation';
 import type { CharacterId, EnemyKind, GameState } from '../src/engine/types';
 import { playerWeapon } from '../src/engine/weapons';
@@ -24,8 +24,13 @@ import { gunInfo } from '../src/i18n/content';
 const TARGET = 100;
 const TIMEOUT = 300;
 const DT = 1 / 60;
-/** Mutants that pop up inside the arena instead of walking in (as in a campaign lock). */
-const STATIONARY: readonly EnemyKind[] = ['tucachuveiro', 'desentupiranha', 'samambacuri'];
+/** Perched, burrowing and hanging mutants pop up inside the arena instead of walking in (as in a campaign lock). */
+const stationary = (kind: EnemyKind) => {
+  const { movement } = ENEMIES[kind];
+  return movement === 'perched' || movement === 'burrower' || movement === 'hanger';
+};
+/** The game keeps at most one tall and one support mutant alive (spec §2), so the arena does too. */
+const capped = (kind: EnemyKind) => hasTrait(kind, 'tall') || ENEMIES[kind].role === 'support';
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -121,8 +126,9 @@ function fight(characterId: CharacterId, kind: EnemyKind, seed: number, pressure
   let firstHit: number | null = null;
   let healed = 0;
   while (s.time < TIMEOUT) {
-    for (let n = alive(s); n < pressure && spawned < TARGET; n++) {
-      const x = STATIONARY.includes(kind)
+    const limit = capped(kind) ? 1 : pressure;
+    for (let n = alive(s); n < limit && spawned < TARGET; n++) {
+      const x = stationary(kind)
         ? insideViewX(s, 70)
         : side
           ? s.cameraX - 20 - random() * 60
@@ -386,6 +392,40 @@ const mutantTable = table(
   ]),
 );
 
+/** Averages over the regular mutants (no summons) sharing a role or a movement. */
+const REGULAR_ROWS = mutantRows.filter((m) => ENEMIES[m.k].pool !== 'summon');
+const rollup = <T extends string>(label: string, group: (k: EnemyKind) => T) => {
+  const groups = [...new Set(REGULAR_ROWS.map((m) => group(m.k)))];
+  const rows = groups.map((g) => {
+    const members = REGULAR_ROWS.filter((m) => group(m.k) === g);
+    return {
+      g,
+      members,
+      swarmShare: mean(members.map((m) => m.swarmShare)),
+      lightWin: mean(members.map((m) => m.lightWin)),
+      lightPar: mean(members.map((m) => m.lightPar).filter(Number.isFinite)),
+      lightLost: mean(members.map((m) => m.lightLost)),
+      firstHit: mean(members.map((m) => m.firstHit).filter(Number.isFinite)),
+    };
+  });
+  rows.sort((a, b) => a.lightWin - b.lightWin || a.swarmShare - b.swarmShare);
+  return table(
+    [label, 'Mutants', 'Swarm: smashed', 'Light: survived', 'Light: avg clear', 'Light: ♥ lost', 'First hit'],
+    rows.map((r) => [
+      r.g,
+      r.members.map((m) => foe(m.k)).join(', '),
+      pct(r.swarmShare),
+      pct(r.lightWin),
+      sec(r.lightPar),
+      hearts(r.lightLost),
+      sec(r.firstHit),
+    ]),
+  );
+};
+const roleTable = rollup('Role', (k) => ENEMIES[k].role);
+const movementTable = rollup('Movement', (k) => ENEMIES[k].movement);
+const tierTable = rollup('Tier', (k) => ENEMIES[k].tier);
+
 /** A matrix of mutants (rows) by friends (columns, in `order`). */
 const matrix = (sc: Scenario, order: FriendRow[], show: (c: Cell) => string) =>
   table(
@@ -493,8 +533,9 @@ fights ${TARGET} of each mutant, ${SEEDS} runs per matchup (different seeds), av
 
 **Setup:** a fixed arena (camera locked) with the friend in the middle, exactly ${START_HP / QUARTERS} hearts
 and ${TONIC ? `${TONIC} Biotônico bottle${TONIC > 1 ? 's' : ''} (their own upgrades)` : 'no Biotônico'}, **standing still**: no moving, dashing or bombs; the gun auto-aims and fires as in the
-game. Mutants keep coming until all ${TARGET} have spawned: walkers from alternating sides, while
-Tucachuveiro, Desentupiranha and Samambacuri pop up inside the arena. Drops stay on as in the game (an
+game. Mutants keep coming until all ${TARGET} have spawned: walkers and fliers from alternating sides, while
+perched, burrowing and hanging mutants pop up inside the arena. Tall and support mutants come one at a time,
+as the game caps them. Drops stay on as in the game (an
 elite drops a heart ${Math.round(ELITE_HEART_DROP * 100)}% of the time), but a friend who stands still only
 gets the ones that land under them; no crates spawn here. A run ends when all ${TARGET} (plus anything they spawn, like Queijinhos) are
 smashed, the friend falls, or after ${TIMEOUT}s (a **stalemate**).
@@ -557,6 +598,17 @@ ${weaponTable}
 - **Stalemates:** friends who couldn't finish them in ${TIMEOUT}s (${LIGHT.title}).
 
 ${mutantTable}
+
+### By role, movement and tier
+
+The mutant columns above averaged over each group (summons left out), hardest first. A group much harder
+than its peers points at the mutants to tune.
+
+${roleTable}
+
+${movementTable}
+
+${tierTable}
 
 ## Matchups: ${LIGHT.title}
 

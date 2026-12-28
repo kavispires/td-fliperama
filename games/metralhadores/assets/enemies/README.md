@@ -9,6 +9,7 @@ One sheet per mutant, saved as `<id>.png` (the IDs are in `src/engine/enemies.ts
   | 1   | move1   | move2 | attack1 | attack2  |
   | 2   | attack3 | burst | remains | portrait |
 
+- **Tall mutants** keep the same 4×2 grid with taller cells: **Ema-Semáforo** and **Tuiuiú-Cano** use 128×256 cells (a 512×512 sheet), **Torre-Macaco** 128×384 cells (512×768). Draw them at their true height, feet on the floor guide. Their portrait still fills the top 128×128 square of its cell (the trophy plaque); the rest of that cell can stay empty. Torre-Macaco's top third is its weak spot (double damage), so make its head read clearly.
 - **Background:** transparent, or solid `#FF00FF` magenta (keyed out when the top-left pixel is magenta).
 - **Facing:** left, toward the player (the portrait can face either way). The game mirrors frames as needed.
 - **Placement:** the bottom of the mutant sits on the red floor guide; fliers and perched mutants use the same guide (the game lifts them). Each mutant's template shows its own dashed cyan hitbox: one cell covers 1.8× the hitbox's longer side.

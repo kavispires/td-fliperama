@@ -152,6 +152,25 @@ describe('enemy projectiles', () => {
     expect(events).not.toContainEqual(expect.objectContaining({ type: 'explosion' }));
     expect(s.enemies.filter((e) => e.active)).toHaveLength(enemies);
   });
+
+  it("player shots pass through Ventilobo's gust", () => {
+    const s = playing(makeGame());
+    const y = FLOOR_Y - 20;
+    const gust = spawnBullet(s, 'enemy', { shot: 'gust', x: s.player.x + 60, y, vx: -60, radius: 8 });
+    const bullet = spawnBullet(s, 'player', {
+      shot: 'tracer',
+      x: s.player.x + 40,
+      y,
+      vx: 300,
+      radius: 2,
+      damage: 5,
+    });
+    drainEvents(s);
+    for (let i = 0; i < 10; i++) updateBullets(s, 1 / 60);
+    expect(gust.active).toBe(true);
+    expect(bullet.x).toBeGreaterThan(gust.x);
+    expect(drainEvents(s)).not.toContainEqual(expect.objectContaining({ type: 'shot_down' }));
+  });
 });
 
 describe('brigadeiro rampage', () => {

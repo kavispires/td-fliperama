@@ -251,13 +251,16 @@ function explodeBullet(s: GameState, b: Bullet): void {
   if (b.splash > 0) queueBlast(s, b.x, Math.min(b.y, FLOOR_Y - 4), b.splash, b.damage, 0, false, b.owner);
 }
 
+/** Enemy shots that are only air: player shots pass straight through them. */
+const UNSHOOTABLE: ReadonlySet<Bullet['shot']> = new Set<Bullet['shot']>(['gust']);
+
 /**
- * Pops the first enemy projectile `b` touches: every one can be shot down, and it is dismissed without
- * bursting or hatching. Both shots are spent unless `b` pierces.
+ * Pops the first enemy projectile `b` touches: every one but a gust can be shot down, and it is dismissed
+ * without bursting or hatching. Both shots are spent unless `b` pierces.
  */
 function shootDown(s: GameState, b: Bullet): boolean {
   for (const o of s.bullets) {
-    if (!o.active || o.owner !== 'enemy') continue;
+    if (!o.active || o.owner !== 'enemy' || UNSHOOTABLE.has(o.shot)) continue;
     if (Math.hypot(o.x - b.x, o.y - b.y) > o.radius + b.radius + 3) continue;
     o.active = false;
     emit(s, { type: 'shot_down', x: o.x, y: o.y });
