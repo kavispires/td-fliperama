@@ -6,7 +6,7 @@ import type { Binding, ControlRow } from '@shared/ui/controls';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { Logo, MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { Bandage, Droplets, Lock, Map as MapIcon, Trophy } from 'lucide-react';
+import { Bandage, Droplets, Lock, Map as MapIcon, Star, Trophy } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ALL_CHARACTER_IDS, CHARACTERS, charactersFor } from '../engine/characters';
 import { TONIC_CHECKPOINTS, TONIC_GIFT_KILLS, TONIC_MAX } from '../engine/constants';
@@ -322,8 +322,14 @@ export function CharacterSelect({
                   dim={!unlocked}
                   className={clsx('w-16 sm:w-20', recovering && 'opacity-50 grayscale')}
                 />
-                <span className="font-display text-sm font-black">
+                <span className="inline-flex flex-wrap items-center justify-center gap-x-1 font-display text-sm font-black">
                   {unlocked ? CHARACTERS[id].name : '???'}
+                  {unlocked && (
+                    <TonicStars
+                      level={tonicLevel(save, id)}
+                      label={t.tonic(tonicLevel(save, id), TONIC_MAX)}
+                    />
+                  )}
                 </span>
                 {!unlocked && (
                   <span className="inline-flex items-center gap-1 text-[0.625rem] text-white/60">
@@ -445,6 +451,21 @@ function KillTally({ kills }: { kills: Partial<Record<Foe, number>> }) {
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+/** Three stars per friend, one lit per Biotônico level they have. */
+function TonicStars({ level, label }: { level: number; label: string }) {
+  return (
+    <span className="inline-flex" role="img" aria-label={label} title={label}>
+      {Array.from({ length: TONIC_MAX }, (_, i) => (
+        <Star
+          key={i}
+          className={clsx('size-3', i < level ? 'fill-orange-300 text-orange-300' : 'text-white/30')}
+          aria-hidden="true"
+        />
+      ))}
+    </span>
+  );
+}
 
 /** How close a friend is to their next bottle: ambushes toward a drop, kills toward a free one. */
 function TonicNext({ save, id }: { save: SaveData; id: CharacterId }) {

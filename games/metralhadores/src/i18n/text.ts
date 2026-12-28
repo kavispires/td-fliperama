@@ -36,7 +36,7 @@ const en = {
     rate: 'Fire rate',
     range: 'Range',
     speed: 'Speed',
-    tonic: (level: number, max: number) => `Biotônico ${level}/${max}`,
+    tonic: (level: number, max: number) => `Biotonic ${level}/${max}`,
     tonicHint:
       'Win 2 ambushes and a bottle drops in the next walk: clear that stage with the same character to keep it for good (never on their first stage). Smashing mutants earns free bottles too.',
     tonicDue: (won: number, need: number) => `Next bottle: ${won}/${need} ambushes won`,
@@ -60,7 +60,7 @@ const en = {
   trophies: {
     heading: 'Trophy Room',
     intro:
-      'Every mutant and boss you have smashed, counting every run (hordes too). Tap one to see how it fights, add the ones you have beaten to a horde and fight only them on a quick stage (no rescues, no Biotônico). Picked mini-bosses come one after another at the end.',
+      'Every mutant and boss you have smashed, counting every run (hordes too). Tap one to see how it fights, add the ones you have beaten to a horde and fight only them on a quick stage (no rescues, no Biotonic). Picked mini-bosses come one after another at the end.',
     empty: 'No trophies yet. Smash some mutants in the Campaign first!',
     mutants: (n: number, total: number) => `Mutants ${n} / ${total}`,
     bosses: (n: number, total: number) => `Bosses ${n} / ${total}`,
@@ -152,7 +152,7 @@ const en = {
     health: { name: 'Heart', help: '+1 ♥' },
     overcharge: { name: 'Brigadeiro', help: 'Rampage! Invincible, double shots for 5 s' },
     bomb: { name: 'Bomb', help: '+1 bomb' },
-    tonic: { name: 'Biotônico', help: 'clear the stage to keep it' },
+    tonic: { name: 'Biotonic', help: 'clear the stage to keep it' },
     full: '+500 points',
   },
   /** One Biotônico upgrade, piece by piece (`n` is a percentage unless noted). */
@@ -188,8 +188,8 @@ const en = {
     score: 'Score',
     newBest: 'New best!',
     tally: 'Smashed this run',
-    tonicKept: (name: string) => `${name} keeps the Biotônico for good!`,
-    tonicGift: (name: string) => `${name} found a Biotônico!`,
+    tonicKept: (name: string) => `${name} keeps the Biotonic for good!`,
+    tonicGift: (name: string) => `${name} found a Biotonic!`,
     hordeClear: 'Horde wiped out!',
     next: 'Next stage',
     replay: 'Play again',

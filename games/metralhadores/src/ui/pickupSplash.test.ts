@@ -35,7 +35,7 @@ describe('pickup splash', () => {
     s.player.characterId = 'didigo';
     s.player.tonic = 1;
     expect(splashFor([{ type: 'pickup', kind: 'tonic', full: false }], s, text, perks)?.text).toBe(
-      'Biotônico · +1 ♥ · +1 pellet · +25 range · clear the stage to keep it',
+      'Biotonic · +1 ♥ · +1 pellet · +25 range · clear the stage to keep it',
     );
     expect(splashFor([{ type: 'stage_clear' } as never], s, text, perks)).toBeNull();
   });
