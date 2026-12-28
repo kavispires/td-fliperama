@@ -245,13 +245,15 @@ export function Overworld({
             {open ? (
               <>
                 <p className="font-display font-black text-accent-bright">{stageName(language, spec.id)}</p>
-                <p className="text-rose-300">{foeName(language, spec.bossId)}</p>
+                <p className="text-rose-300">{spec.bossId ? foeName(language, spec.bossId) : t.megamix}</p>
                 <p className="text-white/80">
                   {caged.length
                     ? t.rescue(caged.map((id) => CHARACTERS[id].name).join(' & '))
                     : node === FINAL_STAGE
                       ? t.final
-                      : null}
+                      : spec.finale === 'horde' && !save.clearedStages.includes(node)
+                        ? t.megamixReward
+                        : null}
                 </p>
                 {save.clearedStages.includes(node) && (
                   <p className="inline-flex items-center gap-1 text-amber-300">

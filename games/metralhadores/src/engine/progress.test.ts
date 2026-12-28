@@ -12,6 +12,7 @@ import {
   hordeChoices,
   isStageUnlocked,
   migrateHeartsToQuarters,
+  migrateTwelveStages,
   newSave,
   playableCharacters,
   recordDebut,
@@ -253,9 +254,11 @@ describe('trophies', () => {
       clearedStages: [0],
       highestUnlockedStage: 1,
     });
-    expect(hordeChoices(veteran)).toEqual(expect.arrayContaining([STAGES[0].exclusive, ...STAGES[0].core]));
-    expect(veteran.kills[STAGES[0].bossId]).toBe(1);
-    expect(hordeChoices(veteran)).not.toContain(STAGES[5].exclusive);
+    expect(hordeChoices(veteran)).toEqual(
+      expect.arrayContaining([...STAGES[0].exclusives, ...STAGES[0].core]),
+    );
+    expect(veteran.kills.boi_boteco).toBe(1);
+    expect(hordeChoices(veteran)).not.toContain(STAGES[5].exclusives[0]);
 
     const fresh = sanitizeSave({ ...emptySave(), kills: { piacava: 2, bogus: 5, benjasapo: -1 } });
     expect(fresh.kills).toEqual({ piacava: 2 });
@@ -306,27 +309,26 @@ describe('hero stats', () => {
 });
 
 describe('Extended Roster', () => {
-  it('cages 11 friends: two on Stages 2, 5 and 8, one on the others', () => {
+  it('cages 11 friends, one on every stage before the tower (Megamix included)', () => {
     const save = newSave('mateus', 3, 'extended');
     expect(save.rosterMode).toBe('extended');
     expect([...save.rescueOrder].sort()).toEqual(ALL_CHARACTER_IDS.filter((id) => id !== 'mateus').sort());
     const counts = STAGES.map((_, stage) => stageRescue(save, stage).length);
-    expect(counts).toEqual([1, 2, 1, 1, 2, 1, 1, 2, 0]);
+    expect(counts).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]);
     expect(STAGES.flatMap((_, stage) => stageRescue(save, stage)).sort()).toEqual(
       [...save.rescueOrder].sort(),
     );
   });
 
-  it('a double stage frees both friends and the run caches the pair', () => {
+  it("a Megamix frees its friend from the final horde's cage, and gifts no Biotônico", () => {
     const save = newSave('kavis', 5, 'extended');
-    const pair = stageRescue(save, 1);
-    const cleared = applyStageClear(save, 1, 100);
-    expect(cleared.rescued).toEqual(pair);
-    expect(cleared.newlyUnlocked).toBe(true);
-    expect(cleared.save.unlockedCharacters).toEqual(expect.arrayContaining(['kavis', ...pair]));
-    expect(rescueStageOf(save, pair[1])).toBe(2);
-    const game = createGame({ characterId: 'kavis', stageIndex: 1, seed: 1, rescues: pair });
-    expect([game.stage.rescues, game.stage.partner]).toEqual(pair);
+    const [friend] = stageRescue(save, 3);
+    const cleared = applyStageClear(save, 3, 100, 'kavis');
+    expect(cleared.rescued).toEqual([friend]);
+    expect(cleared.gift).toBe(false);
+    expect(rescueStageOf(save, friend)).toBe(4);
+    const game = createGame({ characterId: 'kavis', stageIndex: 3, seed: 1, rescues: [friend] });
+    expect(game.stage.rescues).toBe(friend);
   });
 
   it('round-trips through sanitizeSave and keeps Classic saves at nine friends', () => {
@@ -349,5 +351,82 @@ describe('save v2 migration', () => {
       muted: true,
     });
     expect(migrateHeartsToQuarters(null)).toBeNull();
+  });
+});
+
+describe('12-stage campaign', () => {
+  it('the Classic Roster cages its 8 friends on the 8 boss stages, none on a Megamix or the tower', () => {
+    const save = newSave('kavis', 2);
+    const counts = STAGES.map((_, stage) => stageRescue(save, stage).length);
+    expect(counts).toEqual([1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0]);
+    expect(STAGES.flatMap((_, stage) => stageRescue(save, stage)).sort()).toEqual(
+      [...save.rescueOrder].sort(),
+    );
+  });
+
+  it("a Classic Megamix's first clear gifts the friend a Biotônico level, once", () => {
+    const save = { ...newSave('kavis', 2), debuts: { kavis: 0 } };
+    expect(tonicLevel(save, 'kavis')).toBe(0);
+    const first = applyStageClear(save, 3, 100, 'kavis');
+    expect(first.gift).toBe(true);
+    expect(first.rescued).toEqual([]);
+    expect(tonicLevel(first.save, 'kavis')).toBe(1);
+    // The stage's own bottle is still there to find.
+    expect(tonicBottle(first.save, 'kavis', 3)).toBe(true);
+    const again = applyStageClear(first.save, 3, 100, 'kavis');
+    expect(again.gift).toBe(false);
+    expect(tonicLevel(again.save, 'kavis')).toBe(1);
+    expect(sanitizeSave(JSON.parse(JSON.stringify(first.save))).tonicsTaken).toEqual(first.save.tonicsTaken);
+    // Boss stages and maxed-out friends get none.
+    expect(applyStageClear(save, 2, 100, 'kavis').gift).toBe(false);
+    const maxed = { ...save, tonicsTaken: ['kavis:0', 'kavis:1', 'kavis:2'] };
+    expect(applyStageClear(maxed, 3, 100, 'kavis').gift).toBe(false);
+  });
+
+  it('migrates a 9-stage save: indices move past the new Megamix stages', () => {
+    const blob = migrateTwelveStages({
+      muted: true,
+      save: {
+        rosterMode: 'classic',
+        clearedStages: [0, 1, 2, 3],
+        highestUnlockedStage: 4,
+        bestScores: { 0: 100, 3: 300, 8: 900 },
+        tonicsTaken: ['kavis:2', 'bia:3'],
+        debuts: { kavis: 0, bia: -1, maris: 6 },
+        storySeen: ['prologue', 'after:sewer'],
+      },
+    }) as { muted: boolean; save: Record<string, unknown> };
+    expect(blob.muted).toBe(true);
+    expect(blob.save).toMatchObject({
+      clearedStages: [0, 1, 2, 4],
+      highestUnlockedStage: 5,
+      bestScores: { 0: 100, 4: 300, 11: 900 },
+      tonicsTaken: ['kavis:2', 'bia:4'],
+      debuts: { kavis: 0, bia: -1, maris: 8 },
+      storySeen: ['prologue', 'after:sewer'],
+    });
+    const save = sanitizeSave(blob.save);
+    // The Classic cages line up with the boss stages, so the same friends stay free.
+    const freedBefore = emptySave().rescueOrder.slice(0, 4);
+    expect(save.unlockedCharacters.sort()).toEqual(['flaviane', ...freedBefore].sort());
+    expect(isStageUnlocked(save, 3)).toBe(true);
+  });
+
+  it('migrates an Extended save so friends freed on the old double stages stay free', () => {
+    const old = newSave('mateus', 3, 'extended');
+    // v2 caged two friends on old Stages 2, 5 and 8 (slots 1–2, 5–6, 9–10).
+    const freedBefore = old.rescueOrder.slice(0, 4);
+    const blob = migrateTwelveStages({
+      save: { ...old, clearedStages: [0, 1, 2], highestUnlockedStage: 3 },
+    }) as { save: unknown };
+    const save = sanitizeSave(blob.save);
+    expect(save.clearedStages).toEqual([0, 1, 2, 3]);
+    expect(save.unlockedCharacters.sort()).toEqual(['mateus', ...freedBefore].sort());
+    expect(save.highestUnlockedStage).toBe(4);
+  });
+
+  it('opens the stage after a cleared run of stages', () => {
+    const save = { ...emptySave(), clearedStages: [0, 1, 3], highestUnlockedStage: 2 };
+    expect(applyStageClear(save, 2, 10).save.highestUnlockedStage).toBe(4);
   });
 });

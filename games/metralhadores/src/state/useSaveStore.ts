@@ -13,6 +13,7 @@ import {
   emptySave,
   type Foe,
   migrateHeartsToQuarters,
+  migrateTwelveStages,
   newSave,
   playableCharacters,
   recordDebut,
@@ -36,7 +37,7 @@ interface SaveStore extends StoredState {
   selectCharacter: (id: CharacterId) => void;
   /** `id` fell in a campaign run, so they rest through the next one (null: nobody is resting). */
   restCharacter: (id: CharacterId | null) => void;
-  recordClear: (stage: number, score: number) => ClearOutcome;
+  recordClear: (stage: number, score: number, hero?: CharacterId) => ClearOutcome;
   /** Adds a run's kills to the Trophy Room. */
   recordKills: (counts: Partial<Record<Foe, number>>) => void;
   /** Adds a run's kills and hearts lost to `id`'s lifetime totals. */
@@ -101,8 +102,8 @@ export const useSaveStore = create<SaveStore>()(
         if (playableCharacters(save).includes(id)) set({ save: { ...save, selectedCharacter: id } });
       },
       restCharacter: (id) => set({ save: { ...get().save, resting: id } }),
-      recordClear: (stage, score) => {
-        const outcome = applyStageClear(get().save, stage, score);
+      recordClear: (stage, score, hero) => {
+        const outcome = applyStageClear(get().save, stage, score, hero);
         set({ save: outcome.save });
         return outcome;
       },
@@ -132,9 +133,11 @@ export const useSaveStore = create<SaveStore>()(
     }),
     {
       name: STORAGE_KEY,
-      version: 2,
-      migrate: (persisted, version) =>
-        (version < 2 ? migrateHeartsToQuarters(persisted) : persisted) as never,
+      version: 3,
+      migrate: (persisted, version) => {
+        const quarters = version < 2 ? migrateHeartsToQuarters(persisted) : persisted;
+        return (version < 3 ? migrateTwelveStages(quarters) : quarters) as never;
+      },
       storage: createJSONStorage(() => localStorage),
       partialize: ({ save, muted, musicVolume, effectsVolume }) => ({
         save,

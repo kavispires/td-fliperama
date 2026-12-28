@@ -66,7 +66,24 @@ export type BossId =
   | 'yvolanda';
 
 export type StageId =
-  'street' | 'store' | 'parking' | 'sewer' | 'cave' | 'wood' | 'junkyard' | 'factory' | 'tower';
+  | 'street'
+  | 'store'
+  | 'parking'
+  | 'feira'
+  | 'sewer'
+  | 'cave'
+  | 'wood'
+  | 'metro'
+  | 'junkyard'
+  | 'factory'
+  | 'obra'
+  | 'tower';
+
+/** A boss stage ends on its mini-boss (or Yvolanda); a Megamix on an Extra-Hard Final Horde. */
+export type StageFinale = 'boss' | 'horde';
+
+/** Which swarmers fill a stage's waves: the odd-stage trio, the even-stage trio, or both. */
+export type SwarmerSet = 'odd' | 'even' | 'mixed';
 
 export type Behavior =
   | 'grunt'
@@ -405,7 +422,15 @@ export type Blast = {
   hurt: number;
 };
 
-export type CrateState = { active: boolean; id: number; x: number; hp: number; hitFlash: number };
+/** `rich`: a final horde's supply crate, dropping a heart and a brigadeiro. */
+export type CrateState = {
+  active: boolean;
+  id: number;
+  x: number;
+  hp: number;
+  hitFlash: number;
+  rich: boolean;
+};
 
 /** `overcharge` is TURBO (the brigadeiro); `tonic` is the Biotônico Fontoura bottle. */
 export type PickupKind = 'health' | 'overcharge' | 'bomb' | 'tonic';
@@ -490,15 +515,29 @@ export type Segment =
       /** Progress (0–1) where a supply crate sits, or null. */
       crateAt: number | null;
     }
-  | { kind: 'lock'; tag: 1 | 2; waves: readonly (readonly WaveEntry[])[]; crate: boolean }
+  | {
+      kind: 'lock';
+      /** 1: AMBUSH!, 2: NO ESCAPE! (the climax), 3: a Megamix's FINAL HORDE! */
+      tag: 1 | 2 | 3;
+      waves: readonly (readonly WaveEntry[])[];
+      crate: boolean;
+      /** A supply crate (heart + brigadeiro) lands as this wave index begins. */
+      crateAfter?: number;
+    }
   | { kind: 'boss'; bossId: BossId };
 
 export type StageSpec = {
   index: number;
   id: StageId;
-  exclusive: EnemyKind;
+  swarmers: SwarmerSet;
+  /** The stage's own mutants (a Megamix: the act's mix), revealed leg by leg. */
+  exclusives: readonly EnemyKind[];
   core: readonly EnemyKind[];
-  bossId: BossId;
+  tall: readonly EnemyKind[];
+  finale: StageFinale;
+  /** Null on a Megamix (no boss). */
+  bossId: BossId | null;
+  /** The caged friend: the 8 boss stages on the Classic Roster, every pre-tower stage on the Extended one. */
   rescues: CharacterId | null;
   /** A second caged friend (the Extended Roster's double stages). */
   partner?: CharacterId | null;
@@ -576,7 +615,7 @@ export type GameEvent =
   | { type: 'pickup'; kind: PickupKind; full: boolean }
   | { type: 'crate_break'; x: number; y: number }
   | { type: 'nat20'; x: number; y: number }
-  | { type: 'lock'; tag: 1 | 2 }
+  | { type: 'lock'; tag: 1 | 2 | 3 }
   | { type: 'go' }
   | { type: 'boss_intro'; bossId: BossId }
   | { type: 'boss_fight'; bossId: BossId }
@@ -667,6 +706,8 @@ export type HudSnapshot = {
   bossId: BossId | null;
   bossHpRatio: number;
   bossPhase: number;
+  /** A Megamix's final horde while it runs: the wave reached and the share of the horde still standing. */
+  horde: { wave: number; waves: number; remaining: number } | null;
 };
 
 export type SaveData = {

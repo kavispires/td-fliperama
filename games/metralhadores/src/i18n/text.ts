@@ -52,6 +52,8 @@ const en = {
     best: (score: string) => `best ${score}`,
     rescue: (name: string) => `Rescue ${name}`,
     final: 'Final showdown',
+    megamix: 'Megamix · Final Horde',
+    megamixReward: 'First clear: a free Biotonic',
     cleared: 'Cleared',
     enter: 'Enter',
     title: 'Title',
@@ -153,12 +155,15 @@ const en = {
     canvas: 'Metralhadores stage',
     boss: 'Boss',
     phase: (n: number) => `Phase ${n}/3`,
+    finalHorde: 'Final Horde',
+    wave: (n: number, total: number) => `Wave ${n}/${total}`,
     progress: 'Stage progress',
   },
   banners: {
     stage: (n: number, name: string) => `STAGE ${n} — ${name}`,
     ambush: 'AMBUSH!',
     noEscape: 'NO ESCAPE!',
+    finalHorde: 'FINAL HORDE!',
     boss: (name: string) => `${name}!`,
     phase2: 'PHASE 2 — OVERDRIVE!',
     phase3: 'PHASE 3 — MELTDOWN!',
@@ -217,6 +222,8 @@ const en = {
     tally: 'Smashed this run',
     tonicKept: (name: string) => `${name} keeps the Biotonic for good!`,
     tonicGift: (name: string) => `${name} found a Biotonic!`,
+    /** A Classic Megamix's first clear. */
+    megamixGift: (name: string) => `The broken horde left ${name} a Biotonic!`,
     hordeClear: 'Horde wiped out!',
     next: 'Next stage',
     replay: 'Play again',
@@ -355,6 +362,30 @@ const en = {
         `${boss} spins down for good. ${name} steps out of the cage with a sonic rifle and points at the tower: "She is up there."`,
     },
     freedAgain: (name: string) => `${name} is out of the cage again, and still a bit embarrassed about it.`,
+    /** The Megamix stages: no boss, one huge final horde (a cage too on the Extended Roster). */
+    megamix: {
+      feira: {
+        before: (caged: string | null) =>
+          `Market day, and the goo got to the stalls first. Mutants from the street, the store and the parking lot have all come for the fruit.${caged ? ` ${caged}'s cage hangs from a striped awning at the far end.` : ''} No boss here: just the biggest horde yet.`,
+        cleared:
+          'The last mutant scurries under a banana crate and the market goes quiet. The stallholders peek out from behind the pastel stand and start clapping.',
+      },
+      metro: {
+        before: (caged: string | null) =>
+          `The subway runs from the mata straight under the junkyard, and every mutant from the sewer, the cave and the woods has moved in.${caged ? ` ${caged} is caged at the end of the last platform.` : ''} Hold the platform against the final horde.`,
+        cleared:
+          'The fluorescent tubes stop flickering and the tunnel falls silent. Somewhere far off, the last train of the night rattles by.',
+      },
+      obra: {
+        before: (caged: string | null) =>
+          `A half-built tower block at the foot of Yvolanda's hill: cranes, scaffolding and every mutant from the woods, the junkyard and the factory.${caged ? ` ${caged}'s cage swings from a crane hook.` : ''} Break the last horde before the tower.`,
+        cleared:
+          'The scaffolding stops shaking and the hazard tarps settle. Up the hill, the tower glows purple: Yvolanda knows you are coming.',
+      },
+    },
+    hordeBroken: 'Horde broken!',
+    megamixFreed: (name: string) =>
+      `${name} drops out of the cage and grabs their gun: "Is that all of them?"`,
     ending: [
       {
         title: 'The sky is clear',
@@ -419,6 +450,8 @@ const pt: MetralhadoresText = {
     best: (score) => `recorde ${score}`,
     rescue: (name) => `Resgatar ${name}`,
     final: 'Confronto final',
+    megamix: 'Megamix · Bando Final',
+    megamixReward: 'Primeira vitória: um Biotônico grátis',
     cleared: 'Concluída',
     enter: 'Entrar',
     title: 'Início',
@@ -520,12 +553,15 @@ const pt: MetralhadoresText = {
     canvas: 'Fase de Metralhadores',
     boss: 'Chefe',
     phase: (n) => `Fase ${n}/3`,
+    finalHorde: 'Bando Final',
+    wave: (n, total) => `Onda ${n}/${total}`,
     progress: 'Progresso da fase',
   },
   banners: {
     stage: (n, name) => `FASE ${n} — ${name}`,
     ambush: 'EMBOSCADA!',
     noEscape: 'SEM SAÍDA!',
+    finalHorde: 'BANDO FINAL!',
     boss: (name) => `${name}!`,
     phase2: 'FASE 2 — SOBRECARGA!',
     phase3: 'FASE 3 — DERRETIMENTO!',
@@ -582,6 +618,7 @@ const pt: MetralhadoresText = {
     tally: 'Detonados nesta partida',
     tonicKept: (name) => `${name} fica com o Biotônico pra sempre!`,
     tonicGift: (name) => `${name} achou um Biotônico!`,
+    megamixGift: (name) => `O bando derrotado deixou um Biotônico pra ${name}!`,
     hordeClear: 'Bando aniquilado!',
     next: 'Próxima fase',
     replay: 'Jogar de novo',
@@ -719,6 +756,28 @@ const pt: MetralhadoresText = {
         `${boss} para de girar de vez. ${name} sai da gaiola com um fuzil sônico e aponta para a torre: "Ela está lá em cima."`,
     },
     freedAgain: (name) => `${name} saiu da gaiola de novo, e ainda está meio sem graça.`,
+    megamix: {
+      feira: {
+        before: (caged) =>
+          `Dia de feira, e a gosma chegou nas barracas primeiro. Mutantes da rua, do lojão e do estacionamento vieram todos atrás das frutas.${caged ? ` A gaiola de ${caged} está pendurada num toldo listrado lá no fim.` : ''} Aqui não tem chefão: só o maior bando até agora.`,
+        cleared:
+          'O último mutante foge pra baixo de um caixote de banana e a feira fica em silêncio. Os feirantes espiam de trás da barraca de pastel e começam a aplaudir.',
+      },
+      metro: {
+        before: (caged) =>
+          `O metrô vai da mata direto por baixo do ferro-velho, e todo mutante do esgoto, da caverna e da mata se mudou pra lá.${caged ? ` ${caged} está engaiolado no fim da última plataforma.` : ''} Segure a plataforma contra o bando final.`,
+        cleared:
+          'As lâmpadas fluorescentes param de piscar e o túnel fica em silêncio. Lá longe, passa chacoalhando o último trem da noite.',
+      },
+      obra: {
+        before: (caged) =>
+          `Um prédio pela metade no pé do morro de Yvolanda: guindastes, andaimes e todo mutante da mata, do ferro-velho e da fábrica.${caged ? ` A gaiola de ${caged} balança no gancho de um guindaste.` : ''} Acabe com o último bando antes da torre.`,
+        cleared:
+          'Os andaimes param de tremer e as lonas assentam. No alto do morro, a torre brilha roxa: Yvolanda sabe que vocês estão chegando.',
+      },
+    },
+    hordeBroken: 'Bando derrotado!',
+    megamixFreed: (name) => `${name} pula da gaiola e pega a arma: "Acabou o bando?"`,
     ending: [
       {
         title: 'O céu limpou',

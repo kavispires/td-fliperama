@@ -499,12 +499,13 @@ function TonicNext({ save, id }: { save: SaveData; id: CharacterId }) {
 /** A free Biotônico the run's kills just earned: who got it, and their new `level`. */
 type TonicGift = { id: CharacterId; level: number };
 
-function TonicGiftLine({ gift }: { gift: TonicGift }) {
+function TonicGiftLine({ gift, megamix }: { gift: TonicGift; megamix?: boolean }) {
   const t = useTranslation(metralhadoresText);
+  const name = CHARACTERS[gift.id].name;
   return (
     <div className="flex flex-col items-center">
       <p className="font-display font-black text-orange-300">
-        {t.results.tonicGift(CHARACTERS[gift.id].name)}
+        {megamix ? t.results.megamixGift(name) : t.results.tonicGift(name)}
       </p>
       <p className="text-xs font-bold text-orange-200">
         {perkText(TONIC_UPGRADES[gift.id][gift.level - 1], t.perks)}
@@ -523,6 +524,7 @@ export function StageClearOverlay({
   horde,
   tonicKept,
   tonicGift,
+  megamixGift,
   kills,
 }: {
   outcome: ClearOutcome;
@@ -531,6 +533,8 @@ export function StageClearOverlay({
   /** The friend who drank this stage's Biotônico and kept it by clearing. */
   tonicKept?: string;
   tonicGift?: TonicGift;
+  /** A Classic Megamix's first clear gifted the friend a Biotônico level. */
+  megamixGift?: TonicGift;
   hasNext: boolean;
   onNext: () => void;
   onReplay: () => void;
@@ -576,6 +580,7 @@ export function StageClearOverlay({
       <KillTally kills={kills} />
       {tonicKept && <p className="font-display font-black text-orange-300">{t.tonicKept(tonicKept)}</p>}
       {tonicGift && <TonicGiftLine gift={tonicGift} />}
+      {megamixGift && <TonicGiftLine gift={megamixGift} megamix />}
       {outcome.newBest && <p className="font-display font-black text-amber-300">{t.newBest}</p>}
       <div className="flex flex-wrap justify-center gap-2">
         {hasNext && (

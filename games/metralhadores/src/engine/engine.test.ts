@@ -349,18 +349,23 @@ describe('campaign', () => {
   });
 
   it.each(Array.from({ length: STAGE_COUNT }, (_, i) => i))(
-    'stage %i walks through its timeline to the boss',
+    'stage %i walks through its timeline to the boss (or a Megamix to its win)',
     (stage) => {
       const s = makeGame({ stageIndex: stage, characterId: 'kavis' });
-      const bossSeg = STAGES[stage].segments.length - 1;
-      for (let i = 0; i < 60 * 240 && s.bossSlot < 0; i++) {
+      const lastSeg = STAGES[stage].segments.length - 1;
+      for (let i = 0; i < 60 * 300 && s.bossSlot < 0 && s.phase !== 'won'; i++) {
         s.player.invuln = 1;
         for (const e of s.enemies) if (e.active && !e.boss) killEnemy(s, e, false, true);
         stepGame(s, input({ moveX: 1 }));
         drainEvents(s);
       }
-      expect(s.segIndex).toBe(bossSeg);
-      expect(s.bossSlot).toBeGreaterThanOrEqual(0);
+      if (STAGES[stage].finale === 'horde') {
+        expect(s.phase).toBe('won');
+        expect(s.segIndex).toBe(lastSeg + 1);
+      } else {
+        expect(s.segIndex).toBe(lastSeg);
+        expect(s.bossSlot).toBeGreaterThanOrEqual(0);
+      }
     },
   );
 
@@ -424,9 +429,9 @@ describe('death checkpoint', () => {
   });
 
   it('goes straight back to the boss after winning the final NO ESCAPE!', () => {
-    const plain = makeGame({ stageIndex: 3 });
+    const plain = makeGame({ stageIndex: 4 });
     const lastLock = plain.stage.segments.findLastIndex((seg) => seg.kind === 'lock');
-    const s = makeGame({ stageIndex: 3, checkpoint: lastLock });
+    const s = makeGame({ stageIndex: 4, checkpoint: lastLock });
     expect(s.stage.segments[s.segIndex].kind).toBe('boss');
     expect(s.player.hp).toBe(MAX_HP - QUARTERS);
   });
@@ -693,9 +698,9 @@ describe('boss moves', () => {
 
 describe('Micadeira', () => {
   it("is the Boi-Boteco's backup and never shows up in a stage's waves", () => {
-    expect(STAGES.some((stage) => stage.exclusive === 'micadeira' || stage.core.includes('micadeira'))).toBe(
-      false,
-    );
+    expect(
+      STAGES.some((stage) => stage.exclusives.includes('micadeira') || stage.core.includes('micadeira')),
+    ).toBe(false);
     const s = makeGame({ horde: [], hordeBosses: ['boi_boteco'] });
     const kinds = new Set<string>();
     for (let frame = 0; frame < 60 * 30 && !kinds.has('micadeira'); frame++) {

@@ -19,8 +19,11 @@ import type {
   TonicProgress,
 } from './types';
 
-/** The stages' built-in cage order (Stages 1–8). */
+/** The stages' built-in cage order (the 8 boss stages before the tower). */
 const DEFAULT_ORDER = STAGES.flatMap((stage) => (stage.rescues ? [stage.rescues] : []));
+
+/** The Classic Roster's cages: one on each boss stage before the tower (a Megamix gifts a Biotônico instead). */
+const CLASSIC_CAGES: readonly number[] = STAGES.flatMap((stage) => (stage.rescues ? [stage.index] : []));
 
 /**
  * The built-in order with `starter` swapped out for Flaviane (older saves had no shuffled order); the
@@ -31,15 +34,15 @@ export function defaultRescueOrder(starter: CharacterId, mode: RosterMode = 'cla
   return order.map((id) => (id === starter ? STARTER : id));
 }
 
-/** Stages 2, 5 and 8 cage two friends on the Extended Roster (1 starter + 11 rescued). */
-export const DOUBLE_RESCUE_STAGES: readonly number[] = [1, 4, 7];
-
-/** Where each rescue stage's friends sit in `rescueOrder`: `[start, count]`, or null for the tower. */
-function rescueSlot(mode: RosterMode, stage: number): [number, number] | null {
-  if (!STAGES[stage]?.rescues) return null;
-  const doubles = mode === 'extended' ? DOUBLE_RESCUE_STAGES : [];
-  const start = stage + doubles.filter((d) => d < stage).length;
-  return [start, doubles.includes(stage) ? 2 : 1];
+/**
+ * Where a stage's caged friend sits in `rescueOrder`, or null without a cage: the Classic Roster cages one
+ * friend per boss stage, the Extended Roster one per stage before the tower (Megamix included).
+ */
+function rescueSlot(mode: RosterMode, stage: number): number | null {
+  if (!isStage(stage) || stage === FINAL_STAGE) return null;
+  if (mode === 'extended') return stage;
+  const slot = CLASSIC_CAGES.indexOf(stage);
+  return slot < 0 ? null : slot;
 }
 
 /** "Who are you?": `who` starts free and alone; the others are shuffled into the stages' cages. */
@@ -57,13 +60,13 @@ export function newSave(who: CharacterId, seed: number, mode: RosterMode = 'clas
   };
 }
 
-/** The friends caged at the end of `stage` on this save (one, or two on a double stage); none for the tower. */
+/** The friend caged at the end of `stage` on this save; none for the tower or a Classic Megamix. */
 export function stageRescue(
   save: Pick<SaveData, 'rescueOrder' | 'rosterMode'>,
   stage: number,
 ): CharacterId[] {
   const slot = rescueSlot(save.rosterMode, stage);
-  return slot ? save.rescueOrder.slice(slot[0], slot[0] + slot[1]) : [];
+  return slot === null ? [] : save.rescueOrder.slice(slot, slot + 1);
 }
 
 /** The stage (1-based) whose cage holds `id` on this save, or 0 for the starter. */
@@ -114,7 +117,7 @@ export function sanitizeSave(raw: unknown): SaveData {
       ? (order as CharacterId[])
       : defaultRescueOrder(starter, rosterMode);
   const cleared = Array.isArray(data.clearedStages)
-    ? [...new Set(data.clearedStages.filter(isStage))].sort()
+    ? [...new Set(data.clearedStages.filter(isStage))].sort((a, b) => a - b)
     : [];
   // Friends are unlocked by their own cage: the starter plus whoever the cleared stages freed.
   const freed = cleared.flatMap((stage) => stageRescue({ rescueOrder, rosterMode }, stage));
@@ -206,6 +209,78 @@ export function migrateHeartsToQuarters(persisted: unknown): unknown {
   return { ...blob, save: { ...blob.save, heroStats: scaled } };
 }
 
+/** Save v2's 9 stages (0..8) and where each sits in the 12-stage campaign. */
+const OLD_STAGE_TO_NEW: readonly number[] = [0, 1, 2, 4, 5, 6, 8, 9, 11];
+
+/**
+ * v2's Extended Roster caged two friends on Stages 2, 5 and 8; each second friend moves into the Megamix
+ * cage right after (new slot ← old slot).
+ */
+const EXTENDED_SLOT_FROM_OLD: readonly number[] = [0, 1, 3, 2, 4, 5, 7, 6, 8, 9, 10];
+
+/** The Megamix credited when v2's double stage (old index) was cleared, so its second friend stays free. */
+const CREDITED_MEGAMIX: Readonly<Record<number, number>> = { 1: 3, 4: 7, 7: 10 };
+
+/**
+ * Save v2 had 9 stages; v3 has 12 (three Megamix stages slot in). Remaps every stage index of a persisted
+ * blob (`{ save, … }`): cleared stages, the unlock frontier, best scores, kept bottles and debuts. Story
+ * keys use stage ids, so they carry over as-is.
+ */
+export function migrateTwelveStages(persisted: unknown): unknown {
+  if (!persisted || typeof persisted !== 'object') return persisted;
+  const blob = persisted as { save?: Record<string, unknown> };
+  const save = blob.save;
+  if (!save || typeof save !== 'object') return persisted;
+  const remap = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isInteger(value) ? (OLD_STAGE_TO_NEW[value] ?? null) : null;
+  const extended = savedRosterMode(save.rosterMode) === 'extended';
+  const oldCleared = Array.isArray(save.clearedStages) ? save.clearedStages : [];
+  const cleared = new Set<number>();
+  for (const stage of oldCleared) {
+    const to = remap(stage);
+    if (to !== null) cleared.add(to);
+    if (extended && typeof stage === 'number' && CREDITED_MEGAMIX[stage] !== undefined)
+      cleared.add(CREDITED_MEGAMIX[stage]);
+  }
+  const scores: Record<string, unknown> = {};
+  if (save.bestScores && typeof save.bestScores === 'object')
+    for (const [key, value] of Object.entries(save.bestScores)) {
+      const to = remap(Number(key));
+      if (to !== null) scores[to] = value;
+    }
+  const tonics = Array.isArray(save.tonicsTaken)
+    ? save.tonicsTaken.flatMap((key) => {
+        if (typeof key !== 'string') return [];
+        const [id, stage] = key.split(':');
+        const to = remap(Number(stage));
+        return to === null ? [] : [`${id}:${to}`];
+      })
+    : save.tonicsTaken;
+  const debuts: Record<string, unknown> = {};
+  if (save.debuts && typeof save.debuts === 'object')
+    for (const [id, stage] of Object.entries(save.debuts)) {
+      const to = stage === -1 ? -1 : remap(stage);
+      if (to !== null) debuts[id] = to;
+    }
+  const order = Array.isArray(save.rescueOrder) ? save.rescueOrder : null;
+  const rescueOrder =
+    extended && order?.length === EXTENDED_SLOT_FROM_OLD.length
+      ? EXTENDED_SLOT_FROM_OLD.map((old) => order[old])
+      : save.rescueOrder;
+  return {
+    ...blob,
+    save: {
+      ...save,
+      clearedStages: [...cleared].sort((a, b) => a - b),
+      highestUnlockedStage: remap(save.highestUnlockedStage) ?? 0,
+      bestScores: scores,
+      tonicsTaken: tonics,
+      ...(save.debuts && typeof save.debuts === 'object' ? { debuts } : {}),
+      rescueOrder,
+    },
+  };
+}
+
 /** Adds a run's kills and quarter hearts lost to `id`'s lifetime totals. */
 export function addHeroStats(save: SaveData, id: CharacterId, run: HeroStats): SaveData {
   if (run.kills <= 0 && run.damageTaken <= 0) return save;
@@ -262,6 +337,8 @@ export function isStageUnlocked(save: SaveData, stage: number): boolean {
 
 export type ClearOutcome = {
   save: SaveData;
+  /** A Classic Megamix's first clear gifted the friend who cleared it a Biotônico level. */
+  gift: boolean;
   /** The friends whose cage was smashed (none for the tower), and whether any joined just now. */
   rescued: CharacterId[];
   newlyUnlocked: boolean;
@@ -274,22 +351,43 @@ export type ClearOutcome = {
  * Records a cleared stage. Replays still celebrate (and can raise the best score) but never duplicate a
  * friend in `unlockedCharacters` (spec §11.5).
  */
-export function applyStageClear(save: SaveData, stage: number, score: number): ClearOutcome {
+export function applyStageClear(
+  save: SaveData,
+  stage: number,
+  score: number,
+  /** The friend who cleared it (a Megamix's Biotônico gift goes to them). */
+  hero?: CharacterId,
+): ClearOutcome {
   const rescued = stageRescue(save, stage);
   const newlyUnlocked = rescued.some((id) => !save.unlockedCharacters.includes(id));
   const prevBest = save.bestScores[stage] ?? 0;
   const firstClear = !save.clearedStages.includes(stage);
+  const clearedStages = firstClear
+    ? [...save.clearedStages, stage].sort((a, b) => a - b)
+    : save.clearedStages;
+  // The next stage opens; stages already cleared past it (a migrated save's credited Megamix) open the one after.
+  let highest = Math.max(save.highestUnlockedStage, Math.min(FINAL_STAGE, stage + 1));
+  while (highest < FINAL_STAGE && clearedStages.includes(highest)) highest += 1;
+  const gift =
+    !!hero &&
+    firstClear &&
+    !rescued.length &&
+    STAGES[stage]?.finale === 'horde' &&
+    !save.unlockAllPartyMode &&
+    tonicLevel(save, hero) < TONIC_MAX;
   const next: SaveData = {
     ...save,
     unlockedCharacters: newlyUnlocked
       ? ALL_CHARACTER_IDS.filter((id) => rescued.includes(id) || save.unlockedCharacters.includes(id))
       : save.unlockedCharacters,
-    clearedStages: firstClear ? [...save.clearedStages, stage].sort((a, b) => a - b) : save.clearedStages,
-    highestUnlockedStage: Math.max(save.highestUnlockedStage, Math.min(FINAL_STAGE, stage + 1)),
+    clearedStages,
+    highestUnlockedStage: highest,
     bestScores: score > prevBest ? { ...save.bestScores, [stage]: score } : save.bestScores,
+    tonicsTaken: gift && hero ? [...save.tonicsTaken, giftKey(hero, stage)] : save.tonicsTaken,
   };
   return {
     save: next,
+    gift,
     rescued,
     newlyUnlocked,
     newBest: score > prevBest,
@@ -301,13 +399,17 @@ export function applyStageClear(save: SaveData, stage: number, score: number): C
 
 const tonicKey = (id: CharacterId, stage: number) => `${id}:${stage}`;
 
+/** A Megamix's gifted level, kept beside the stage's own bottle (`+` sets them apart). */
+const giftKey = (id: CharacterId, stage: number) => `${id}:${stage}+`;
+
 /** Valid, unique `<friend>:<stage>` keys, at most `TONIC_MAX` per friend. */
 function sanitizeTonics(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   const kept: string[] = [];
   for (const key of raw) {
     if (typeof key !== 'string' || kept.includes(key)) continue;
-    const [id, stage] = key.split(':');
+    const [id, raw = ''] = key.split(':');
+    const stage = raw.endsWith('+') ? raw.slice(0, -1) : raw;
     if (!isCharacter(id) || !isStage(Number(stage)) || stage !== String(Number(stage))) continue;
     if (bottlesKept(kept, id) < TONIC_MAX) kept.push(key);
   }

@@ -5,7 +5,7 @@
 import { VIEW_HEIGHT, VIEW_WIDTH } from '../engine/constants';
 import { MAP_NODES } from '../engine/overworld';
 import { isStageUnlocked } from '../engine/progress';
-import { FINAL_STAGE } from '../engine/stages';
+import { FINAL_STAGE, STAGES } from '../engine/stages';
 import type { CharacterId, SaveData } from '../engine/types';
 import { paintMapScenery } from './mapScenery';
 import { CELL, cellOrigin, PLAYER_FRAME } from './sheets';
@@ -64,6 +64,25 @@ function paintLock(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.fillRect(x - 4, y - 2, 8, 6);
 }
 
+/** A Megamix node's badge: crossed blades on a red disc (no boss, one final horde). */
+function paintMegamixBadge(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.fillStyle = '#e11d48';
+  ctx.strokeStyle = '#0c0a09';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#fff1f2';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(x - 2.8, y - 2.8);
+  ctx.lineTo(x + 2.8, y + 2.8);
+  ctx.moveTo(x + 2.8, y - 2.8);
+  ctx.lineTo(x - 2.8, y + 2.8);
+  ctx.stroke();
+}
+
 function paintNode(ctx: CanvasRenderingContext2D, scene: MapScene, i: number) {
   const { x, y } = MAP_NODES[i];
   const open = isStageUnlocked(scene.save, i);
@@ -96,6 +115,7 @@ function paintNode(ctx: CanvasRenderingContext2D, scene: MapScene, i: number) {
     ctx.textBaseline = 'middle';
     ctx.fillText(cleared ? '★' : String(i + 1), x, cy + 1);
   }
+  if (STAGES[i].finale === 'horde') paintMegamixBadge(ctx, x + NODE_R - 1, cy - NODE_R + 1);
   if (i === scene.node) {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.5;

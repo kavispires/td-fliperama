@@ -2,7 +2,7 @@ import { useControls } from '@shared/controls';
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { ControlBadge } from '@shared/ui/controls';
 import clsx from 'clsx';
-import { Bomb, Heart, Lock, Skull } from 'lucide-react';
+import { Bomb, Heart, Lock, Skull, Swords } from 'lucide-react';
 import { useMemo } from 'react';
 import { CHARACTERS } from '../engine/characters';
 import { formatHearts, QUARTERS } from '../engine/damage';
@@ -65,14 +65,14 @@ function ProgressTracker({ hud }: { hud: HudSnapshot }) {
         <div className="h-full rounded-full bg-accent/80" style={{ width: `${percent}%` }} />
         {markers.map((marker, i) => {
           const passed = hud.progress >= marker.at && marker.kind === 'lock';
-          const Icon = marker.kind === 'boss' ? Skull : Lock;
+          const Icon = marker.kind === 'boss' ? Skull : marker.kind === 'horde' ? Swords : Lock;
           return (
             <Icon
               key={i}
               aria-hidden="true"
               className={clsx(
                 'absolute top-1/2 size-[2.4cqw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink p-[0.3cqw]',
-                marker.kind === 'boss' ? 'text-rose-400' : passed ? 'text-white/40' : 'text-amber-300',
+                marker.kind !== 'lock' ? 'text-rose-400' : passed ? 'text-white/40' : 'text-amber-300',
               )}
               style={{ left: `${marker.at * 100}%` }}
             />
@@ -185,6 +185,20 @@ export function HudOverlay({ hud }: { hud: HudSnapshot | null }) {
                 hud.bossId === 'yvolanda' ? 'bg-fuchsia-500' : 'bg-rose-500',
               )}
               style={{ width: `${hud.bossHpRatio * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+      {hud.horde && (
+        <div className="absolute inset-x-[18%] bottom-[3%]">
+          <div className="flex items-baseline justify-between text-[0.8em]">
+            <span>{t.finalHorde}</span>
+            <span className="text-[0.85em] text-amber-300">{t.wave(hud.horde.wave, hud.horde.waves)}</span>
+          </div>
+          <div className="h-[1.6cqw] overflow-hidden rounded-full border border-white/40 bg-black/60">
+            <div
+              className="h-full bg-amber-500 transition-[width] duration-150"
+              style={{ width: `${hud.horde.remaining * 100}%` }}
             />
           </div>
         </div>

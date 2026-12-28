@@ -348,6 +348,11 @@ function hitCrate(s: GameState, c: GameState['crates'][number], damage: number):
   if (c.hp > 0) return;
   c.active = false;
   emit(s, { type: 'crate_break', x: c.x, y: FLOOR_Y - 10 });
+  if (c.rich) {
+    dropPickup(s, 'health', c.x - 10, FLOOR_Y - 12);
+    dropPickup(s, 'overcharge', c.x + 10, FLOOR_Y - 12);
+    return;
+  }
   const p = s.player;
   const roll = random(s);
   const kind: PickupKind =

@@ -46,7 +46,7 @@ import {
 import { contactDamage, QUARTERS } from './damage';
 import { ENEMIES, hasTrait, isAirborne } from './enemies';
 import { pick, random, randomInt, randomRange } from './prng';
-import { FINAL_STAGE, hordeStage, STAGES, stageDistance } from './stages';
+import { FINAL_STAGE, hordeStage, STAGES, stageDistance, swarmersOf } from './stages';
 import type {
   Enemy,
   EnemyKind,
@@ -72,6 +72,7 @@ import {
   spawnBullet,
   spawnCrate,
   spawnEnemy,
+  startCage,
   submerged,
   touchesPlayer,
 } from './world';
@@ -117,7 +118,7 @@ export function createGame(config: GameConfig): GameState {
   const stage =
     config.horde?.length || config.hordeBosses?.length
       ? hordeStage(config.stageIndex, config.horde ?? [], config.hordeBosses ?? [])
-      : config.rescues === undefined || spec.rescues === null
+      : config.rescues === undefined || (spec.rescues === null && spec.finale === 'boss')
         ? spec
         : { ...spec, rescues: config.rescues?.[0] ?? null, partner: config.rescues?.[1] ?? null };
   const s: GameState = {
@@ -213,8 +214,13 @@ function nextSegment(s: GameState): void {
   s.segTimer = 0;
   s.crateSpawned = false;
   if (!seg) {
-    // A horde has no cage: clearing its last lock or boss wins it.
+    // A Trophy Room horde has no cage: clearing its last lock or boss wins it. A Megamix's final horde
+    // ends on the stage's cage (Extended Roster), or the win.
     if (s.stage.horde) win(s);
+    else if (s.stage.finale === 'horde') {
+      if (s.stage.rescues) startCage(s, s.player.x + 120);
+      else win(s);
+    }
     return;
   }
   if (seg.kind === 'push') {
@@ -298,7 +304,8 @@ function updateTimeline(s: GameState, dt: number): void {
         const fromLeft = random(s) < 0.18 && !isAirborne(movement);
         const count = tier === 'elite' ? 1 : tier === 'swarmer' ? size : Math.min(2, size);
         for (let i = 0; i < count && !capped(s, kind); i++) spawnOne(s, kind, fromLeft, i);
-        if (!s.stage.horde && kind !== 'piacava' && random(s) < 0.5) spawnOne(s, 'piacava', fromLeft, count);
+        const lead = swarmersOf(s.stage.swarmers)[0];
+        if (!s.stage.horde && kind !== lead && random(s) < 0.5) spawnOne(s, lead, fromLeft, count);
       }
       s.spawnTimer = seg.every * randomRange(s, 0.75, 1.25);
     }
@@ -333,10 +340,16 @@ function updateTimeline(s: GameState, dt: number): void {
       }
       s.waveIndex += 1;
       s.waveTimer = 9;
+      if (s.waveIndex === seg.crateAfter)
+        spawnCrate(s, s.cameraX + VIEW_WIDTH / 2 + randomRange(s, -60, 60), true);
     }
     if (s.waveIndex >= seg.waves.length && aliveMutants(s) === 0 && s.spawnQueue.length === 0) {
-      s.goArrow = 3;
-      emit(s, { type: 'go' });
+      // No GO! into or out of a Megamix's final horde: the camera stays put.
+      const next = s.stage.segments[s.segIndex + 1];
+      if (seg.tag !== 3 && !(next?.kind === 'lock' && next.tag === 3)) {
+        s.goArrow = 3;
+        emit(s, { type: 'go' });
+      }
       if (!s.stage.horde) {
         s.tonicDue = Math.min(TONIC_CHECKPOINTS, s.tonicDue + 1);
         emit(s, { type: 'checkpoint', due: s.tonicDue });
@@ -575,7 +588,13 @@ function win(s: GameState): void {
   const timeBonus = Math.max(0, Math.round((150 - s.time) * 20));
   // 300 per heart left, counted in quarters.
   const hpBonus = s.player.hp * 75;
-  const rescueBonus = s.stage.horde ? 3000 : s.stage.rescues ? 1000 : 5000;
+  const rescueBonus = s.stage.horde
+    ? 3000
+    : s.stage.rescues
+      ? 1000
+      : s.stage.finale === 'horde'
+        ? 2000
+        : 5000;
   s.score += timeBonus + hpBonus + rescueBonus;
   emit(s, {
     type: 'stage_clear',
@@ -674,6 +693,27 @@ export function hudSnapshot(s: GameState): HudSnapshot {
     bossId: boss?.active ? s.bossId : null,
     bossHpRatio: boss?.active ? Math.max(0, Math.round((boss.hp / boss.maxHp) * 100) / 100) : 0,
     bossPhase: boss?.active ? boss.phase : 0,
+    horde: finalHordeStatus(s),
+  };
+}
+
+/** The final horde's wave and the share of its mutants still to beat (spawned or not), while it runs. */
+function finalHordeStatus(s: GameState): HudSnapshot['horde'] {
+  const seg = s.stage.segments[s.segIndex];
+  if (seg?.kind !== 'lock' || seg.tag !== 3 || s.phase !== 'playing') return null;
+  let total = 0;
+  let spawned = 0;
+  seg.waves.forEach((wave, i) => {
+    for (const entry of wave) {
+      total += entry.count;
+      if (i < s.waveIndex) spawned += entry.count;
+    }
+  });
+  const left = total - spawned + Math.min(spawned, aliveMutants(s) + s.spawnQueue.length);
+  return {
+    wave: Math.max(1, s.waveIndex),
+    waves: seg.waves.length,
+    remaining: Math.round(Math.min(1, left / Math.max(1, total)) * 100) / 100,
   };
 }
 
@@ -690,6 +730,7 @@ export function cheatWin(s: GameState): boolean {
   s.locked = true;
   s.segIndex = s.stage.segments.length;
   if (s.stage.horde) win(s);
+  else if (s.stage.finale === 'horde' && !s.stage.rescues) win(s);
   else if (s.stage.rescues) {
     s.phase = 'rescue';
     s.phaseTimer = 0;

@@ -156,7 +156,10 @@ export function makePools(): Pick<
     bullets: makePool(MAX_BULLETS, blankBullet),
     zones: makePool(MAX_ZONES, blankZone),
     blasts: makePool(MAX_BLASTS, blankBlast),
-    crates: makePool(MAX_CRATES, (): CrateState => ({ active: false, id: 0, x: 0, hp: 0, hitFlash: 0 })),
+    crates: makePool(
+      MAX_CRATES,
+      (): CrateState => ({ active: false, id: 0, x: 0, hp: 0, hitFlash: 0, rich: false }),
+    ),
     pickups: makePool(
       MAX_PICKUPS,
       (): Pickup => ({ active: false, id: 0, kind: 'health', x: 0, y: 0, vy: 0, life: 0 }),
@@ -377,10 +380,10 @@ export function queueBlast(
   Object.assign(blast, { active: true, x, y, radius, damage, delay, tatu, owner, hurt });
 }
 
-export function spawnCrate(s: GameState, x: number): void {
+export function spawnCrate(s: GameState, x: number, rich = false): void {
   const c = s.crates.find((item) => !item.active);
   if (!c) return;
-  Object.assign(c, { active: true, id: s.nextId++, x, hp: CRATE_HP, hitFlash: 0 });
+  Object.assign(c, { active: true, id: s.nextId++, x, hp: CRATE_HP, hitFlash: 0, rich });
 }
 
 export function dropPickup(s: GameState, kind: PickupKind, x: number, y: number, life = PICKUP_LIFE): void {

@@ -86,6 +86,8 @@ type Result =
       tonicKept?: boolean;
       /** The run's kills earned the friend a free Biotônico: their new level. */
       tonicGift?: number;
+      /** A Classic Megamix's first clear gifted the friend a Biotônico: their new level. */
+      megamixGift?: number;
     }
   /**
    * `checkpoint`: Try again resumes after the last NO ESCAPE! won (`tonicDrunk`: with this stage's bottle;
@@ -241,7 +243,7 @@ function Metralhadores() {
         ? 'rampage'
         : hud?.bossId === 'yvolanda'
           ? 'yvolanda'
-          : hud?.bossId
+          : hud?.bossId || hud?.horde
             ? 'boss'
             : 'stage'
     : showVictory || showCredits
@@ -344,7 +346,7 @@ function Metralhadores() {
     const named = (id: CharacterId | undefined) => (id ? { id, name: CHARACTERS[id].name } : null);
     return {
       stage: stageName(language, spec.id),
-      boss: foeName(language, spec.bossId),
+      boss: spec.bossId ? foeName(language, spec.bossId) : '',
       friend: named(friendId),
       partner: named(partnerId),
     };
@@ -449,7 +451,8 @@ function Metralhadores() {
           if (pendingHero.current) pendingHero.current.damageTaken += e.lost;
           break;
         case 'lock':
-          showBanner(e.tag === 1 ? b.ambush : b.noEscape, 'alarm');
+          if (e.tag === 3) showBanner(b.finalHorde, 'boss');
+          else showBanner(e.tag === 1 ? b.ambush : b.noEscape, 'alarm');
           break;
         case 'checkpoint':
           if (!session.demo) useSaveStore.getState().recordTonicDue(session.config.characterId, e.due);
@@ -516,6 +519,7 @@ function Metralhadores() {
               // Hordes are just for fun: no progress, no best score, no story.
               const outcome = {
                 save: useSaveStore.getState().save,
+                gift: false,
                 rescued: [],
                 newlyUnlocked: false,
                 newBest: false,
@@ -523,11 +527,21 @@ function Metralhadores() {
               };
               setResult({ sessionId: session.id, kind: 'won', outcome, stats, kills, tonicGift });
             } else {
-              const outcome = useSaveStore.getState().recordClear(e.stageIndex, e.score);
+              const outcome = useSaveStore.getState().recordClear(e.stageIndex, e.score, hero);
+              const megamixGift = outcome.gift ? tonicLevel(useSaveStore.getState().save, hero) : undefined;
               const tonicKept = state.player.tonic > (session.config.tonicLevel ?? 0);
               if (tonicKept) useSaveStore.getState().recordTonic(state.player.characterId, e.stageIndex);
               setMapNode(Math.min(FINAL_STAGE, e.stageIndex + (outcome.gameComplete ? 0 : 1)));
-              setResult({ sessionId: session.id, kind: 'won', outcome, stats, kills, tonicKept, tonicGift });
+              setResult({
+                sessionId: session.id,
+                kind: 'won',
+                outcome,
+                stats,
+                kills,
+                tonicKept,
+                tonicGift,
+                megamixGift,
+              });
               // Every clear of the last stage ends the game again: the victory card, then the credits.
               if (e.stageIndex === FINAL_STAGE) setShowVictory(true);
               const { stage, boss, friend, partner } = names(e.stageIndex);
@@ -761,6 +775,9 @@ function Metralhadores() {
         kills={finished.kills}
         tonicKept={finished.tonicKept ? CHARACTERS[config.characterId].name : undefined}
         tonicGift={finished.tonicGift ? { id: config.characterId, level: finished.tonicGift } : undefined}
+        megamixGift={
+          finished.megamixGift ? { id: config.characterId, level: finished.megamixGift } : undefined
+        }
         hasNext={!horde && config.stageIndex < FINAL_STAGE}
         onNext={() => setNextPick({ kind: 'next', stage: config.stageIndex + 1 })}
         onReplay={retry}

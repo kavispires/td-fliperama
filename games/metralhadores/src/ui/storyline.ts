@@ -18,6 +18,12 @@ type StoryText = MetralhadoresText['story'];
 
 type Friend = { id: CharacterId; name: string };
 
+/** The boss stages before the tower, each with its own intro and freed lines. */
+type BossStageId = Exclude<StageId, 'tower' | MegamixId>;
+type MegamixId = keyof StoryText['megamix'];
+
+const isMegamix = (id: StageId): id is MegamixId => id === 'feira' || id === 'metro' || id === 'obra';
+
 /** Free friends show their portrait bust; a caged friend shows their own caged frame (the cage is in the art). */
 const friend = (id: CharacterId, caged = false): StoryPortrait => ({
   art: { kind: 'friend', id, frame: caged ? 'caged1' : 'portrait' },
@@ -26,8 +32,8 @@ const friend = (id: CharacterId, caged = false): StoryPortrait => ({
 
 /**
  * Before a stage launched from the stage select or the clear card (never a retry or the demo): the prologue
- * on the save's first run, then the stage's intro. Stages 1–8 show their mini-boss and the friend in the
- * cage; the tower gets a two-slide lead-up.
+ * on the save's first run, then the stage's intro. Boss stages show their mini-boss and the friend in the
+ * cage; a Megamix its act's mutants (and its cage on the Extended Roster); the tower gets a two-slide lead-up.
  */
 export function storyBeforeStage(
   t: StoryText,
@@ -62,7 +68,18 @@ export function storyBeforeStage(
       },
     );
   }
-  if (!names.caged) {
+  if (isMegamix(spec.id)) {
+    const caged = names.caged;
+    slides.push({
+      title: t.stageTitle(stageIndex + 1, names.stage),
+      text: t.megamix[spec.id].before(caged?.name ?? null),
+      portraits: [
+        ...spec.tall.map((id) => ({ art: { kind: 'mutant' as const, id } })),
+        ...spec.exclusives.slice(-2).map((id) => ({ art: { kind: 'mutant' as const, id } })),
+        ...(caged ? [friend(caged.id, true)] : []),
+      ],
+    });
+  } else if (spec.id === 'tower' || !spec.bossId || !names.caged) {
     const [rooftop, yvolanda] = t.towerBefore;
     slides.push(
       { title: rooftop.title, text: rooftop.text, portraits: roster.map((id) => friend(id)) },
@@ -74,7 +91,7 @@ export function storyBeforeStage(
     );
   } else {
     const { partner } = names;
-    const line = t.stage[spec.id as Exclude<StageId, 'tower'>](names.boss, names.caged.name);
+    const line = t.stage[spec.id as BossStageId](names.boss, names.caged.name);
     slides.push({
       title: t.stageTitle(stageIndex + 1, names.stage),
       text: partner ? `${line} ${t.alsoCaged(partner.name)}` : line,
@@ -89,8 +106,8 @@ export function storyBeforeStage(
 }
 
 /**
- * After a stage clear: the caged friend is freed (the full line the first time, a shorter one on replays),
- * or the two ending slides after Yvolanda.
+ * After a stage clear: the caged friend is freed (the full line the first time, a shorter one on replays), a
+ * Classic Megamix's horde is broken, or the two ending slides after Yvolanda.
  */
 export function storyAfterStage(
   t: StoryText,
@@ -100,6 +117,20 @@ export function storyAfterStage(
   roster: readonly CharacterId[] = CHARACTER_IDS,
 ): Story {
   const spec = STAGES[stageIndex];
+  if (isMegamix(spec.id) && !names.rescued) {
+    const key = `after:${spec.id}`;
+    return {
+      slides: [
+        {
+          title: t.hordeBroken,
+          text: t.megamix[spec.id].cleared,
+          portraits: spec.tall.map((id) => ({ art: { kind: 'mutant', id } })),
+        },
+      ],
+      keys: [key],
+      ending: 'continue',
+    };
+  }
   if (!names.rescued) {
     const [fall, together] = t.ending;
     return {
@@ -116,7 +147,9 @@ export function storyAfterStage(
   const { partner } = names;
   const line = seen.includes(key)
     ? t.freedAgain(rescued)
-    : t.freed[spec.id as Exclude<StageId, 'tower'>](rescued, names.boss);
+    : isMegamix(spec.id)
+      ? `${t.megamix[spec.id].cleared} ${t.megamixFreed(rescued)}`
+      : t.freed[spec.id as BossStageId](rescued, names.boss);
   return {
     slides: [
       {

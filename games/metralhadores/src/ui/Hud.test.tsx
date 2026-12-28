@@ -25,6 +25,7 @@ const hud = (hp: number, maxHp: number): HudSnapshot => ({
   bossId: null,
   bossHpRatio: 0,
   bossPhase: 0,
+  horde: null,
 });
 
 describe('HUD hearts', () => {
