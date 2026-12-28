@@ -40,7 +40,7 @@ export function storyBeforeStage(
   seen: readonly string[],
   hero: { id: CharacterId; name: string },
   stageIndex: number,
-  names: { stage: string; boss: string; caged: Friend | null; partner?: Friend | null },
+  names: { stage: string; boss: string; caged: Friend | null },
   /** Every friend in play (the prologue's party and cages, the tower's lead-up). */
   roster: readonly CharacterId[] = CHARACTER_IDS,
 ): Story {
@@ -90,16 +90,10 @@ export function storyBeforeStage(
       },
     );
   } else {
-    const { partner } = names;
-    const line = t.stage[spec.id as BossStageId](names.boss, names.caged.name);
     slides.push({
       title: t.stageTitle(stageIndex + 1, names.stage),
-      text: partner ? `${line} ${t.alsoCaged(partner.name)}` : line,
-      portraits: [
-        { art: { kind: 'boss', id: spec.bossId } },
-        friend(names.caged.id, true),
-        ...(partner ? [friend(partner.id, true)] : []),
-      ],
+      text: t.stage[spec.id as BossStageId](names.boss, names.caged.name),
+      portraits: [{ art: { kind: 'boss', id: spec.bossId } }, friend(names.caged.id, true)],
     });
   }
   return { slides, keys, ending: 'stage' };
@@ -113,7 +107,7 @@ export function storyAfterStage(
   t: StoryText,
   seen: readonly string[],
   stageIndex: number,
-  names: { stage: string; boss: string; rescued: Friend | null; partner?: Friend | null },
+  names: { stage: string; boss: string; rescued: Friend | null },
   roster: readonly CharacterId[] = CHARACTER_IDS,
 ): Story {
   const spec = STAGES[stageIndex];
@@ -144,7 +138,6 @@ export function storyAfterStage(
   }
   const key = `after:${spec.id}`;
   const rescued = names.rescued.name;
-  const { partner } = names;
   const line = seen.includes(key)
     ? t.freedAgain(rescued)
     : isMegamix(spec.id)
@@ -153,9 +146,9 @@ export function storyAfterStage(
   return {
     slides: [
       {
-        title: partner ? t.freedPairTitle(rescued, partner.name) : t.freedTitle(rescued),
-        text: partner ? `${line} ${t.alsoFreed(partner.name)}` : line,
-        portraits: [friend(names.rescued.id), ...(partner ? [friend(partner.id)] : [])],
+        title: t.freedTitle(rescued),
+        text: line,
+        portraits: [friend(names.rescued.id)],
       },
     ],
     keys: [key],

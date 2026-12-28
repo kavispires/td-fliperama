@@ -445,14 +445,12 @@ export type Pickup = {
   life: number;
 };
 
-/** `partnerId`: the Extended Roster's double cages hold a second friend. */
 export type Cage = {
   active: boolean;
   x: number;
   hp: number;
   hitFlash: number;
   characterId: CharacterId;
-  partnerId: CharacterId | null;
 };
 
 export type Player = {
@@ -539,8 +537,6 @@ export type StageSpec = {
   bossId: BossId | null;
   /** The caged friend: the 8 boss stages on the Classic Roster, every pre-tower stage on the Extended one. */
   rescues: CharacterId | null;
-  /** A second caged friend (the Extended Roster's double stages). */
-  partner?: CharacterId | null;
   segments: readonly Segment[];
   /**
    * A Trophy Room horde run: only the picked mutants, then the picked mini-bosses one after another (no
@@ -556,11 +552,8 @@ export type GameConfig = {
   characterId: CharacterId;
   stageIndex: number;
   seed: number;
-  /**
-   * The friends in this stage's cage (from the save's `rescueOrder`: one, or two on the Extended Roster's
-   * double stages); the stage's default when omitted.
-   */
-  rescues?: readonly CharacterId[] | null;
+  /** The friend in this stage's cage (from the save's `rescueOrder`); the stage's default when omitted. */
+  rescues?: CharacterId | null;
   /** The friend's saved Biotônico level. */
   tonicLevel?: number;
   /** This stage may drop the friend a Biotônico bottle (they haven't drunk this stage's yet, nor maxed out). */
@@ -624,8 +617,8 @@ export type GameEvent =
   | { type: 'tonic_drop' }
   | { type: 'boss_phase'; phase: number }
   | { type: 'boss_defeated'; bossId: BossId; x: number; y: number }
-  | { type: 'cage_break'; characterId: CharacterId; partnerId: CharacterId | null; x: number }
-  | { type: 'rescue'; characterId: CharacterId; partnerId: CharacterId | null }
+  | { type: 'cage_break'; characterId: CharacterId; x: number }
+  | { type: 'rescue'; characterId: CharacterId }
   | { type: 'finale'; x: number; y: number }
   | { type: 'player_down' }
   | { type: 'stage_clear'; stageIndex: number; score: number; time: number; rescued: CharacterId | null }

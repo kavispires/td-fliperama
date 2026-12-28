@@ -169,7 +169,6 @@ export class MetralhadoresRenderer {
   private freed = {
     active: false,
     id: 'flaviane' as CharacterId,
-    partner: null as CharacterId | null,
     x: 0,
     y: 0,
     vy: 0,
@@ -296,7 +295,6 @@ export class MetralhadoresRenderer {
           Object.assign(this.freed, {
             active: true,
             id: ev.characterId,
-            partner: ev.partnerId,
             x: ev.x,
             y: CAGE_BOTTOM - 2,
             vy: -70,
@@ -647,8 +645,7 @@ export class MetralhadoresRenderer {
   }
 
   /**
-   * The rescued friend (and a double cage's second friend, a step behind): hops out of the broken cage
-   * (rise, peak, fall), squats on landing, then cheers.
+   * The rescued friend hops out of the broken cage (rise, peak, fall), squats on landing, then cheers.
    */
   private drawFreed(ctx: Ctx2D, s: GameState) {
     const f = this.freed;
@@ -656,13 +653,9 @@ export class MetralhadoresRenderer {
     const landed = f.y >= FLOOR_Y;
     const frame = PLAYER_FRAME[landed ? (f.land > 0 ? 'jump_land' : 'cheer') : jumpFrame(f.vy)];
     const facing = s.player.x < f.x ? -1 : 1;
-    const friends = f.partner ? [f.id, f.partner] : [f.id];
-    friends.forEach((id, i) => {
-      const sheet = this.bank.get({ kind: 'player', id }).canvas;
-      const hop = landed ? Math.abs(Math.sin(this.clock * 7 + i * 1.3)) * 4 : 0;
-      const x = f.x + (i - (friends.length - 1) / 2) * 20;
-      this.drawSprite(ctx, sheet, 'player', frame, PLAYER_CELL, x, f.y - hop, facing, false);
-    });
+    const sheet = this.bank.get({ kind: 'player', id: f.id }).canvas;
+    const hop = landed ? Math.abs(Math.sin(this.clock * 7)) * 4 : 0;
+    this.drawSprite(ctx, sheet, 'player', frame, PLAYER_CELL, f.x, f.y - hop, facing, false);
   }
 
   /** The birdcage on its chain, the friend sobbing inside; drop-in art: `assets/fx/birdcage.png`. */
@@ -684,14 +677,8 @@ export class MetralhadoresRenderer {
       ctx.stroke();
     }
     const crying = PLAYER_FRAME[Math.floor(this.clock * 2.5) % 2 ? 'caged2' : 'caged1'];
-    // A double cage squeezes two friends in side by side.
-    const caged = k.partnerId ? [k.characterId, k.partnerId] : [k.characterId];
-    caged.forEach((id, i) => {
-      const sheet = this.bank.get({ kind: 'player', id }).canvas;
-      const x = cx + (i - (caged.length - 1) / 2) * 9;
-      const size = PLAYER_CELL * (caged.length > 1 ? 0.78 : 0.92);
-      this.drawSprite(ctx, sheet, 'player', crying, size, x, CAGE_BOTTOM - 3, i ? 1 : -1, false);
-    });
+    const sheet = this.bank.get({ kind: 'player', id: k.characterId }).canvas;
+    this.drawSprite(ctx, sheet, 'player', crying, PLAYER_CELL * 0.92, cx, CAGE_BOTTOM - 3, -1, false);
     const art = this.bank.prop(BIRDCAGE_PATH);
     if (art) {
       const size = CAGE_HEIGHT * 1.45;

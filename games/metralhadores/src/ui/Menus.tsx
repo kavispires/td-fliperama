@@ -21,6 +21,7 @@ import {
   tonicLevel,
   tonicProgress,
 } from '../engine/progress';
+import { STAGE_COUNT } from '../engine/stages';
 import type { CharacterId, SaveData } from '../engine/types';
 import { playerWeapon, TONIC_UPGRADES, tonicTotal, WEAPONS } from '../engine/weapons';
 import { foeName, gunInfo } from '../i18n/content';
@@ -135,6 +136,7 @@ export function Title({
       <p className="text-sm text-white/85 [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">
         {t.progress(
           save.clearedStages.length,
+          STAGE_COUNT,
           Math.max(0, save.unlockedCharacters.length - 1),
           charactersFor(save.rosterMode).length - 1,
         )}
@@ -543,8 +545,7 @@ export function StageClearOverlay({
   horde?: boolean;
 }) {
   const t = useTranslation(metralhadoresText).results;
-  const [friend, partner] = outcome.rescued;
-  const [name, partnerName] = outcome.rescued.map((id) => CHARACTERS[id].name);
+  const friend = outcome.rescued;
   return (
     <Overlay>
       <h2 className="font-display text-3xl font-black text-accent-bright">
@@ -553,15 +554,8 @@ export function StageClearOverlay({
       {friend && (
         <div className="flex items-center gap-3">
           <FriendPortrait id={friend} className="mt-pop w-20" />
-          {partner && <FriendPortrait id={partner} className="mt-pop w-20" />}
           <p className="font-display text-lg font-black" style={{ color: CHARACTERS[friend].color }}>
-            {partner
-              ? outcome.newlyUnlocked
-                ? t.joinedPair(name, partnerName)
-                : t.againPair(name, partnerName)
-              : outcome.newlyUnlocked
-                ? t.joined(name)
-                : t.again(name)}
+            {outcome.newlyUnlocked ? t.joined(CHARACTERS[friend].name) : t.again(CHARACTERS[friend].name)}
           </p>
         </div>
       )}

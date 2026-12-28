@@ -11,7 +11,7 @@ describe('perkText', () => {
       '+2 ♥ · +1 bala · +20% velocidade · +25 alcance · +10% corrida',
     );
     expect(perkText(tonicTotal('didigo', 3), perks, 3)).toBe(
-      '+3 ♥ · +2 balas · +10% dano · +20% velocidade · +25 alcance · +10% corrida',
+      '+3 ♥ · +2 balas · +20% velocidade · +25 alcance · +10% corrida',
     );
   });
 });

@@ -232,11 +232,7 @@ export const TONIC_UPGRADES: Record<CharacterId, readonly [TonicPerk, TonicPerk,
     { fireRate: 0.2, burn: 0.3 },
     { burn: 0.4, burnTime: 1, range: 15 },
   ],
-  didigo: [
-    { pellets: 1, range: 25 },
-    { fireRate: 0.2, moveSpeed: 0.1 },
-    { pellets: 1, damage: 0.1 },
-  ],
+  didigo: [{ pellets: 1, range: 25 }, { fireRate: 0.2, moveSpeed: 0.1 }, { pellets: 1 }],
   mariana: [{ fireRate: 0.2 }, { pierce: 1 }, { damage: 0.3, pierce: 1 }],
   bia: [
     { fireRate: 0.2, range: 25 },

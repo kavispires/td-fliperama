@@ -376,8 +376,8 @@ export function hitCage(s: GameState, damage: number): void {
   c.hitFlash = 0.08;
   if (c.hp > 0) return;
   c.active = false;
-  emit(s, { type: 'cage_break', characterId: c.characterId, partnerId: c.partnerId, x: c.x });
-  emit(s, { type: 'rescue', characterId: c.characterId, partnerId: c.partnerId });
+  emit(s, { type: 'cage_break', characterId: c.characterId, x: c.x });
+  emit(s, { type: 'rescue', characterId: c.characterId });
   s.phase = 'rescue';
   s.phaseTimer = 0;
 }

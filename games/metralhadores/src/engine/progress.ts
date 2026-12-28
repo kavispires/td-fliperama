@@ -64,14 +64,14 @@ export function newSave(who: CharacterId, seed: number, mode: RosterMode = 'clas
 export function stageRescue(
   save: Pick<SaveData, 'rescueOrder' | 'rosterMode'>,
   stage: number,
-): CharacterId[] {
+): CharacterId | null {
   const slot = rescueSlot(save.rosterMode, stage);
-  return slot === null ? [] : save.rescueOrder.slice(slot, slot + 1);
+  return slot === null ? null : (save.rescueOrder[slot] ?? null);
 }
 
 /** The stage (1-based) whose cage holds `id` on this save, or 0 for the starter. */
 export function rescueStageOf(save: SaveData, id: CharacterId): number {
-  return STAGES.findIndex((_, stage) => stageRescue(save, stage).includes(id)) + 1;
+  return STAGES.findIndex((_, stage) => stageRescue(save, stage) === id) + 1;
 }
 
 export function emptySave(mode: RosterMode = 'classic'): SaveData {
@@ -120,7 +120,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     ? [...new Set(data.clearedStages.filter(isStage))].sort((a, b) => a - b)
     : [];
   // Friends are unlocked by their own cage: the starter plus whoever the cleared stages freed.
-  const freed = cleared.flatMap((stage) => stageRescue({ rescueOrder, rosterMode }, stage));
+  const freed = cleared.map((stage) => stageRescue({ rescueOrder, rosterMode }, stage));
   const unlockedCharacters = roster.filter((id) => id === starter || freed.includes(id));
   const scores: Record<number, number> = {};
   if (data.bestScores && typeof data.bestScores === 'object') {
@@ -339,8 +339,8 @@ export type ClearOutcome = {
   save: SaveData;
   /** A Classic Megamix's first clear gifted the friend who cleared it a Biotônico level. */
   gift: boolean;
-  /** The friends whose cage was smashed (none for the tower), and whether any joined just now. */
-  rescued: CharacterId[];
+  /** The friend whose cage was smashed (none for the tower or a Classic Megamix), and whether they joined just now. */
+  rescued: CharacterId | null;
   newlyUnlocked: boolean;
   newBest: boolean;
   /** The last stage was cleared for the first time. */
@@ -359,7 +359,7 @@ export function applyStageClear(
   hero?: CharacterId,
 ): ClearOutcome {
   const rescued = stageRescue(save, stage);
-  const newlyUnlocked = rescued.some((id) => !save.unlockedCharacters.includes(id));
+  const newlyUnlocked = !!rescued && !save.unlockedCharacters.includes(rescued);
   const prevBest = save.bestScores[stage] ?? 0;
   const firstClear = !save.clearedStages.includes(stage);
   const clearedStages = firstClear
@@ -371,14 +371,14 @@ export function applyStageClear(
   const gift =
     !!hero &&
     firstClear &&
-    !rescued.length &&
+    !rescued &&
     STAGES[stage]?.finale === 'horde' &&
     !save.unlockAllPartyMode &&
     tonicLevel(save, hero) < TONIC_MAX;
   const next: SaveData = {
     ...save,
     unlockedCharacters: newlyUnlocked
-      ? ALL_CHARACTER_IDS.filter((id) => rescued.includes(id) || save.unlockedCharacters.includes(id))
+      ? ALL_CHARACTER_IDS.filter((id) => id === rescued || save.unlockedCharacters.includes(id))
       : save.unlockedCharacters,
     clearedStages,
     highestUnlockedStage: highest,

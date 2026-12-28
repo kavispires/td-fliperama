@@ -120,7 +120,7 @@ export function createGame(config: GameConfig): GameState {
       ? hordeStage(config.stageIndex, config.horde ?? [], config.hordeBosses ?? [])
       : config.rescues === undefined || (spec.rescues === null && spec.finale === 'boss')
         ? spec
-        : { ...spec, rescues: config.rescues?.[0] ?? null, partner: config.rescues?.[1] ?? null };
+        : { ...spec, rescues: config.rescues };
   const s: GameState = {
     config,
     stage,
@@ -734,9 +734,8 @@ export function cheatWin(s: GameState): boolean {
   else if (s.stage.rescues) {
     s.phase = 'rescue';
     s.phaseTimer = 0;
-    const partnerId = s.stage.partner ?? null;
-    emit(s, { type: 'cage_break', characterId: s.stage.rescues, partnerId, x: s.player.x + 60 });
-    emit(s, { type: 'rescue', characterId: s.stage.rescues, partnerId });
+    emit(s, { type: 'cage_break', characterId: s.stage.rescues, x: s.player.x + 60 });
+    emit(s, { type: 'rescue', characterId: s.stage.rescues });
   } else {
     s.phase = 'finale';
     s.phaseTimer = 0;

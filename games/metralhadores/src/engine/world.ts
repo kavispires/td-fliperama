@@ -168,7 +168,7 @@ export function makePools(): Pick<
 }
 
 export function blankCage(): Cage {
-  return { active: false, x: 0, hp: 0, hitFlash: 0, characterId: 'maris', partnerId: null };
+  return { active: false, x: 0, hp: 0, hitFlash: 0, characterId: 'maris' };
 }
 
 // --- Geometry ------------------------------------------------------------------------------------------
@@ -402,6 +402,5 @@ export function startCage(s: GameState, x: number): void {
     hp: CAGE_HP,
     hitFlash: 0,
     characterId: rescued,
-    partnerId: s.stage.partner ?? null,
   });
 }

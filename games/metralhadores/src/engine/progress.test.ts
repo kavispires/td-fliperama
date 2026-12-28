@@ -39,7 +39,7 @@ describe('progress', () => {
     const first = applyStageClear(emptySave(), 0, 9000);
     const friend = STAGES[0].rescues;
     expect(first.newlyUnlocked).toBe(true);
-    expect(first.rescued).toEqual([friend]);
+    expect(first.rescued).toBe(friend);
     expect(isStageUnlocked(first.save, 1)).toBe(true);
     const replay = applyStageClear(first.save, 0, 12000);
     expect(replay.newlyUnlocked).toBe(false);
@@ -95,16 +95,16 @@ describe('progress', () => {
     expect(save.selectedCharacter).toBe('kavis');
     expect([...save.rescueOrder].sort()).toEqual(CHARACTER_IDS.filter((id) => id !== 'kavis').sort());
     const caged = stageRescue(save, 0);
-    expect(caged).toHaveLength(1);
+    expect(caged).not.toBeNull();
     const cleared = applyStageClear(save, 0, 100);
-    expect(cleared.rescued).toEqual(caged);
+    expect(cleared.rescued).toBe(caged);
     expect(cleared.save.unlockedCharacters).toEqual(
-      CHARACTER_IDS.filter((id) => id === 'kavis' || caged.includes(id)),
+      CHARACTER_IDS.filter((id) => id === 'kavis' || id === caged),
     );
-    expect(stageRescue(save, STAGES.length - 1)).toEqual([]);
+    expect(stageRescue(save, STAGES.length - 1)).toBeNull();
     // The run's cage holds that save's friend, not the stage's built-in one.
     expect(createGame({ characterId: 'kavis', stageIndex: 0, seed: 1, rescues: caged }).stage.rescues).toBe(
-      caged[0],
+      caged,
     );
   });
 
@@ -121,7 +121,7 @@ describe('progress', () => {
         save,
         STAGES.findIndex((stage) => stage.rescues === 'kavis'),
       ),
-    ).toEqual(['flaviane']);
+    ).toBe('flaviane');
   });
 
   it('lists unlocked friends, then locked ones, each by name', () => {
@@ -313,21 +313,20 @@ describe('Extended Roster', () => {
     const save = newSave('mateus', 3, 'extended');
     expect(save.rosterMode).toBe('extended');
     expect([...save.rescueOrder].sort()).toEqual(ALL_CHARACTER_IDS.filter((id) => id !== 'mateus').sort());
-    const counts = STAGES.map((_, stage) => stageRescue(save, stage).length);
-    expect(counts).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]);
-    expect(STAGES.flatMap((_, stage) => stageRescue(save, stage)).sort()).toEqual(
-      [...save.rescueOrder].sort(),
-    );
+    const caged = STAGES.map((_, stage) => stageRescue(save, stage));
+    expect(caged.map((id) => (id ? 1 : 0))).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]);
+    expect(caged.filter((id) => id !== null).sort()).toEqual([...save.rescueOrder].sort());
   });
 
   it("a Megamix frees its friend from the final horde's cage, and gifts no Biotônico", () => {
     const save = newSave('kavis', 5, 'extended');
-    const [friend] = stageRescue(save, 3);
+    const friend = stageRescue(save, 3);
+    if (!friend) throw new Error('stage 4 cages a friend on the Extended Roster');
     const cleared = applyStageClear(save, 3, 100, 'kavis');
-    expect(cleared.rescued).toEqual([friend]);
+    expect(cleared.rescued).toBe(friend);
     expect(cleared.gift).toBe(false);
     expect(rescueStageOf(save, friend)).toBe(4);
-    const game = createGame({ characterId: 'kavis', stageIndex: 3, seed: 1, rescues: [friend] });
+    const game = createGame({ characterId: 'kavis', stageIndex: 3, seed: 1, rescues: friend });
     expect(game.stage.rescues).toBe(friend);
   });
 
@@ -357,11 +356,9 @@ describe('save v2 migration', () => {
 describe('12-stage campaign', () => {
   it('the Classic Roster cages its 8 friends on the 8 boss stages, none on a Megamix or the tower', () => {
     const save = newSave('kavis', 2);
-    const counts = STAGES.map((_, stage) => stageRescue(save, stage).length);
-    expect(counts).toEqual([1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0]);
-    expect(STAGES.flatMap((_, stage) => stageRescue(save, stage)).sort()).toEqual(
-      [...save.rescueOrder].sort(),
-    );
+    const caged = STAGES.map((_, stage) => stageRescue(save, stage));
+    expect(caged.map((id) => (id ? 1 : 0))).toEqual([1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0]);
+    expect(caged.filter((id) => id !== null).sort()).toEqual([...save.rescueOrder].sort());
   });
 
   it("a Classic Megamix's first clear gifts the friend a Biotônico level, once", () => {
@@ -369,7 +366,7 @@ describe('12-stage campaign', () => {
     expect(tonicLevel(save, 'kavis')).toBe(0);
     const first = applyStageClear(save, 3, 100, 'kavis');
     expect(first.gift).toBe(true);
-    expect(first.rescued).toEqual([]);
+    expect(first.rescued).toBeNull();
     expect(tonicLevel(first.save, 'kavis')).toBe(1);
     // The stage's own bottle is still there to find.
     expect(tonicBottle(first.save, 'kavis', 3)).toBe(true);

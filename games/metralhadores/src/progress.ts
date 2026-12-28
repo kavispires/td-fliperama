@@ -1,7 +1,7 @@
 import { arrayField, type CampaignProgress, isRecord, progressOf } from '@shared/progress';
 import { FINAL_STAGE, STAGE_COUNT } from './engine/stages';
 
-/** The nine stages, ending with Yvolanda. */
+/** The twelve stages, ending with Yvolanda. */
 export function campaignProgress(state: unknown): CampaignProgress | null {
   if (!isRecord(state) || !isRecord(state.save)) return null;
   const cleared = new Set(

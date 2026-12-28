@@ -599,7 +599,7 @@ describe('guns', () => {
     expect(d3.pellets).toBe(5);
     expect(d3.range).toBe(base.range + 25);
     expect(d3.fireRate).toBeCloseTo(base.fireRate * 1.2);
-    expect(d3.damage).toBeCloseTo(base.damage * 1.1);
+    expect(d3.damage).toBe(base.damage);
     expect(effectiveWeapon('marcelo', 3).critEveryN).toBe(4);
     expect(effectiveWeapon('mariana', 3).pierce).toBe(3);
     expect(effectiveWeapon('kavis', 3).range).toBeLessThanOrEqual(480);
@@ -609,7 +609,7 @@ describe('guns', () => {
 
 describe('Trophy Room horde', () => {
   it('spawns only the picked mutants, has no boss or cage, and wins after the last lock', () => {
-    const s = makeGame({ stageIndex: 3, horde: ['benjasapo', 'cervejego'], rescues: ['kavis'] });
+    const s = makeGame({ stageIndex: 3, horde: ['benjasapo', 'cervejego'], rescues: 'kavis' });
     expect(s.stage.horde).toBe(true);
     expect(s.stage.rescues).toBeNull();
     const seen = new Set<string>();

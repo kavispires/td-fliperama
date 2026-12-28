@@ -106,7 +106,7 @@ type Kills = Partial<Record<Foe, number>>;
 /** Story slides on screen: `onFinish` runs once they're done or skipped; `back` leaves before a stage. */
 type StoryPlay = { id: number; story: Story; onFinish: () => void; back?: () => void };
 
-/** The save's part of a run: who is in the cage(s), the friend's Biotônico level and whether a bottle waits. */
+/** The save's part of a run: who is in the cage, the friend's Biotônico level and whether a bottle waits. */
 type NextPick = { kind: 'next'; stage: number } | { kind: 'retry'; checkpoint?: Checkpoint };
 
 function runExtras(save: SaveData, characterId: CharacterId, stageIndex: number) {
@@ -342,13 +342,11 @@ function Metralhadores() {
 
   const names = (stageIndex: number) => {
     const spec = STAGES[stageIndex];
-    const [friendId, partnerId] = stageRescue(useSaveStore.getState().save, stageIndex);
-    const named = (id: CharacterId | undefined) => (id ? { id, name: CHARACTERS[id].name } : null);
+    const friendId = stageRescue(useSaveStore.getState().save, stageIndex);
     return {
       stage: stageName(language, spec.id),
       boss: spec.bossId ? foeName(language, spec.bossId) : '',
-      friend: named(friendId),
-      partner: named(partnerId),
+      friend: friendId ? { id: friendId, name: CHARACTERS[friendId].name } : null,
     };
   };
 
@@ -357,13 +355,13 @@ function Metralhadores() {
     const state = useSaveStore.getState().save;
     if (!isStageUnlocked(state, stageIndex)) return;
     const heroId = runCharacter(state);
-    const { stage, boss, friend, partner } = names(stageIndex);
+    const { stage, boss, friend } = names(stageIndex);
     const slides = storyBeforeStage(
       text.story,
       state.storySeen,
       { id: heroId, name: CHARACTERS[heroId].name },
       stageIndex,
-      { stage, boss, caged: friend, partner },
+      { stage, boss, caged: friend },
       charactersFor(state.rosterMode),
     );
     setStory({
@@ -471,11 +469,7 @@ function Metralhadores() {
           if (state.stage.rescues) showBanner(b.smash, 'good');
           break;
         case 'rescue': {
-          const name = CHARACTERS[e.characterId].name.toUpperCase();
-          showBanner(
-            e.partnerId ? b.rescuedPair(name, CHARACTERS[e.partnerId].name.toUpperCase()) : b.rescued(name),
-            'good',
-          );
+          showBanner(b.rescued(CHARACTERS[e.characterId].name.toUpperCase()), 'good');
           break;
         }
         case 'player_down':
@@ -520,7 +514,7 @@ function Metralhadores() {
               const outcome = {
                 save: useSaveStore.getState().save,
                 gift: false,
-                rescued: [],
+                rescued: null,
                 newlyUnlocked: false,
                 newBest: false,
                 gameComplete: false,
@@ -544,14 +538,14 @@ function Metralhadores() {
               });
               // Every clear of the last stage ends the game again: the victory card, then the credits.
               if (e.stageIndex === FINAL_STAGE) setShowVictory(true);
-              const { stage, boss, friend, partner } = names(e.stageIndex);
+              const { stage, boss, friend } = names(e.stageIndex);
               const after = useSaveStore.getState().save;
               setStory({
                 story: storyAfterStage(
                   text.story,
                   after.storySeen,
                   e.stageIndex,
-                  { stage, boss, rescued: friend, partner },
+                  { stage, boss, rescued: friend },
                   charactersFor(after.rosterMode),
                 ),
                 onFinish: () => {},

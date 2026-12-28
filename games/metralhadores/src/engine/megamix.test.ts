@@ -9,10 +9,7 @@ import type { EnemyKind, GameEvent, GameState } from './types';
 const MEGAMIX = [3, 7, 10];
 
 /** Clears every lock but the final horde, then stands at its start. */
-function reachFinalHorde(
-  stageIndex: number,
-  rescues?: readonly 'maris'[],
-): { s: GameState; events: GameEvent[] } {
+function reachFinalHorde(stageIndex: number, rescues?: 'maris'): { s: GameState; events: GameEvent[] } {
   const s = makeGame({ stageIndex, characterId: 'kavis', ...(rescues && { rescues }) });
   const events: GameEvent[] = [];
   const last = s.stage.segments.length - 1;
@@ -98,7 +95,7 @@ describe('Megamix stages', () => {
   });
 
   it("an Extended final horde ends on the stage's cage", () => {
-    const { s, events } = reachFinalHorde(10, ['maris']);
+    const { s, events } = reachFinalHorde(10, 'maris');
     beatHorde(s, events);
     expect(s.cage.active).toBe(true);
     expect(s.phase).toBe('playing');
