@@ -238,7 +238,12 @@ const en = {
     goo: 'Exaggerated goo',
     gooHint: 'Bigger splatter and permanent floor stains. Off: lighter splats that fade.',
   },
-  pause: { gooOn: 'Goo: exaggerated', gooOff: 'Goo: standard' },
+  pause: {
+    gooOn: 'Goo: exaggerated',
+    gooOff: 'Goo: standard',
+    stage: (n: number, name: string) => `Stage ${n} · ${name}`,
+    horde: (name: string) => `Trophy Room horde · ${name}`,
+  },
   touch: {
     rotate: 'Rotate your phone for a bigger screen',
     left: 'Move left',
@@ -571,7 +576,12 @@ const pt: MetralhadoresText = {
     goo: 'Gosma exagerada',
     gooHint: 'Mais respingos e manchas permanentes no chão. Desligado: respingos leves que somem.',
   },
-  pause: { gooOn: 'Gosma: exagerada', gooOff: 'Gosma: normal' },
+  pause: {
+    gooOn: 'Gosma: exagerada',
+    gooOff: 'Gosma: normal',
+    stage: (n, name) => `Fase ${n} · ${name}`,
+    horde: (name) => `Bando da Sala de Troféus · ${name}`,
+  },
   touch: {
     rotate: 'Gire o celular para ver a tela maior',
     left: 'Andar para a esquerda',

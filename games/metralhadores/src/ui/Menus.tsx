@@ -387,6 +387,7 @@ export function CharacterSelect({
 // --- In-run overlays ----------------------------------------------------------------------------------
 
 export function PauseOverlay({
+  subtitle,
   goo,
   onToggleGoo,
   onResume,
@@ -394,6 +395,8 @@ export function PauseOverlay({
   onSettings,
   onQuit,
 }: {
+  /** The stage being played (number and name). */
+  subtitle: string;
   goo: boolean;
   onToggleGoo: () => void;
   onResume: () => void;
@@ -416,6 +419,7 @@ export function PauseOverlay({
         },
       ]}
     >
+      <p className="-mt-2 font-display text-lg font-black text-white/85">{subtitle}</p>
       <ControlsHelp />
     </PauseMenu>
   );

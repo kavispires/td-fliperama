@@ -824,6 +824,10 @@ function Metralhadores() {
       )}
       {paused && !showSettings && (
         <PauseOverlay
+          subtitle={(() => {
+            const name = stageName(language, STAGES[config.stageIndex].id);
+            return horde ? text.pause.horde(name) : text.pause.stage(config.stageIndex + 1, name);
+          })()}
           goo={save.exaggeratedGoo}
           onToggleGoo={() => store.setExaggeratedGoo(!save.exaggeratedGoo)}
           onResume={() => controller.togglePause()}
