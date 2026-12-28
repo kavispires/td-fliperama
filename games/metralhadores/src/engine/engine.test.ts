@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { updateEnemy } from './ai';
 import { createAutopilot } from './autopilot';
-import { damageEnemy, hurtPlayer, killEnemy, updateBullets, updateBurn } from './combat';
+import { damageEnemy, hurtPlayer, killEnemy, updateBullets, updateBurn, updateZones } from './combat';
 import {
   FLOOR_Y,
   JABUTI_TURN_DELAY,
@@ -782,6 +782,28 @@ describe('Biotônico drops every two ambushes won', () => {
   it('Trophy Room hordes neither count ambushes nor drop bottles', () => {
     const s = makeGame({ horde: ['benjasapo'], tonicBottle: true, tonicDue: 2 });
     expect(s.tonicAllowed).toBe(false);
+  });
+});
+
+describe('stink clouds', () => {
+  it('only hurt after the friend stands in one for over a second; stepping out resets the wait', () => {
+    const s = playing(makeGame());
+    const p = s.player;
+    const z = addZone(s, 'stink', p.x - 20, 40, FLOOR_Y - 40, 40, 0, 10);
+    const hp = p.hp;
+    const tick = (seconds: number) => {
+      for (let i = 0; i < Math.round(seconds * 60); i++) updateZones(s, 1 / 60);
+    };
+    tick(0.9);
+    expect(p.hp).toBe(hp);
+    p.x += 200;
+    tick(0.5);
+    p.x -= 200;
+    tick(0.9);
+    expect(p.hp).toBe(hp);
+    tick(0.2);
+    expect(p.hp).toBeLessThan(hp);
+    expect(z.inside).toBeGreaterThan(1);
   });
 });
 

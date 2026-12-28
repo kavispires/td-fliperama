@@ -302,6 +302,8 @@ export type Zone = {
   age: number;
   /** Already hurt the player this activation. */
   spent: boolean;
+  /** Seconds the player has stood in it without stepping out (stink clouds wait `STINK_GRACE`). */
+  inside: number;
   /** Damage to the player in quarter hearts. */
   damage: number;
 };

@@ -21,6 +21,7 @@ import {
   PLAYER_HEIGHT,
   PLAYER_WIDTH,
   QUEIJINHO_SHIELD,
+  STINK_GRACE,
   TATU_BLAST_DAMAGE,
   TATU_BLAST_RADIUS,
   TONIC_HP,
@@ -511,7 +512,7 @@ export function updateBurn(s: GameState, dt: number): void {
   }
 }
 
-/** Fire rings and beer puddles burn on and off; one-shot hitboxes (whips, rocks, pillars) hit once. */
+/** Fire rings and beer puddles burn on and off (stink clouds only after `STINK_GRACE` inside); one-shot hitboxes (whips, rocks, pillars) hit once. */
 export function updateZones(s: GameState, dt: number): void {
   const p = s.player;
   for (const z of s.zones) {
@@ -523,7 +524,12 @@ export function updateZones(s: GameState, dt: number): void {
     }
     if (z.age < z.warn || z.spent) continue;
     const inside = p.x + 6 > z.x && p.x - 6 < z.x + z.w && z.y < FLOOR_Y && z.y + z.h > FLOOR_Y - 34;
-    if (!inside) continue;
+    if (!inside) {
+      z.inside = 0;
+      continue;
+    }
+    z.inside += dt;
+    if (z.kind === 'stink' && z.inside <= STINK_GRACE) continue;
     const lingering = z.kind === 'fire_ring' || z.kind === 'beer' || z.kind === 'stink';
     if (hurtPlayer(s, z.damage) && !lingering) z.spent = true;
   }

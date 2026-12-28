@@ -67,6 +67,8 @@ export const PICKUP_LIFE = 12;
 export const ELITE_HEART_DROP = 0.2;
 /** A Queijinho can't be hurt (or auto-aimed) for this long after popping out of its Capiqueijo. */
 export const QUEIJINHO_SHIELD = 2;
+/** Kombi-Gambá's stink clouds only hurt once the friend has stood in one this long (stepping out resets it). */
+export const STINK_GRACE = 1;
 
 /**
  * Biotônico Fontoura: up to `TONIC_MAX` levels per friend for the whole campaign. Each level adds a heart plus

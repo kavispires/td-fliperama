@@ -172,7 +172,7 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
     },
     kombi_gamba: {
       combo: 'Rusty Kombi van + opossum',
-      role: 'Launches bouncing hubcaps and drops stink clouds that linger on the floor.',
+      role: 'Launches bouncing hubcaps and drops lingering stink clouds that hurt if you stay in them over a second.',
     },
     barata_bueiro: {
       combo: 'Cast-iron manhole cover + cockroach',
@@ -282,7 +282,7 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
     },
     kombi_gamba: {
       combo: 'Kombi enferrujada + gambá',
-      role: 'Dispara calotas quicando e solta nuvens de fedor que ficam no chão.',
+      role: 'Dispara calotas quicando e solta nuvens de fedor que ficam no chão e machucam se você ficar nelas mais de um segundo.',
     },
     barata_bueiro: {
       combo: 'Tampa de bueiro + barata',
