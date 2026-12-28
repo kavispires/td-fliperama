@@ -404,6 +404,10 @@ export class MetralhadoresRenderer {
     const sheet = this.bank.get(key);
     const rows = sheetRows(key);
     if (e.state === 'hidden') {
+      if (e.kind === 'ratoeirao' || e.kind === 'escorpiaoalicate') {
+        this.drawLair(ctx, e);
+        return;
+      }
       ctx.fillStyle = '#4ade80aa';
       ctx.beginPath();
       ctx.ellipse(e.x, FLOOR_Y - 1, e.w * 0.9, 3.5, 0, 0, Math.PI * 2);
@@ -430,6 +434,13 @@ export class MetralhadoresRenderer {
       ctx.ellipse(e.x, FLOOR_Y, e.w * 0.5, 2.5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    if (e.kind === 'pomborelhao') {
+      // Its sidewalk post.
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(e.x - 2, e.y - 2, 4, FLOOR_Y - e.y + 2);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(e.x - 5, FLOOR_Y - 3, 10, 3);
+    }
     // A fresh Queijinho flickers while it can't be hurt.
     if (e.invuln > 0) ctx.globalAlpha = Math.floor(this.clock * 16) % 2 ? 0.35 : 0.85;
     this.drawSprite(
@@ -445,6 +456,7 @@ export class MetralhadoresRenderer {
       rows,
     );
     ctx.globalAlpha = 1;
+    if (e.kind === 'emasemaforo') this.drawTrafficLamp(ctx, e);
     if (e.burn > 0) {
       ctx.fillStyle = Math.floor(this.clock * 12) % 2 ? '#f97316' : '#fde047';
       for (let i = 0; i < 3; i++) {
@@ -818,6 +830,47 @@ export class MetralhadoresRenderer {
 
   // --- Projectiles & hazards --------------------------------------------------------------------------
 
+  /** A lurking Ratoeirão's cracked sewer grate, or the scrap heap an Escorpião-Alicate hides under. */
+  private drawLair(ctx: Ctx2D, e: Enemy) {
+    const twitch = Math.sin(this.clock * 9 + e.id) > 0.85 ? 1 : 0;
+    if (e.kind === 'ratoeirao') {
+      ctx.fillStyle = '#292524';
+      ctx.fillRect(e.x - e.w / 2, FLOOR_Y - 3, e.w, 3);
+      ctx.fillStyle = '#57534e';
+      for (let i = 0; i < 4; i++) ctx.fillRect(e.x - e.w / 2 + 2 + i * (e.w / 4), FLOOR_Y - 3, 2, 3);
+      if (twitch) {
+        ctx.fillStyle = '#fda4af';
+        ctx.fillRect(e.x + 3, FLOOR_Y - 5, 2, 2);
+      }
+      return;
+    }
+    ctx.fillStyle = '#78716c';
+    ctx.beginPath();
+    ctx.ellipse(e.x, FLOOR_Y, e.w * 0.7, 6 + twitch, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#a8a29e';
+    ctx.fillRect(e.x - 6, FLOOR_Y - 5, 5, 2);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(e.x + 3, FLOOR_Y - 4, 4, 2);
+  }
+
+  /** Ema-Semáforo's lit lamp follows its cycle: green while walking, yellow on the warning, red on the shock. */
+  private drawTrafficLamp(ctx: Ctx2D, e: Enemy) {
+    const unit = e.h / 100;
+    const row = e.state === 'attack' ? 9 : e.state === 'telegraph' ? 19 : 29;
+    const color = e.state === 'attack' ? '#ef4444' : e.state === 'telegraph' ? '#facc15' : '#4ade80';
+    const x = e.x + e.facing * e.w * 0.15;
+    const y = e.y - e.h + row * unit;
+    ctx.fillStyle = `${color}55`;
+    ctx.beginPath();
+    ctx.arc(x, y, 7 * unit, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, 4 * unit, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   private drawBullet(ctx: Ctx2D, b: Bullet) {
     const round = (r: number, fill: string, stroke?: string) => {
       ctx.fillStyle = fill;
@@ -975,6 +1028,70 @@ export class MetralhadoresRenderer {
       case 'water':
         round(b.radius, '#7dd3fc');
         break;
+      case 'token':
+        round(b.radius, '#ca8a04', '#713f12');
+        ctx.fillStyle = '#713f12';
+        ctx.fillRect(b.x - 2, b.y - 0.5, 4, 1);
+        break;
+      case 'zap':
+        ctx.strokeStyle = Math.floor(this.clock * 30) % 2 ? '#d9f99d' : '#fff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y - 8);
+        ctx.lineTo(b.x - 3, b.y - 3);
+        ctx.lineTo(b.x + 3, b.y + 2);
+        ctx.lineTo(b.x, b.y + 7);
+        ctx.stroke();
+        break;
+      case 'snap_trap':
+        ctx.fillStyle = '#d6a76c';
+        ctx.fillRect(b.x - 5, b.y - 2, 10, 4);
+        break;
+      case 'quill':
+        streak(7, '#c4b5fd', 2);
+        break;
+      case 'spool': {
+        round(b.radius, '#facc15', '#92400e');
+        const a = this.clock * 18 + b.id;
+        ctx.strokeStyle = '#92400e';
+        ctx.beginPath();
+        ctx.moveTo(b.x + Math.cos(a) * b.radius, b.y + Math.sin(a) * b.radius);
+        ctx.lineTo(b.x - Math.cos(a) * b.radius, b.y - Math.sin(a) * b.radius);
+        ctx.stroke();
+        break;
+      }
+      case 'stinger':
+        streak(9, '#f59e0b', 3);
+        round(2, '#94a3b8');
+        break;
+      case 'paint':
+        round(b.radius, '#ec4899', '#9d174d');
+        break;
+      case 'static':
+        ctx.strokeStyle = Math.floor(this.clock * 20 + b.id) % 2 ? '#a5b4fc' : '#e0e7ff';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.radius - i * 2.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        break;
+      case 'foam':
+        round(b.radius, '#ccfbf1', '#0f766e');
+        round(b.radius * 0.45, '#5eead4');
+        break;
+      case 'nut':
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 + this.clock * 10;
+          ctx.lineTo(b.x + Math.cos(a) * 3, b.y + Math.sin(a) * 3);
+        }
+        ctx.fill();
+        break;
+      case 'splinter':
+        streak(6, '#b45309', 2.2);
+        break;
       default:
         round(
           b.radius,
@@ -989,6 +1106,10 @@ export class MetralhadoresRenderer {
       const on = Math.floor(this.clock * 14) % 2 === 0;
       ctx.fillStyle = on ? '#ef444455' : '#fde04733';
       ctx.fillRect(z.x, FLOOR_Y - 3, z.w, 3);
+      if (z.kind === 'lightning') {
+        ctx.fillStyle = on ? '#fde04722' : '#22d3ee18';
+        ctx.fillRect(z.x + z.w / 2 - 2, z.y, 4, z.h);
+      }
       if (z.kind === 'rock' || z.kind === 'pillar') {
         ctx.fillStyle = '#00000044';
         ctx.beginPath();
@@ -997,6 +1118,7 @@ export class MetralhadoresRenderer {
       }
       return;
     }
+    if (this.drawExpansionZone(ctx, z)) return;
     const colors: Record<string, string> = {
       fire_ring: '#f97316',
       beer: '#d97706',
@@ -1041,6 +1163,88 @@ export class MetralhadoresRenderer {
       ctx.fill();
     } else ctx.fillRect(z.x, z.y, z.w, z.h);
     ctx.globalAlpha = 1;
+  }
+
+  /** The expansion's floor hazards; false for everything else. */
+  private drawExpansionZone(ctx: Ctx2D, z: Zone): boolean {
+    const cx = z.x + z.w / 2;
+    switch (z.kind) {
+      case 'snap_trap': {
+        ctx.fillStyle = '#d6a76c';
+        ctx.fillRect(z.x, FLOOR_Y - 3, z.w, 3);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        const shut = z.spent;
+        ctx.moveTo(z.x + 3, FLOOR_Y - 3);
+        ctx.lineTo(shut ? z.x + z.w - 3 : z.x + 3, shut ? FLOOR_Y - 4 : FLOOR_Y - 10);
+        ctx.stroke();
+        return true;
+      }
+      case 'soap': {
+        const fade = Math.min(1, (z.warn + z.ttl - z.age) / 0.5);
+        ctx.globalAlpha = 0.6 * fade;
+        ctx.fillStyle = '#ccfbf1';
+        ctx.beginPath();
+        ctx.ellipse(cx, FLOOR_Y - 1, z.w / 2, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(z.x + ((i + 0.5) * z.w) / 3, FLOOR_Y - 3 - (i % 2), 1.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        return true;
+      }
+      case 'paint': {
+        const pulse = 1 + 0.15 * Math.sin(z.age * Math.PI * 2);
+        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = '#ec4899';
+        ctx.beginPath();
+        ctx.ellipse(cx, FLOOR_Y - 1, (z.w / 2) * pulse, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // The heal pulse: a ring rising off the puddle every second.
+        const t = z.age % 1;
+        ctx.globalAlpha = 0.6 * (1 - t);
+        ctx.strokeStyle = '#f9a8d4';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, FLOOR_Y - 2 - t * 18, (z.w / 2) * (0.6 + t * 0.4), 2.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        return true;
+      }
+      case 'shock_ring': {
+        const t = (z.age - z.warn) / z.ttl;
+        ctx.globalAlpha = 0.85 * (1 - t);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(cx, FLOOR_Y - 4, (z.w / 2) * (0.5 + t * 0.5), 6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        return true;
+      }
+      case 'lightning': {
+        ctx.strokeStyle = Math.floor(this.clock * 30) % 2 ? '#fef08a' : '#fff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        let x = cx;
+        ctx.moveTo(x, z.y);
+        for (let y = z.y; y < FLOOR_Y; y += 18) {
+          x = cx + Math.sin(y * 0.7 + z.id) * (z.w / 3);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(cx, FLOOR_Y);
+        ctx.stroke();
+        ctx.fillStyle = '#22d3ee66';
+        ctx.fillRect(z.x, FLOOR_Y - 4, z.w, 4);
+        return true;
+      }
+      default:
+        return false;
+    }
   }
 
   private drawBooms(ctx: Ctx2D, dt: number) {

@@ -18,9 +18,11 @@ import {
   MAX_BOMBS,
   MAX_HP,
   OVERCHARGE_TIME,
+  PAINT_HEAL,
   PLAYER_HEIGHT,
   PLAYER_WIDTH,
   QUEIJINHO_SHIELD,
+  SLOW_TIME,
   STINK_GRACE,
   TATU_BLAST_DAMAGE,
   TATU_BLAST_RADIUS,
@@ -175,6 +177,20 @@ export function killEnemy(s: GameState, e: Enemy, byTatu = false, silent = false
       'enemy',
       ENEMIES.tatubotijao.attack,
     );
+  } else if (e.kind === 'ouricoametista') {
+    // Bursts four slow crystal quills outward.
+    for (const angle of [-0.3, -1.0, -Math.PI + 1.0, -Math.PI + 0.3]) {
+      spawnBullet(s, 'enemy', {
+        shot: 'quill',
+        x: e.x,
+        y: centerY(e),
+        vx: Math.cos(angle) * 110,
+        vy: Math.sin(angle) * 110,
+        gravity: 160,
+        radius: 3,
+        life: 3,
+      });
+    }
   } else if (e.kind === 'capiqueijo') {
     for (const dir of [-1, 1] as const) {
       const puff = spawnEnemy(s, 'queijinho', e.x + dir * 8, dir);
@@ -365,12 +381,17 @@ function enemyBulletHits(s: GameState, b: Bullet): boolean {
   const half = b.halfH || b.radius;
   if (b.y + half < top || b.y - half > FLOOR_Y) return false;
   if (b.push !== 0) {
-    // Ventilobo's gust shoves instead of hurting; a dash cuts straight through it.
-    if (p.dashIframes <= 0) p.push = b.push;
-    return false;
+    // Ventilobo's gust shoves instead of hurting; Escorpião-Alicate's stinger hurts and yanks you in. A dash
+    // cuts straight through both.
+    if (p.dashIframes > 0) return false;
+    p.push = b.push;
+    if (b.damage <= 0) return false;
+    hurtPlayer(s, b.damage);
+    return true;
   }
-  if (hurtPlayer(s, b.damage) && !b.pierce) return true;
-  return false;
+  if (!hurtPlayer(s, b.damage)) return false;
+  if (b.shot === 'static') p.slow = Math.max(p.slow, SLOW_TIME);
+  return !b.pierce;
 }
 
 function landEnemyShot(s: GameState, b: Bullet): void {
@@ -401,11 +422,31 @@ function landEnemyShot(s: GameState, b: Bullet): void {
       addZone(s, 'beer', b.x - 13, 26, FLOOR_Y - 4, 6, 0, 1.2, b.damage);
       return;
     case 'hubcap':
+    case 'token':
       if (b.bounces > 0) {
         b.bounces -= 1;
         b.y = FLOOR_Y - b.radius;
-        b.vy = -Math.abs(b.vy) * 0.72;
+        b.vy = -Math.abs(b.vy) * (b.shot === 'token' ? 0.78 : 0.72);
       } else b.active = false;
+      return;
+    case 'foam':
+      if (b.bounces > 0) {
+        b.bounces -= 1;
+        b.y = FLOOR_Y - b.radius;
+        b.vy = -Math.abs(b.vy) * 0.55;
+        b.vx *= 0.9;
+      } else {
+        b.active = false;
+        queueBlast(s, b.x, FLOOR_Y - 8, 22, 0, 0, false, 'enemy', b.damage);
+      }
+      return;
+    case 'snap_trap':
+      b.active = false;
+      addZone(s, 'snap_trap', b.x - 10, 20, FLOOR_Y - 8, 8, 0.25, 3);
+      return;
+    case 'paint':
+      b.active = false;
+      addZone(s, 'paint', b.x - 24, 48, FLOOR_Y - 6, 6, 0, PAINT_TIME);
       return;
     default:
       b.active = false;
@@ -524,7 +565,24 @@ export function updateBurn(s: GameState, dt: number): void {
   }
 }
 
-/** Fire rings and beer puddles burn on and off (stink clouds only after `STINK_GRACE` inside); one-shot hitboxes (whips, rocks, pillars) hit once. */
+/** Seconds a Tintajura paint puddle lasts, and between its heals. */
+const PAINT_TIME = 3.2;
+const PAINT_PULSE = 1;
+
+/** Each pulse of a paint puddle heals the (non-boss) mutants standing in it. */
+function paintPulse(s: GameState, z: GameState['zones'][number], dt: number): void {
+  if (z.age > dt && Math.floor((z.age - dt) / PAINT_PULSE) === Math.floor(z.age / PAINT_PULSE)) return;
+  for (const e of s.enemies) {
+    if (!e.active || e.boss || e.hp >= e.maxHp || e.y < FLOOR_Y - 30) continue;
+    if (e.x + e.w / 2 < z.x || e.x - e.w / 2 > z.x + z.w) continue;
+    e.hp = Math.min(e.maxHp, e.hp + PAINT_HEAL);
+  }
+}
+
+/**
+ * Fire rings and beer puddles burn on and off (stink clouds only after `STINK_GRACE` inside); one-shot
+ * hitboxes (whips, rocks, pillars, snap-traps) hit once. Soap and snap-traps slow you; paint heals mutants.
+ */
 export function updateZones(s: GameState, dt: number): void {
   const p = s.player;
   for (const z of s.zones) {
@@ -532,6 +590,10 @@ export function updateZones(s: GameState, dt: number): void {
     z.age += dt;
     if (z.age >= z.warn + z.ttl) {
       z.active = false;
+      continue;
+    }
+    if (z.kind === 'paint') {
+      paintPulse(s, z, dt);
       continue;
     }
     if (z.age < z.warn || z.spent) continue;
@@ -542,6 +604,19 @@ export function updateZones(s: GameState, dt: number): void {
     }
     z.inside += dt;
     if (z.kind === 'stink' && z.inside <= STINK_GRACE) continue;
+    if (z.kind === 'soap') {
+      if (p.dashIframes <= 0) p.slow = Math.max(p.slow, 0.3);
+      continue;
+    }
+    if (z.kind === 'snap_trap') {
+      // It snaps shut on whoever steps in (a dash hops over it), then lingers a beat, sprung.
+      if (p.dashIframes > 0) continue;
+      p.slow = Math.max(p.slow, SLOW_TIME);
+      hurtPlayer(s, z.damage);
+      z.spent = true;
+      z.ttl = Math.min(z.ttl, z.age - z.warn + 0.4);
+      continue;
+    }
     const lingering = z.kind === 'fire_ring' || z.kind === 'beer' || z.kind === 'stink';
     if (hurtPlayer(s, z.damage) && !lingering) z.spent = true;
   }

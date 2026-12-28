@@ -4,6 +4,7 @@ import type { BossId, CharacterId, EnemyKind, PickupKind } from '../engine/types
 import {
   CELL,
   cellOrigin,
+  FRAMES,
   MONSTER_FRAME,
   type MonsterFrame,
   PICKUP_FRAME,
@@ -35,9 +36,9 @@ function paint(ctx: CanvasRenderingContext2D, art: CellArt) {
         ? ({ kind: 'boss', id: art.id } as const)
         : ({ kind: 'enemy', id: art.id } as const);
   const frame = art.kind === 'friend' ? PLAYER_FRAME[art.frame] : MONSTER_FRAME[art.frame ?? 'portrait'];
-  // A tall mutant's cell is fitted into the square, centred.
-  const rows = sheetRows(key);
-  const { x, y } = cellOrigin(key.kind, frame, rows);
+  // A tall mutant's cell is fitted into the square, centred; its trophy plaque fills the cell's top square.
+  const rows = FRAMES[key.kind][frame] === 'portrait' ? 1 : sheetRows(key);
+  const { x, y } = cellOrigin(key.kind, frame, sheetRows(key));
   const w = CELL / rows;
   ctx.drawImage(bank.get(key).canvas, x, y, CELL, CELL * rows, (CELL - w) / 2, 0, w, CELL);
 }

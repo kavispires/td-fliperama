@@ -74,6 +74,7 @@ export function blankEnemy(): Enemy {
     invuln: 0,
     phase: 1,
     move: null,
+    haste: 0,
   };
 }
 
@@ -217,14 +218,14 @@ export function onScreen(s: GameState, x: number, margin = 0): boolean {
 }
 
 /** Hidden mutants (a submerged Desentupiranha) can't be shot or touched. */
+/** Underground: a burrower lurking, or a stealth mutant's spark telegraph before it surfaces. */
+export function submerged(e: Enemy): boolean {
+  if (e.state === 'hidden') return true;
+  return !e.boss && e.state === 'telegraph' && ENEMIES[e.kind as EnemyKind].traits.includes('stealth');
+}
+
 export function isTargetable(e: Enemy): boolean {
-  return (
-    e.active &&
-    e.hp > 0 &&
-    e.invuln <= 0 &&
-    e.state !== 'hidden' &&
-    !(e.kind === 'desentupiranha' && e.state === 'telegraph')
-  );
+  return e.active && e.hp > 0 && e.invuln <= 0 && !submerged(e);
 }
 
 // --- Spawners -----------------------------------------------------------------------------------------
@@ -241,7 +242,18 @@ function spawnY(s: GameState, kind: EnemyKind): number {
     case 'antenagaviao':
       return randomRange(s, 76, 98);
     case 'samambacuri':
+    case 'ouricoametista':
       return 84;
+    case 'pomborelhao':
+      return FLOOR_Y - 55;
+    case 'raquetilongo':
+      return randomRange(s, 172, 186);
+    case 'ararapipa':
+      return randomRange(s, 64, 80);
+    case 'corujatv':
+      return randomRange(s, 96, 112);
+    case 'beijapeteca':
+      return randomRange(s, 100, 124);
     default:
       return FLOOR_Y;
   }
@@ -262,7 +274,7 @@ export function spawnEnemy(s: GameState, kind: EnemyKind, x: number, facing?: 1 
     hp: spec.hp,
     maxHp: spec.hp,
     facing: facing ?? (s.player.x >= x ? 1 : -1),
-    state: spec.behavior === 'puddle' ? 'hidden' : 'move',
+    state: spec.movement === 'burrower' ? 'hidden' : 'move',
     cooldown: randomRange(s, 0.4, 1.4),
     armored: spec.behavior === 'hanger',
   });

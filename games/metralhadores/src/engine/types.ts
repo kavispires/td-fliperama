@@ -37,7 +37,22 @@ export type EnemyKind =
   | 'fogaoonca'
   | 'jacarecaixa'
   | 'antenagaviao'
-  | 'queijinho';
+  | 'queijinho'
+  | 'pomborelhao'
+  | 'raquetilongo'
+  | 'conelango'
+  | 'ratoeirao'
+  | 'ouricoametista'
+  | 'ararapipa'
+  | 'escorpiaoalicate'
+  | 'tintajura'
+  | 'corujatv'
+  | 'emasemaforo'
+  | 'tuiuiucano'
+  | 'torremacaco'
+  | 'quatirodo'
+  | 'beijapeteca'
+  | 'pregafanhoto';
 
 export type BossId =
   | 'boi_boteco'
@@ -71,7 +86,22 @@ export type Behavior =
   | 'burner'
   | 'flood'
   | 'laser_diver'
-  | 'tosser';
+  | 'tosser'
+  | 'token_perch'
+  | 'zapper'
+  | 'cone_tuck'
+  | 'trapper'
+  | 'crystal_drop'
+  | 'kite'
+  | 'stinger'
+  | 'painter'
+  | 'static_owl'
+  | 'traffic_light'
+  | 'pipe_mortar'
+  | 'lightning_tower'
+  | 'squeegee'
+  | 'shuttle_dive'
+  | 'peg_hopper';
 
 export type WeaponSpec = {
   id: CharacterId;
@@ -141,7 +171,18 @@ export type EnemyShotKind =
   | 'energy_wave'
   | 'capsule'
   | 'bottlecap'
-  | 'dust';
+  | 'dust'
+  | 'token'
+  | 'zap'
+  | 'snap_trap'
+  | 'quill'
+  | 'spool'
+  | 'stinger'
+  | 'paint'
+  | 'static'
+  | 'foam'
+  | 'nut'
+  | 'splinter';
 
 export type EnemySpec = {
   id: EnemyKind;
@@ -263,6 +304,8 @@ export type Enemy = {
   /** Boss phase (1-based) and the current move. */
   phase: number;
   move: BossMoveId | null;
+  /** Seconds left of an Ema-Semáforo's green-light speed boost. */
+  haste: number;
 };
 
 export type BulletOwner = 'player' | 'enemy';
@@ -309,7 +352,21 @@ export type Bullet = {
 };
 
 export type ZoneKind =
-  'fire_ring' | 'beer' | 'stink' | 'rock' | 'pillar' | 'whip' | 'saw' | 'bite' | 'jet' | 'swipe';
+  | 'fire_ring'
+  | 'beer'
+  | 'stink'
+  | 'rock'
+  | 'pillar'
+  | 'whip'
+  | 'saw'
+  | 'bite'
+  | 'jet'
+  | 'swipe'
+  | 'snap_trap'
+  | 'soap'
+  | 'paint'
+  | 'shock_ring'
+  | 'lightning';
 
 /** A floor hazard or a short melee hitbox; harmless while `age < warn` (the telegraph). */
 export type Zone = {
@@ -402,6 +459,8 @@ export type Player = {
   targetId: number;
   /** External push from gusts and suction (px/s), decays each step. */
   push: number;
+  /** Seconds left moving at `SLOW_MULT` speed (snap-traps, soap, static waves). */
+  slow: number;
   moving: boolean;
   animTime: number;
 };

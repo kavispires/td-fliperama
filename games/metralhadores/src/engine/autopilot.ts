@@ -16,6 +16,9 @@ const WINDUP_REACH: Partial<Record<string, number>> = {
   desentupiranha: 40,
   samambacuri: 95,
   fogaoonca: 70,
+  escorpiaoalicate: 120,
+  emasemaforo: 62,
+  quatirodo: 50,
 };
 
 const FAST_ATTACKS = new Set([
@@ -25,6 +28,8 @@ const FAST_ATTACKS = new Set([
   'chineloquero',
   'antenagaviao',
   'fogaoonca',
+  'quatirodo',
+  'beijapeteca',
 ]);
 
 export function createAutopilot(): Autopilot {
@@ -45,7 +50,7 @@ export function createAutopilot(): Autopilot {
 
       // Incoming shots and ground waves about to land on the player.
       for (const b of s.bullets) {
-        if (!b.active || b.owner !== 'enemy' || b.push !== 0) continue;
+        if (!b.active || b.owner !== 'enemy' || (b.push !== 0 && b.damage <= 0)) continue;
         const dx = b.x - p.x;
         const closing = Math.abs(b.vx) > 20 ? Math.sign(b.vx) === -Math.sign(dx) : true;
         if (!closing) continue;

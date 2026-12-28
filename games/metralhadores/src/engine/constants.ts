@@ -69,6 +69,14 @@ export const ELITE_HEART_DROP = 0.2;
 export const QUEIJINHO_SHIELD = 2;
 /** Damage multiplier for shots into a tall mutant's weak spot. */
 export const WEAKSPOT_MULT = 2;
+/** Player speed while slowed by a snap-trap, soap streak or static wave. */
+export const SLOW_MULT = 0.55;
+/** How long a snap-trap or a static wave slows you (s). */
+export const SLOW_TIME = 1.2;
+/** HP a Tintajura paint puddle gives each mutant standing in it, per pulse. */
+export const PAINT_HEAL = 20;
+/** Speed boost from an Ema-Semáforo's green light. */
+export const HASTE_MULT = 1.5;
 /** Kombi-Gambá's stink clouds only hurt once the friend has stood in one this long (stepping out resets it). */
 export const STINK_GRACE = 1;
 

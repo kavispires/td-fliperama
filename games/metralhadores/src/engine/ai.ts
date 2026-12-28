@@ -1,8 +1,11 @@
-/** The 16 mutant behaviours (spec §6). Every lunge, roll and sweeping shot telegraphs for 0.5 s first. */
-import { FLOOR_Y, JABUTI_TURN_DELAY, LOCK_MARGIN, TELEGRAPH, VIEW_WIDTH } from './constants';
+/**
+ * The mutant behaviours (spec §6, `expansion_spec.md` §3). Every lunge, roll and sweeping shot telegraphs
+ * first (0.5 s unless the spec says otherwise).
+ */
+import { FLOOR_Y, HASTE_MULT, JABUTI_TURN_DELAY, LOCK_MARGIN, TELEGRAPH, VIEW_WIDTH } from './constants';
 import { ENEMIES } from './enemies';
 import { random, randomRange } from './prng';
-import type { Behavior, Enemy, EnemyKind, GameState } from './types';
+import type { Behavior, Bullet, Enemy, EnemyKind, GameState } from './types';
 import { addZone, centerY, emit, playerCenterY, spawnBullet } from './world';
 
 const GROUND_GRAVITY = 620;
@@ -39,17 +42,44 @@ function fall(e: Enemy, dt: number): boolean {
 /** Lobs an enemy shot so it lands at `x` after `time` seconds. */
 export function lobAt(
   s: GameState,
-  shot: 'arc_spark' | 'pressure_cooker' | 'ember' | 'sludge' | 'capsule' | 'bottlecap',
+  shot:
+    | 'arc_spark'
+    | 'pressure_cooker'
+    | 'ember'
+    | 'sludge'
+    | 'capsule'
+    | 'bottlecap'
+    | 'snap_trap'
+    | 'paint'
+    | 'foam'
+    | 'nut',
   fromX: number,
   fromY: number,
   x: number,
   time: number,
   gravity = 380,
-): void {
+): Bullet {
   const vx = (x - fromX) / time;
   const vy = (FLOOR_Y - 6 - fromY - 0.5 * gravity * time * time) / time;
-  spawnBullet(s, 'enemy', { shot, x: fromX, y: fromY, vx, vy, gravity, radius: 5, life: time + 1.5 });
+  return spawnBullet(s, 'enemy', { shot, x: fromX, y: fromY, vx, vy, gravity, radius: 5, life: time + 1.5 });
 }
+
+/** The view's left and right edges, inset by `margin`. */
+function viewEdges(s: GameState, margin: number): [number, number] {
+  return [s.cameraX + margin, s.cameraX + VIEW_WIDTH - margin];
+}
+
+function inView(s: GameState, e: Enemy, margin = 10): boolean {
+  return e.x > s.cameraX + margin && e.x < s.cameraX + VIEW_WIDTH - margin;
+}
+
+/** Glides toward `x` no faster than `speed`. */
+function steer(e: Enemy, x: number, speed: number, gain = 2): void {
+  e.vx = Math.max(-speed, Math.min(speed, (x - e.x) * gain));
+}
+
+/** Seconds a burrower lurks on screen before it surfaces anyway. */
+const LURK_LIMIT = 2.5;
 
 export function updateEnemy(s: GameState, e: Enemy, dt: number): void {
   const spec = ENEMIES[e.kind as EnemyKind];
@@ -58,408 +88,855 @@ export function updateEnemy(s: GameState, e: Enemy, dt: number): void {
   const adx = Math.abs(dx);
   e.timer -= dt;
   e.cooldown -= dt;
+  e.haste = Math.max(0, e.haste - dt);
   // No attacking from off-screen: a mutant has to come into view first.
   if (!e.entered) e.cooldown = Math.max(e.cooldown, OFFSCREEN_HOLD);
-  switch (spec.behavior) {
-    case 'grunt':
-      if (e.state === 'move') {
-        face(s, e);
-        e.vx = e.facing * spec.speed;
-        if (adx < 26 && e.cooldown <= 0) telegraph(s, e, TELEGRAPH * 0.7);
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        addZone(s, 'swipe', e.x + e.facing * 12 - 12, 24, FLOOR_Y - 22, 22, 0, 0.15);
-        recover(e, 0.6, 1.2);
-      } else if (e.state === 'recover') {
-        e.vx = 0;
-        if (e.timer <= 0) e.state = 'move';
-      }
-      break;
-
-    case 'hopper': {
-      const grounded = fall(e, dt);
-      if (e.state === 'move') {
-        if (grounded) {
-          e.vx = 0;
+  const expansion = EXPANSION_AI[spec.behavior];
+  if (expansion) expansion(s, e, dt);
+  else
+    switch (spec.behavior) {
+      case 'grunt':
+        if (e.state === 'move') {
           face(s, e);
-          if (adx < 210 && e.cooldown <= 0) telegraph(s, e);
-          else if (e.timer <= 0) {
-            e.vy = -170;
-            e.vx = e.facing * spec.speed;
-            e.y -= 1;
-            e.timer = 0.95;
-          }
-        }
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        // Plants its prongs and fires a slow 3-way spark.
-        const base = Math.atan2(playerCenterY() - centerY(e), dx);
-        for (const off of [-0.32, 0, 0.32]) {
-          spawnBullet(s, 'enemy', {
-            shot: 'spark',
-            x: e.x + e.facing * 8,
-            y: centerY(e),
-            vx: Math.cos(base + off) * 115,
-            vy: Math.sin(base + off) * 115,
-            radius: 4,
-            life: 3.2,
-          });
-        }
-        recover(e, 0.7, 2.6);
-      } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
-      break;
-    }
-
-    case 'diver':
-      if (e.state === 'move') {
-        face(s, e);
-        e.vx = e.facing * spec.speed * 0.8;
-        e.y += (e.a + Math.sin(s.time * 4 + e.id) * 6 - e.y) * Math.min(1, dt * 3);
-        if (adx < 130 && e.cooldown <= 0) telegraph(s, e);
-      } else if (e.state === 'telegraph') {
-        if (e.timer <= 0) {
-          e.state = 'attack';
-          e.timer = 1.3;
-          const ty = playerCenterY();
-          const len = Math.hypot(dx, ty - centerY(e)) || 1;
-          e.vx = (dx / len) * 260;
-          e.vy = ((ty - centerY(e)) / len) * 260;
-        }
-      } else if (e.state === 'attack') {
-        e.y += e.vy * dt;
-        if (e.y >= FLOOR_Y - 4 || e.timer <= 0) {
-          e.y = Math.min(e.y, FLOOR_Y - 4);
-          e.vy = -150;
-          recover(e, 1.0, 1.8);
-        }
-      } else if (e.state === 'recover') {
-        e.y = Math.max(e.a, e.y + e.vy * dt);
-        if (e.timer <= 0) e.state = 'move';
-      }
-      break;
-
-    case 'perch':
-      face(s, e);
-      e.vx = 0;
-      if (
-        e.state === 'move' &&
-        e.cooldown <= 0 &&
-        adx < 420 &&
-        e.x > s.cameraX &&
-        e.x < s.cameraX + VIEW_WIDTH
-      )
-        telegraph(s, e);
-      else if (e.state === 'telegraph' && e.timer <= 0) {
-        lobAt(s, 'arc_spark', e.x, centerY(e), p.x, 1.05);
-        recover(e, 0.3, 2.7);
-      } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
-      break;
-
-    case 'roller_bomb':
-      if (e.state === 'move') {
-        face(s, e);
-        e.vx = e.facing * spec.speed;
-        if ((e.hp < e.maxHp || adx < 150) && e.cooldown <= 0) {
-          telegraph(s, e);
-          e.armored = true;
-        }
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        face(s, e);
-        e.state = 'attack';
-        e.timer = 2.4;
-        e.b = s.locked ? 1 : 0;
-        e.vx = e.facing * 235;
-      } else if (e.state === 'attack') {
-        const left = s.cameraX + e.w / 2 + 12;
-        const right = s.cameraX + VIEW_WIDTH - e.w / 2 - 12;
-        if (e.b > 0 && ((e.vx < 0 && e.x <= left) || (e.vx > 0 && e.x >= right))) {
-          e.b -= 1;
-          e.vx = -e.vx;
-          e.facing = e.vx > 0 ? 1 : -1;
-        }
-        if (e.timer <= 0) {
-          e.armored = false;
-          recover(e, 0.6, 2.2);
+          e.vx = e.facing * spec.speed;
+          if (adx < 26 && e.cooldown <= 0) telegraph(s, e, TELEGRAPH * 0.7);
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          addZone(s, 'swipe', e.x + e.facing * 12 - 12, 24, FLOOR_Y - 22, 22, 0, 0.15);
+          recover(e, 0.6, 1.2);
+        } else if (e.state === 'recover') {
           e.vx = 0;
-        }
-      } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
-      break;
-
-    case 'shield_turret':
-      // Turns slowly, so a dash behind the shell buys a few free shots.
-      if (Math.sign(dx) !== e.facing && adx > 4) {
-        e.a += dt;
-        if (e.a > JABUTI_TURN_DELAY) {
-          e.facing = e.facing === 1 ? -1 : 1;
-          e.a = 0;
-        }
-      } else e.a = 0;
-      if (e.state === 'move') {
-        e.vx = adx > 150 && Math.sign(dx) === e.facing ? e.facing * spec.speed : 0;
-        if (adx < 190 && Math.sign(dx) === e.facing && e.cooldown <= 0) telegraph(s, e);
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        const x0 = e.facing === 1 ? e.x + e.w / 2 : e.x - e.w / 2 - 110;
-        addZone(s, 'jet', x0, 110, FLOOR_Y - 20, 14, 0, 0.6);
-        e.state = 'attack';
-        e.timer = 0.6;
-      } else if (e.state === 'attack' && e.timer <= 0) recover(e, 0.8, 2.8);
-      else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
-      break;
-
-    case 'splitter':
-      face(s, e);
-      e.vx = e.facing * spec.speed;
-      break;
-
-    case 'puff':
-      if (fall(e, dt)) {
-        face(s, e);
-        e.vy = -150;
-        e.vx = e.facing * spec.speed;
-        e.y -= 1;
-      }
-      break;
-
-    case 'rusher':
-      if (e.state === 'move') {
-        face(s, e);
-        e.vx = e.facing * spec.speed;
-        if (adx < 170 && e.cooldown <= 0) telegraph(s, e);
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        face(s, e);
-        e.state = 'attack';
-        e.timer = 0.6;
-        e.vx = e.facing * 330;
-      } else if (e.state === 'attack' && e.timer <= 0) recover(e, 0.8, 1.8);
-      else if (e.state === 'recover') {
-        e.vx *= Math.max(0, 1 - dt * 6);
-        if (e.timer <= 0) e.state = 'move';
-      }
-      break;
-
-    case 'pusher':
-      if (e.state === 'move') {
-        face(s, e);
-        e.vx = adx > 120 ? e.facing * spec.speed : 0;
-        if (adx < 230 && e.cooldown <= 0) telegraph(s, e);
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        spawnBullet(s, 'enemy', {
-          shot: 'gust',
-          x: e.x + e.facing * 12,
-          y: FLOOR_Y - 18,
-          vx: e.facing * 150,
-          radius: 10,
-          halfH: 18,
-          push: e.facing * 170,
-          pierce: true,
-          life: 1.7,
-        });
-        recover(e, 1.0, 3.2);
-      } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
-      break;
-
-    case 'rebound':
-      if (e.state === 'move') {
-        face(s, e);
-        e.vx = e.facing * spec.speed * 0.5;
-        if (e.cooldown <= 0 && e.x > s.cameraX + 10 && e.x < s.cameraX + VIEW_WIDTH - 10) telegraph(s, e);
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        face(s, e);
-        e.state = 'attack';
-        e.timer = 3.2;
-        e.b = 1;
-        e.vx = e.facing * 240;
-      } else if (e.state === 'attack') {
-        const left = s.cameraX + e.w / 2;
-        const right = s.cameraX + VIEW_WIDTH - e.w / 2;
-        const atEdge = (e.vx < 0 && e.x <= left) || (e.vx > 0 && e.x >= right);
-        if (atEdge && e.b > 0) {
-          e.b -= 1;
-          e.vx = -e.vx;
-          e.facing = e.vx > 0 ? 1 : -1;
-          emit(s, { type: 'telegraph', x: e.x, y: centerY(e) });
-        } else if (atEdge || e.timer <= 0) {
-          e.vx = 0;
-          recover(e, 1.0, 2.6);
-        }
-      } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
-      break;
-
-    case 'puddle':
-      e.vx = 0;
-      if (e.state === 'hidden') {
-        // Idle time in a lock (tx): a puddle never outwaits a player who keeps their distance.
-        e.tx = s.locked ? e.tx + dt : 0;
-        if ((adx < 80 || e.tx > 3) && e.cooldown <= 0) {
-          if (adx >= 80) {
-            // Slides its puddle underground to resurface beside the player.
-            const side = random(s) < 0.5 ? -1 : 1;
-            const lo = s.cameraX + LOCK_MARGIN + e.w;
-            const hi = s.cameraX + VIEW_WIDTH - LOCK_MARGIN - e.w;
-            const x = p.x + side * randomRange(s, 40, 70);
-            e.x = Math.max(lo, Math.min(hi, x < lo || x > hi ? p.x - side * 55 : x));
-          }
-          e.tx = 0;
-          e.state = 'telegraph';
-          e.timer = TELEGRAPH;
-          emit(s, { type: 'telegraph', x: e.x, y: FLOOR_Y - 4 });
-        }
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        face(s, e);
-        addZone(s, 'bite', e.x - 16, 32, FLOOR_Y - 24, 24, 0, 0.2);
-        e.state = 'attack';
-        e.timer = 1.7;
-      } else if (e.state === 'attack' && e.timer <= 0) {
-        e.state = 'hidden';
-        e.cooldown = 1.3;
-      }
-      break;
-
-    case 'dripper':
-      e.vx = e.facing * spec.speed;
-      if (
-        (e.facing === 1 && e.x > s.cameraX + VIEW_WIDTH - 20) ||
-        (e.facing === -1 && e.x < s.cameraX + 20)
-      ) {
-        e.facing = e.facing === 1 ? -1 : 1;
-      }
-      e.y = e.a + Math.sin(s.time * 3 + e.id) * 5;
-      if (e.state === 'move' && adx < 70 && e.cooldown <= 0) {
-        e.state = 'telegraph';
-        e.timer = TELEGRAPH;
-        emit(s, { type: 'telegraph', x: e.x, y: centerY(e) });
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        spawnBullet(s, 'enemy', { shot: 'beer', x: e.x, y: e.y, vy: 20, gravity: 420, radius: 4, life: 3 });
-        e.state = 'move';
-        e.cooldown = 1.9;
-      }
-      break;
-
-    case 'hanger':
-      if (e.b === 0) {
-        // Rustling in its pot overhead until the player walks under.
-        e.vx = 0;
-        e.tx = s.locked ? e.tx + dt : 0;
-        if (e.state === 'move' && (adx < 100 || e.tx > 3)) telegraph(s, e);
-        else if (e.state === 'telegraph' && e.timer <= 0) {
-          e.state = 'attack';
-          e.b = 1;
-          e.vy = 0;
+          if (e.timer <= 0) e.state = 'move';
         }
         break;
-      }
-      if (!fall(e, dt)) break;
-      if (e.state === 'attack' || e.state === 'move') {
-        face(s, e);
-        e.vx = adx > 50 ? e.facing * spec.speed : 0;
-        if (e.state === 'attack') {
-          e.state = 'move';
-          e.cooldown = 0.3;
-        } else if (adx < 85 && e.cooldown <= 0) telegraph(s, e);
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        addZone(s, 'whip', e.x - 78, 156, FLOOR_Y - 18, 14, 0, 0.25);
-        recover(e, 0.6, 1.6);
-      } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
-      break;
 
-    case 'burner': {
-      const grounded = fall(e, dt);
-      if (e.state === 'move') {
+      case 'hopper': {
+        const grounded = fall(e, dt);
+        if (e.state === 'move') {
+          if (grounded) {
+            e.vx = 0;
+            face(s, e);
+            if (adx < 210 && e.cooldown <= 0) telegraph(s, e);
+            else if (e.timer <= 0) {
+              e.vy = -170;
+              e.vx = e.facing * spec.speed;
+              e.y -= 1;
+              e.timer = 0.95;
+            }
+          }
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          // Plants its prongs and fires a slow 3-way spark.
+          const base = Math.atan2(playerCenterY() - centerY(e), dx);
+          for (const off of [-0.32, 0, 0.32]) {
+            spawnBullet(s, 'enemy', {
+              shot: 'spark',
+              x: e.x + e.facing * 8,
+              y: centerY(e),
+              vx: Math.cos(base + off) * 115,
+              vy: Math.sin(base + off) * 115,
+              radius: 4,
+              life: 3.2,
+            });
+          }
+          recover(e, 0.7, 2.6);
+        } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+        break;
+      }
+
+      case 'diver':
+        if (e.state === 'move') {
+          face(s, e);
+          e.vx = e.facing * spec.speed * 0.8;
+          e.y += (e.a + Math.sin(s.time * 4 + e.id) * 6 - e.y) * Math.min(1, dt * 3);
+          if (adx < 130 && e.cooldown <= 0) telegraph(s, e);
+        } else if (e.state === 'telegraph') {
+          if (e.timer <= 0) {
+            e.state = 'attack';
+            e.timer = 1.3;
+            const ty = playerCenterY();
+            const len = Math.hypot(dx, ty - centerY(e)) || 1;
+            e.vx = (dx / len) * 260;
+            e.vy = ((ty - centerY(e)) / len) * 260;
+          }
+        } else if (e.state === 'attack') {
+          e.y += e.vy * dt;
+          if (e.y >= FLOOR_Y - 4 || e.timer <= 0) {
+            e.y = Math.min(e.y, FLOOR_Y - 4);
+            e.vy = -150;
+            recover(e, 1.0, 1.8);
+          }
+        } else if (e.state === 'recover') {
+          e.y = Math.max(e.a, e.y + e.vy * dt);
+          if (e.timer <= 0) e.state = 'move';
+        }
+        break;
+
+      case 'perch':
         face(s, e);
-        e.vx = adx > 140 ? e.facing * spec.speed : 0;
-        if (e.cooldown <= 0 && adx < 260) telegraph(s, e);
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        face(s, e);
-        e.state = 'attack';
-        e.vy = -270;
-        e.vx = Math.max(-230, Math.min(230, dx / 0.9));
-        e.y -= 1;
-        e.timer = 2;
-      } else if (e.state === 'attack' && grounded) {
         e.vx = 0;
-        addZone(s, 'fire_ring', e.x - 30, 60, FLOOR_Y - 10, 10, 0, 2.5);
-        emit(s, { type: 'explosion', x: e.x, y: FLOOR_Y - 4, radius: 20, chain: false });
-        recover(e, 0.6, 1.9);
-      } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
-      break;
-    }
+        if (
+          e.state === 'move' &&
+          e.cooldown <= 0 &&
+          adx < 420 &&
+          e.x > s.cameraX &&
+          e.x < s.cameraX + VIEW_WIDTH
+        )
+          telegraph(s, e);
+        else if (e.state === 'telegraph' && e.timer <= 0) {
+          lobAt(s, 'arc_spark', e.x, centerY(e), p.x, 1.05);
+          recover(e, 0.3, 2.7);
+        } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+        break;
 
-    case 'flood':
-      if (e.state === 'move') {
-        face(s, e);
-        e.vx = adx > 250 ? e.facing * spec.speed : 0;
-        if (e.cooldown <= 0 && adx < 320) telegraph(s, e);
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        spawnBullet(s, 'enemy', {
-          shot: 'flood',
-          x: e.x + e.facing * (e.w / 2),
-          y: FLOOR_Y - 9,
-          vx: e.facing * 170,
-          radius: 14,
-          halfH: 9,
-          pierce: true,
-          life: 3.4,
-        });
-        e.state = 'attack';
-        e.timer = 0.6;
-      } else if (e.state === 'attack' && e.timer <= 0) recover(e, 2.0, 3.2);
-      else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
-      break;
+      case 'roller_bomb':
+        if (e.state === 'move') {
+          face(s, e);
+          e.vx = e.facing * spec.speed;
+          if ((e.hp < e.maxHp || adx < 150) && e.cooldown <= 0) {
+            telegraph(s, e);
+            e.armored = true;
+          }
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          face(s, e);
+          e.state = 'attack';
+          e.timer = 2.4;
+          e.b = s.locked ? 1 : 0;
+          e.vx = e.facing * 235;
+        } else if (e.state === 'attack') {
+          const left = s.cameraX + e.w / 2 + 12;
+          const right = s.cameraX + VIEW_WIDTH - e.w / 2 - 12;
+          if (e.b > 0 && ((e.vx < 0 && e.x <= left) || (e.vx > 0 && e.x >= right))) {
+            e.b -= 1;
+            e.vx = -e.vx;
+            e.facing = e.vx > 0 ? 1 : -1;
+          }
+          if (e.timer <= 0) {
+            e.armored = false;
+            recover(e, 0.6, 2.2);
+            e.vx = 0;
+          }
+        } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+        break;
 
-    case 'laser_diver':
-      if (e.state === 'move') {
+      case 'shield_turret':
+        // Turns slowly, so a dash behind the shell buys a few free shots.
+        if (Math.sign(dx) !== e.facing && adx > 4) {
+          e.a += dt;
+          if (e.a > JABUTI_TURN_DELAY) {
+            e.facing = e.facing === 1 ? -1 : 1;
+            e.a = 0;
+          }
+        } else e.a = 0;
+        if (e.state === 'move') {
+          e.vx = adx > 150 && Math.sign(dx) === e.facing ? e.facing * spec.speed : 0;
+          if (adx < 190 && Math.sign(dx) === e.facing && e.cooldown <= 0) telegraph(s, e);
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          const x0 = e.facing === 1 ? e.x + e.w / 2 : e.x - e.w / 2 - 110;
+          addZone(s, 'jet', x0, 110, FLOOR_Y - 20, 14, 0, 0.6);
+          e.state = 'attack';
+          e.timer = 0.6;
+        } else if (e.state === 'attack' && e.timer <= 0) recover(e, 0.8, 2.8);
+        else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+        break;
+
+      case 'splitter':
         face(s, e);
-        const goal = p.x - e.facing * 110;
-        e.vx = Math.max(-spec.speed, Math.min(spec.speed, (goal - e.x) * 2));
-        e.y += (e.a - e.y) * Math.min(1, dt * 3);
-        if (e.cooldown <= 0 && adx < 210) {
-          telegraph(s, e, TELEGRAPH + 0.2);
-          e.tx = p.x;
-          e.ty = playerCenterY();
+        e.vx = e.facing * spec.speed;
+        break;
+
+      case 'puff':
+        if (fall(e, dt)) {
+          face(s, e);
+          e.vy = -150;
+          e.vx = e.facing * spec.speed;
+          e.y -= 1;
         }
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        const len = Math.hypot(e.tx - e.x, e.ty - centerY(e)) || 1;
-        e.vx = ((e.tx - e.x) / len) * 340;
-        e.vy = ((e.ty - centerY(e)) / len) * 340;
-        e.state = 'attack';
-        e.timer = 1.2;
-      } else if (e.state === 'attack') {
-        e.y += e.vy * dt;
-        if (e.y >= FLOOR_Y - 2 || e.timer <= 0) {
-          e.y = Math.min(e.y, FLOOR_Y - 2);
-          e.vy = -130;
-          recover(e, 1.1, randomRange(s, 1.8, 2.4));
+        break;
+
+      case 'rusher':
+        if (e.state === 'move') {
+          face(s, e);
+          e.vx = e.facing * spec.speed;
+          if (adx < 170 && e.cooldown <= 0) telegraph(s, e);
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          face(s, e);
+          e.state = 'attack';
+          e.timer = 0.6;
+          e.vx = e.facing * 330;
+        } else if (e.state === 'attack' && e.timer <= 0) recover(e, 0.8, 1.8);
+        else if (e.state === 'recover') {
+          e.vx *= Math.max(0, 1 - dt * 6);
+          if (e.timer <= 0) e.state = 'move';
         }
-      } else if (e.state === 'recover') {
-        e.vx *= Math.max(0, 1 - dt * 2);
-        e.y = Math.max(e.a, e.y + e.vy * dt);
-        if (e.timer <= 0) e.state = 'move';
+        break;
+
+      case 'pusher':
+        if (e.state === 'move') {
+          face(s, e);
+          e.vx = adx > 120 ? e.facing * spec.speed : 0;
+          if (adx < 230 && e.cooldown <= 0) telegraph(s, e);
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          spawnBullet(s, 'enemy', {
+            shot: 'gust',
+            x: e.x + e.facing * 12,
+            y: FLOOR_Y - 18,
+            vx: e.facing * 150,
+            radius: 10,
+            halfH: 18,
+            push: e.facing * 170,
+            pierce: true,
+            life: 1.7,
+          });
+          recover(e, 1.0, 3.2);
+        } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+        break;
+
+      case 'rebound':
+        if (e.state === 'move') {
+          face(s, e);
+          e.vx = e.facing * spec.speed * 0.5;
+          if (e.cooldown <= 0 && e.x > s.cameraX + 10 && e.x < s.cameraX + VIEW_WIDTH - 10) telegraph(s, e);
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          face(s, e);
+          e.state = 'attack';
+          e.timer = 3.2;
+          e.b = 1;
+          e.vx = e.facing * 240;
+        } else if (e.state === 'attack') {
+          const left = s.cameraX + e.w / 2;
+          const right = s.cameraX + VIEW_WIDTH - e.w / 2;
+          const atEdge = (e.vx < 0 && e.x <= left) || (e.vx > 0 && e.x >= right);
+          if (atEdge && e.b > 0) {
+            e.b -= 1;
+            e.vx = -e.vx;
+            e.facing = e.vx > 0 ? 1 : -1;
+            emit(s, { type: 'telegraph', x: e.x, y: centerY(e) });
+          } else if (atEdge || e.timer <= 0) {
+            e.vx = 0;
+            recover(e, 1.0, 2.6);
+          }
+        } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+        break;
+
+      case 'puddle':
+        e.vx = 0;
+        if (e.state === 'hidden') {
+          // Idle time in a lock (tx): a puddle never outwaits a player who keeps their distance.
+          e.tx = s.locked ? e.tx + dt : 0;
+          if ((adx < 80 || e.tx > 3) && e.cooldown <= 0) {
+            if (adx >= 80) {
+              // Slides its puddle underground to resurface beside the player.
+              const side = random(s) < 0.5 ? -1 : 1;
+              const lo = s.cameraX + LOCK_MARGIN + e.w;
+              const hi = s.cameraX + VIEW_WIDTH - LOCK_MARGIN - e.w;
+              const x = p.x + side * randomRange(s, 40, 70);
+              e.x = Math.max(lo, Math.min(hi, x < lo || x > hi ? p.x - side * 55 : x));
+            }
+            e.tx = 0;
+            e.state = 'telegraph';
+            e.timer = TELEGRAPH;
+            emit(s, { type: 'telegraph', x: e.x, y: FLOOR_Y - 4 });
+          }
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          face(s, e);
+          addZone(s, 'bite', e.x - 16, 32, FLOOR_Y - 24, 24, 0, 0.2);
+          e.state = 'attack';
+          e.timer = 1.7;
+        } else if (e.state === 'attack' && e.timer <= 0) {
+          e.state = 'hidden';
+          e.cooldown = 1.3;
+        }
+        break;
+
+      case 'dripper':
+        e.vx = e.facing * spec.speed;
+        if (
+          (e.facing === 1 && e.x > s.cameraX + VIEW_WIDTH - 20) ||
+          (e.facing === -1 && e.x < s.cameraX + 20)
+        ) {
+          e.facing = e.facing === 1 ? -1 : 1;
+        }
+        e.y = e.a + Math.sin(s.time * 3 + e.id) * 5;
+        if (e.state === 'move' && adx < 70 && e.cooldown <= 0) {
+          e.state = 'telegraph';
+          e.timer = TELEGRAPH;
+          emit(s, { type: 'telegraph', x: e.x, y: centerY(e) });
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          spawnBullet(s, 'enemy', { shot: 'beer', x: e.x, y: e.y, vy: 20, gravity: 420, radius: 4, life: 3 });
+          e.state = 'move';
+          e.cooldown = 1.9;
+        }
+        break;
+
+      case 'hanger':
+        if (e.b === 0) {
+          // Rustling in its pot overhead until the player walks under.
+          e.vx = 0;
+          e.tx = s.locked ? e.tx + dt : 0;
+          if (e.state === 'move' && (adx < 100 || e.tx > 3)) telegraph(s, e);
+          else if (e.state === 'telegraph' && e.timer <= 0) {
+            e.state = 'attack';
+            e.b = 1;
+            e.vy = 0;
+          }
+          break;
+        }
+        if (!fall(e, dt)) break;
+        if (e.state === 'attack' || e.state === 'move') {
+          face(s, e);
+          e.vx = adx > 50 ? e.facing * spec.speed : 0;
+          if (e.state === 'attack') {
+            e.state = 'move';
+            e.cooldown = 0.3;
+          } else if (adx < 85 && e.cooldown <= 0) telegraph(s, e);
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          addZone(s, 'whip', e.x - 78, 156, FLOOR_Y - 18, 14, 0, 0.25);
+          recover(e, 0.6, 1.6);
+        } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+        break;
+
+      case 'burner': {
+        const grounded = fall(e, dt);
+        if (e.state === 'move') {
+          face(s, e);
+          e.vx = adx > 140 ? e.facing * spec.speed : 0;
+          if (e.cooldown <= 0 && adx < 260) telegraph(s, e);
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          face(s, e);
+          e.state = 'attack';
+          e.vy = -270;
+          e.vx = Math.max(-230, Math.min(230, dx / 0.9));
+          e.y -= 1;
+          e.timer = 2;
+        } else if (e.state === 'attack' && grounded) {
+          e.vx = 0;
+          addZone(s, 'fire_ring', e.x - 30, 60, FLOOR_Y - 10, 10, 0, 2.5);
+          emit(s, { type: 'explosion', x: e.x, y: FLOOR_Y - 4, radius: 20, chain: false });
+          recover(e, 0.6, 1.9);
+        } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+        break;
       }
-      break;
 
-    case 'tosser':
-      // Scuttles in on the chair legs, then the mico flings a bottle cap that lands where you stood.
-      if (e.state === 'move') {
-        face(s, e);
-        e.vx = adx > 140 ? e.facing * spec.speed : 0;
-        if (adx < 220 && e.cooldown <= 0) telegraph(s, e, TELEGRAPH * 0.8);
-      } else if (e.state === 'telegraph' && e.timer <= 0) {
-        lobAt(s, 'bottlecap', e.x + e.facing * 6, centerY(e) - 8, p.x, 0.85);
-        recover(e, 0.4, 2.4);
-      } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
-      break;
-  }
+      case 'flood':
+        if (e.state === 'move') {
+          face(s, e);
+          e.vx = adx > 250 ? e.facing * spec.speed : 0;
+          if (e.cooldown <= 0 && adx < 320) telegraph(s, e);
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          spawnBullet(s, 'enemy', {
+            shot: 'flood',
+            x: e.x + e.facing * (e.w / 2),
+            y: FLOOR_Y - 9,
+            vx: e.facing * 170,
+            radius: 14,
+            halfH: 9,
+            pierce: true,
+            life: 3.4,
+          });
+          e.state = 'attack';
+          e.timer = 0.6;
+        } else if (e.state === 'attack' && e.timer <= 0) recover(e, 2.0, 3.2);
+        else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+        break;
+
+      case 'laser_diver':
+        if (e.state === 'move') {
+          face(s, e);
+          const goal = p.x - e.facing * 110;
+          e.vx = Math.max(-spec.speed, Math.min(spec.speed, (goal - e.x) * 2));
+          e.y += (e.a - e.y) * Math.min(1, dt * 3);
+          if (e.cooldown <= 0 && adx < 210) {
+            telegraph(s, e, TELEGRAPH + 0.2);
+            e.tx = p.x;
+            e.ty = playerCenterY();
+          }
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          const len = Math.hypot(e.tx - e.x, e.ty - centerY(e)) || 1;
+          e.vx = ((e.tx - e.x) / len) * 340;
+          e.vy = ((e.ty - centerY(e)) / len) * 340;
+          e.state = 'attack';
+          e.timer = 1.2;
+        } else if (e.state === 'attack') {
+          e.y += e.vy * dt;
+          if (e.y >= FLOOR_Y - 2 || e.timer <= 0) {
+            e.y = Math.min(e.y, FLOOR_Y - 2);
+            e.vy = -130;
+            recover(e, 1.1, randomRange(s, 1.8, 2.4));
+          }
+        } else if (e.state === 'recover') {
+          e.vx *= Math.max(0, 1 - dt * 2);
+          e.y = Math.max(e.a, e.y + e.vy * dt);
+          if (e.timer <= 0) e.state = 'move';
+        }
+        break;
+
+      case 'tosser':
+        // Scuttles in on the chair legs, then the mico flings a bottle cap that lands where you stood.
+        if (e.state === 'move') {
+          face(s, e);
+          e.vx = adx > 140 ? e.facing * spec.speed : 0;
+          if (adx < 220 && e.cooldown <= 0) telegraph(s, e, TELEGRAPH * 0.8);
+        } else if (e.state === 'telegraph' && e.timer <= 0) {
+          lobAt(s, 'bottlecap', e.x + e.facing * 6, centerY(e) - 8, p.x, 0.85);
+          recover(e, 0.4, 2.4);
+        } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+        break;
+    }
   if (!e.entered && e.state === 'move' && walksIn(spec.behavior, e)) {
     // Keep coming until it's in view, even if it's already close enough to the player to stop.
     const toward = e.x < s.cameraX + VIEW_WIDTH / 2 ? 1 : -1;
     e.vx = toward * Math.max(spec.speed, Math.sign(e.vx) === toward ? Math.abs(e.vx) : 0);
   }
-  e.x += e.vx * dt;
+  e.x += e.vx * dt * (e.haste > 0 ? HASTE_MULT : 1);
 }
 
 /** Breather after a mutant walks into view before its first attack. */
 const OFFSCREEN_HOLD = 0.25;
 
-/** Perches, puddles and a Samambacuri still in its pot wait for the player instead of walking in. */
+/** Perches, burrowers, a dripper and anything still hanging overhead wait for the player instead of walking in. */
 function walksIn(behavior: Behavior, e: Enemy): boolean {
-  if (behavior === 'perch' || behavior === 'puddle' || behavior === 'dripper') return false;
-  return !(behavior === 'hanger' && e.b === 0);
+  const { movement } = ENEMIES[e.kind as EnemyKind];
+  if (movement === 'perched' || movement === 'burrower' || behavior === 'dripper') return false;
+  return !(movement === 'hanger' && e.b === 0);
 }
+
+// --- Expansion behaviours (`expansion_spec.md` §3) ------------------------------------------------------
+
+type Ai = (s: GameState, e: Enemy, dt: number) => void;
+
+/** Pomborelhão: rings on its sidewalk post, then spits a slow phone token that bounces along the floor. */
+const tokenPerch: Ai = (s, e) => {
+  face(s, e);
+  e.vx = 0;
+  if (e.state === 'move' && e.cooldown <= 0 && Math.abs(s.player.x - e.x) < 380 && inView(s, e))
+    telegraph(s, e);
+  else if (e.state === 'telegraph' && e.timer <= 0) {
+    spawnBullet(s, 'enemy', {
+      shot: 'token',
+      x: e.x + e.facing * 8,
+      y: centerY(e),
+      vx: e.facing * 95,
+      vy: -40,
+      gravity: 260,
+      radius: 4,
+      bounces: 3,
+      life: 5,
+    });
+    recover(e, 0.4, randomRange(s, 2.4, 3.2));
+  } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+};
+
+/** Raquetilongo: buzzes over the player's head, sparks, and snaps a short zap straight down. */
+const zapper: Ai = (s, e, dt) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  e.y += (e.a + Math.sin(s.time * 6 + e.id) * 3 - e.y) * Math.min(1, dt * 4);
+  if (e.state === 'move') {
+    face(s, e);
+    steer(e, s.player.x + ((e.id % 3) - 1) * 16, spec.speed);
+    if (Math.abs(s.player.x - e.x) < 28 && e.cooldown <= 0) telegraph(s, e, 0.45);
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    spawnBullet(s, 'enemy', { shot: 'zap', x: e.x, y: e.y + 2, vy: 280, radius: 4, halfH: 7, life: 0.32 });
+    recover(e, 0.4, randomRange(s, 1.7, 2.5));
+  } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+};
+
+/** Conelango: scurries in, then tucks under its cone (half damage) when you get close or shoot it. */
+const coneTuck: Ai = (s, e) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  if (e.state === 'move') {
+    face(s, e);
+    e.vx = e.facing * spec.speed;
+    if (e.cooldown <= 0 && (Math.abs(s.player.x - e.x) < 110 || e.hitFlash > 0)) {
+      e.state = 'attack';
+      e.timer = 1.8;
+      e.armored = true;
+      e.vx = 0;
+    }
+  } else if (e.state === 'attack') {
+    e.vx = 0;
+    if (e.timer <= 0) {
+      e.armored = false;
+      recover(e, 0.25, 1.4);
+    }
+  } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+};
+
+/**
+ * The stealth burrowers' shared lurk: hidden until the player comes within `reach` (or it lurks too long), then
+ * a spark telegraph underground. `relocate` slides the ambush in beside the player first.
+ */
+function lurk(s: GameState, e: Enemy, dt: number, reach: number, relocate: boolean): void {
+  const adx = Math.abs(s.player.x - e.x);
+  e.vx = 0;
+  // On screen it never outwaits a player who keeps their distance.
+  e.tx = inView(s, e) ? e.tx + dt : 0;
+  if ((adx >= reach && e.tx <= LURK_LIMIT) || e.cooldown > 0) return;
+  const [lo, hi] = viewEdges(s, LOCK_MARGIN + e.w);
+  if (relocate && adx >= reach) {
+    const side = random(s) < 0.5 ? -1 : 1;
+    const x = s.player.x + side * randomRange(s, 60, 85);
+    e.x = Math.max(lo, Math.min(hi, x < lo || x > hi ? s.player.x - side * 70 : x));
+  } else e.x = Math.max(lo, Math.min(hi, e.x));
+  e.tx = 0;
+  e.state = 'telegraph';
+  e.timer = TELEGRAPH;
+  emit(s, { type: 'telegraph', x: e.x, y: FLOOR_Y - 4 });
+}
+
+/** Ratoeirão: pops out of its grate, lobs an armed snap-trap where you stand and ducks back under. */
+const trapper: Ai = (s, e, dt) => {
+  if (e.state === 'hidden') lurk(s, e, dt, 170, false);
+  else if (e.state === 'telegraph' && e.timer <= 0) {
+    face(s, e);
+    e.state = 'attack';
+    e.timer = 1.3;
+    lobAt(s, 'snap_trap', e.x, centerY(e), s.player.x, 0.75);
+  } else if (e.state === 'attack' && e.timer <= 0) {
+    e.state = 'hidden';
+    e.cooldown = 1.6;
+  }
+};
+
+/** Ouriço-Ametista: hangs as a crystal, drops curled (half damage) and rolls, then uncurls to bump. */
+const crystalDrop: Ai = (s, e, dt) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  const adx = Math.abs(s.player.x - e.x);
+  if (e.b === 0) {
+    e.vx = 0;
+    e.tx = s.locked ? e.tx + dt : 0;
+    if (e.state === 'move' && (adx < 90 || e.tx > 3)) telegraph(s, e);
+    else if (e.state === 'telegraph' && e.timer <= 0) {
+      e.b = 1;
+      e.vy = 0;
+      e.armored = true;
+      e.state = 'attack';
+      e.timer = 99;
+    }
+    return;
+  }
+  const grounded = fall(e, dt);
+  if (!grounded) return;
+  if (e.state === 'attack') {
+    // Curled up and rolling: lands from the drop (timer 99) or from a roll.
+    if (e.timer > 50) {
+      face(s, e);
+      e.timer = 1.0;
+    }
+    e.vx = e.facing * 110;
+    if (e.timer <= 0) {
+      e.armored = false;
+      recover(e, 0.4, 2.2);
+    }
+  } else if (e.state === 'move') {
+    face(s, e);
+    e.vx = e.facing * spec.speed;
+    if (adx < 150 && e.cooldown <= 0) telegraph(s, e, 0.4);
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    face(s, e);
+    e.armored = true;
+    e.state = 'attack';
+    e.timer = 0.9;
+  } else if (e.state === 'recover') {
+    e.vx = 0;
+    if (e.timer <= 0) e.state = 'move';
+  }
+};
+
+/** Arara-Pipa: sways high in a sine wave and throws a kite spool that dips to you and whips back up. */
+const kite: Ai = (s, e) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  const dx = s.player.x - e.x;
+  e.y = e.a + Math.sin(s.time * 2.2 + e.id) * 14;
+  if (e.state === 'move') {
+    face(s, e);
+    steer(e, s.player.x - e.facing * 100, spec.speed);
+    if (e.cooldown <= 0 && Math.abs(dx) < 220 && inView(s, e)) telegraph(s, e, 0.4);
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    // A negative gravity curve: the spool bottoms out at the player's chest after `dip` s, then climbs away.
+    const dip = 0.7;
+    const depth = Math.max(30, playerCenterY() - centerY(e));
+    const lift = (2 * depth) / (dip * dip);
+    spawnBullet(s, 'enemy', {
+      shot: 'spool',
+      x: e.x,
+      y: centerY(e),
+      vx: Math.max(-170, Math.min(170, dx / dip)),
+      vy: lift * dip,
+      gravity: -lift,
+      radius: 5,
+      life: dip * 2.2,
+    });
+    recover(e, 0.3, randomRange(s, 2.4, 3));
+  } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+};
+
+/** Escorpião-Alicate: bursts out of the scrap beside you and snaps a spring stinger that yanks you in. */
+const stinger: Ai = (s, e, dt) => {
+  if (e.state === 'hidden') lurk(s, e, dt, 140, true);
+  else if (e.state === 'telegraph' && e.timer <= 0) {
+    face(s, e);
+    e.state = 'attack';
+    e.timer = 1.3;
+    spawnBullet(s, 'enemy', {
+      shot: 'stinger',
+      x: e.x + e.facing * 10,
+      y: FLOOR_Y - 16,
+      vx: e.facing * 280,
+      radius: 5,
+      life: 0.5,
+      push: -e.facing * 230,
+    });
+  } else if (e.state === 'attack' && e.timer <= 0) {
+    e.state = 'hidden';
+    e.cooldown = 1.8;
+  }
+};
+
+/** The most hurt mutant in view (else the nearest), for Tintajura's healing paint. */
+function paintTarget(s: GameState, e: Enemy): number {
+  let best: Enemy | null = null;
+  let need = 0;
+  for (const o of s.enemies) {
+    if (!o.active || o.boss || o === e || o.state === 'hidden' || !inView(s, o, 0)) continue;
+    const missing = o.maxHp - o.hp;
+    if (!best || missing > need || (missing === need && Math.abs(o.x - e.x) < Math.abs(best.x - e.x))) {
+      best = o;
+      need = missing;
+    }
+  }
+  return best ? best.x : e.x;
+}
+
+/** Tintajura: hangs back and splashes a pulsing paint puddle that heals the mutants standing in it. */
+const painter: Ai = (s, e) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  const adx = Math.abs(s.player.x - e.x);
+  if (e.state === 'move') {
+    face(s, e);
+    e.vx = adx > 210 ? e.facing * spec.speed : adx < 140 ? -e.facing * spec.speed : 0;
+    if (e.cooldown <= 0 && inView(s, e)) telegraph(s, e, 0.6);
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    lobAt(s, 'paint', e.x, centerY(e) - 6, paintTarget(s, e), 0.8);
+    recover(e, 0.4, randomRange(s, 3, 3.6));
+  } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+};
+
+/** Coruja-TV: flashes static, blinks to the high perch away from you, then fires a slow static wave. */
+const staticOwl: Ai = (s, e) => {
+  face(s, e);
+  e.vx = 0;
+  if (e.state === 'move' && e.cooldown <= 0 && inView(s, e)) telegraph(s, e, 0.7);
+  else if (e.state === 'telegraph' && e.timer <= 0) {
+    const [left, right] = viewEdges(s, 60);
+    e.x = Math.abs(s.player.x - left) > Math.abs(s.player.x - right) ? left : right;
+    face(s, e);
+    emit(s, { type: 'telegraph', x: e.x, y: centerY(e) });
+    e.state = 'attack';
+    e.timer = 0.35;
+  } else if (e.state === 'attack' && e.timer <= 0) {
+    const dx = s.player.x - e.x;
+    const dy = playerCenterY() - centerY(e);
+    const len = Math.hypot(dx, dy) || 1;
+    spawnBullet(s, 'enemy', {
+      shot: 'static',
+      x: e.x,
+      y: centerY(e),
+      vx: (dx / len) * 100,
+      vy: (dy / len) * 100,
+      radius: 7,
+      life: 5,
+    });
+    recover(e, 0.3, randomRange(s, 2.4, 3));
+  } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+};
+
+/** Ema-Semáforo's light cycle (seconds): green hastes nearby mutants, yellow chimes, red shocks its feet. */
+const GREEN_TIME = 2.6;
+const YELLOW_TIME = 0.6;
+const RED_TIME = 0.8;
+
+const trafficLight: Ai = (s, e, dt) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  const adx = Math.abs(s.player.x - e.x);
+  if (e.state === 'move') {
+    face(s, e);
+    e.vx = adx > 80 ? e.facing * spec.speed : 0;
+    if (e.cooldown <= 0) {
+      // Green: every half second, a speed boost to the mutants around it.
+      e.tx -= dt;
+      if (e.tx <= 0) {
+        e.tx = 0.5;
+        for (const o of s.enemies)
+          if (o.active && !o.boss && o !== e && Math.abs(o.x - e.x) < 140) o.haste = Math.max(o.haste, 0.6);
+      }
+      if (e.timer <= 0) telegraph(s, e, YELLOW_TIME);
+    } else e.timer = GREEN_TIME;
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    addZone(s, 'shock_ring', e.x - 60, 120, FLOOR_Y - 14, 14, 0, 0.35);
+    e.state = 'attack';
+    e.timer = RED_TIME;
+  } else if (e.state === 'attack' && e.timer <= 0) {
+    e.state = 'move';
+    e.timer = GREEN_TIME;
+  }
+};
+
+/** Tuiuiú-Cano: pumps its pipe neck and lobs 2–3 foam bombs that bounce once across the lane, then burst. */
+const pipeMortar: Ai = (s, e) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  const adx = Math.abs(s.player.x - e.x);
+  if (e.state === 'move') {
+    face(s, e);
+    e.vx = adx > 260 ? e.facing * spec.speed : adx < 150 ? -e.facing * spec.speed : 0;
+    if (e.cooldown <= 0 && adx < 360 && inView(s, e)) telegraph(s, e, 0.6);
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    const offsets = random(s) < 0.5 ? [-24, 24] : [-36, 0, 36];
+    offsets.forEach((off, i) => {
+      const b = lobAt(s, 'foam', e.x + e.facing * 6, e.y - e.h + 6, s.player.x + off, 0.95 + i * 0.12);
+      b.bounces = 1;
+      b.radius = 6;
+    });
+    recover(e, 0.6, randomRange(s, 3.2, 3.8));
+  } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+};
+
+/** Torre-Macaco: alternates lightning onto the floor (with safe gaps between bolts) and the troop's tossed nuts. */
+const lightningTower: Ai = (s, e) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  const adx = Math.abs(s.player.x - e.x);
+  if (e.state === 'move') {
+    face(s, e);
+    e.vx = adx > 160 ? e.facing * spec.speed : 0;
+    if (e.cooldown <= 0 && inView(s, e)) telegraph(s, e, e.b === 0 ? 0.3 : 0.4);
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    if (e.b === 0) {
+      const [lo, hi] = viewEdges(s, 20);
+      for (const off of [-95, 0, 95]) {
+        const x = Math.max(lo, Math.min(hi, s.player.x + off));
+        addZone(s, 'lightning', x - 13, 26, -90, FLOOR_Y + 90, 0.9, 0.25);
+      }
+      recover(e, 1.2, randomRange(s, 2.6, 3.2));
+    } else {
+      [-25, 0, 25].forEach((off, i) => {
+        lobAt(s, 'nut', e.x, e.y - e.h * 0.8, s.player.x + off, 0.8 + i * 0.15);
+      });
+      recover(e, 0.5, randomRange(s, 2, 2.6));
+    }
+    e.b = e.b === 0 ? 1 : 0;
+  } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+};
+
+/** Quati-Rodo: shuffles in, drops onto its squeegee and slides ~40 px, leaving a slippery soap streak. */
+const squeegee: Ai = (s, e) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  if (e.state === 'move') {
+    face(s, e);
+    e.vx = e.facing * spec.speed;
+    if (Math.abs(s.player.x - e.x) < 70 && e.cooldown <= 0) telegraph(s, e, 0.35);
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    face(s, e);
+    e.state = 'attack';
+    e.timer = 0.22;
+    e.tx = e.x;
+    e.vx = e.facing * 190;
+  } else if (e.state === 'attack' && e.timer <= 0) {
+    const x0 = Math.min(e.tx, e.x);
+    addZone(s, 'soap', x0, Math.abs(e.x - e.tx) + 6, FLOOR_Y - 4, 4, 0, 1.5);
+    e.vx = 0;
+    recover(e, 0.4, 1.6);
+  } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+};
+
+/** Beija-Peteca: hovers over you to lock on, spikes straight down, and bounces back up in a V if it misses. */
+const shuttleDive: Ai = (s, e, dt) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  if (e.state === 'move') {
+    face(s, e);
+    steer(e, s.player.x + ((e.id % 3) - 1) * 14, spec.speed, 3);
+    e.y += (e.a + Math.sin(s.time * 8 + e.id) * 3 - e.y) * Math.min(1, dt * 3);
+    if (Math.abs(s.player.x - e.x) < 22 && e.cooldown <= 0) telegraph(s, e, 0.4);
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    e.state = 'attack';
+    e.timer = 1.2;
+    e.vx = 0;
+    e.vy = 330;
+  } else if (e.state === 'attack') {
+    e.y += e.vy * dt;
+    if (e.y >= FLOOR_Y - 2 || e.timer <= 0) {
+      e.y = Math.min(e.y, FLOOR_Y - 2);
+      e.vy = -250;
+      e.vx = e.facing * 110;
+      recover(e, 1.0, randomRange(s, 1.4, 2));
+    }
+  } else if (e.state === 'recover') {
+    e.vx *= Math.max(0, 1 - dt * 2);
+    e.y = Math.max(e.a, e.y + e.vy * dt);
+    if (e.timer <= 0) e.state = 'move';
+  }
+};
+
+/** Pregafanhoto: small hops in, then one high hop that pinches two parallel splinters down at you from the peak. */
+const pegHopper: Ai = (s, e, dt) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  const grounded = fall(e, dt);
+  const adx = Math.abs(s.player.x - e.x);
+  if (e.state === 'move') {
+    if (!grounded) return;
+    e.vx = 0;
+    face(s, e);
+    if (adx < 240 && e.cooldown <= 0) telegraph(s, e, 0.35);
+    else if (e.timer <= 0) {
+      e.vy = -150;
+      e.vx = e.facing * spec.speed;
+      e.y -= 1;
+      e.timer = 0.85;
+    }
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    e.state = 'attack';
+    e.b = 0;
+    e.vy = -300;
+    e.vx = e.facing * spec.speed * 0.5;
+    e.y -= 1;
+  } else if (e.state === 'attack') {
+    if (e.b === 0 && e.vy >= 0) {
+      e.b = 1;
+      const angle = Math.atan2(playerCenterY() - centerY(e), s.player.x - e.x);
+      const down = Math.max(0.35, Math.min(Math.PI - 0.35, angle));
+      for (const side of [-1, 1]) {
+        spawnBullet(s, 'enemy', {
+          shot: 'splinter',
+          x: e.x - Math.sin(down) * side * 4,
+          y: centerY(e) + Math.cos(down) * side * 4,
+          vx: Math.cos(down) * 170,
+          vy: Math.sin(down) * 170,
+          radius: 3,
+          life: 2,
+        });
+      }
+    }
+    if (grounded && e.b === 1) {
+      e.vx = 0;
+      recover(e, 0.5, randomRange(s, 1.8, 2.4));
+    }
+  } else if (e.state === 'recover') {
+    e.vx = 0;
+    if (e.timer <= 0) e.state = 'move';
+  }
+};
+
+const EXPANSION_AI: Partial<Record<Behavior, Ai>> = {
+  token_perch: tokenPerch,
+  zapper,
+  cone_tuck: coneTuck,
+  trapper,
+  crystal_drop: crystalDrop,
+  kite,
+  stinger,
+  painter,
+  static_owl: staticOwl,
+  traffic_light: trafficLight,
+  pipe_mortar: pipeMortar,
+  lightning_tower: lightningTower,
+  squeegee,
+  shuttle_dive: shuttleDive,
+  peg_hopper: pegHopper,
+};

@@ -58,6 +58,17 @@ export const SHOT_DAMAGE: Record<EnemyShotKind, number> = {
   goo: moveDamage('goo_burst'),
   energy_wave: moveDamage('energy_wave'),
   capsule: moveDamage('capsules'),
+  token: attackOf('pomborelhao'),
+  zap: attackOf('raquetilongo'),
+  snap_trap: 0,
+  quill: attackOf('ouricoametista'),
+  spool: attackOf('ararapipa'),
+  stinger: attackOf('escorpiaoalicate'),
+  paint: 0,
+  static: attackOf('corujatv'),
+  foam: attackOf('tuiuiucano'),
+  nut: 1,
+  splinter: attackOf('pregafanhoto'),
 };
 
 /** A hazard's default damage, from whoever leaves it (spawners may override, e.g. a boss's sludge puddle). */
@@ -72,6 +83,11 @@ export const ZONE_DAMAGE: Record<ZoneKind, number> = {
   rock: moveDamage('rocks'),
   saw: moveDamage('saw'),
   pillar: moveDamage('pillars'),
+  snap_trap: attackOf('ratoeirao'),
+  soap: 0,
+  paint: 0,
+  shock_ring: attackOf('emasemaforo'),
+  lightning: attackOf('torremacaco'),
 };
 
 /** Touching an enemy: a mutant's attack, or a boss's body attack while it plays (else a light bump). */

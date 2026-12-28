@@ -38,6 +38,9 @@ const GIB_COLORS: [RegExp, string][] = [
   [/screw|wire|spring|hubcap|blade|bristle|metal|spark|wheel|grate|chain|bolt/, '#94a3b8'],
   [/terracotta|shard|clay|brick/, '#c2410c'],
   [/fur|claw|hair|straw/, '#a16207'],
+  [/glass|lens|crystal/, '#c4b5fd'],
+  [/wood|splinter|peg|handle|spool|lid/, '#b45309'],
+  [/token|brass|aluminum|strut|insulator|pvc/, '#cbd5e1'],
 ];
 
 function gibColor(kind: string, goo: string): string {

@@ -164,6 +164,66 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
       combo: 'Satellite dish + harpy eagle',
       role: 'Laser diver. Locks a red line on you, then dives along it.',
     },
+    pomborelhao: {
+      combo: 'Payphone + pigeon',
+      role: 'Sidewalk sniper. Rises on a low post, rings and spits a slow bouncing phone token.',
+    },
+    raquetilongo: {
+      combo: 'Bug-zapper racket + mosquito',
+      role: 'Buzzing swarm. Hovers at head height, sparks, then snaps a short zap straight down.',
+    },
+    conelango: {
+      combo: 'Traffic cone + lizard',
+      role: 'Scurrying tank. Darts in, then tucks under its cone to halve your damage.',
+    },
+    ratoeirao: {
+      combo: 'Mousetrap + sewer rat',
+      role: 'Trap layer. Pops out of a grate, lobs a snap-trap that slows and stings, and ducks back under.',
+    },
+    ouricoametista: {
+      combo: 'Amethyst geode + porcupine',
+      role: 'Ceiling ambush. Hangs as a crystal, drops curled up (half damage while tucked) and bursts quills when it dies.',
+    },
+    ararapipa: {
+      combo: 'Kite + hyacinth macaw',
+      role: 'Glider. Sways high in a sine wave and throws a kite spool that dips down and whips back up.',
+    },
+    escorpiaoalicate: {
+      combo: 'Pliers + yellow scorpion',
+      role: 'Ambusher. Bursts out of the scrap and snaps a spring stinger that yanks you toward it.',
+    },
+    tintajura: {
+      combo: 'Paint can + queen ant',
+      role: 'Medic. Hangs back and splashes a paint puddle that heals every mutant standing in it.',
+    },
+    corujatv: {
+      combo: 'CRT TV + owl',
+      role: 'Elite sniper. Flashes static, blinks between high perches and fires a slow static wave that slows you.',
+    },
+    emasemaforo: {
+      combo: 'Traffic light + rhea',
+      role: 'Tall elite. Green light hastes nearby mutants, yellow chimes a warning, red blasts a shock ring at its feet.',
+    },
+    tuiuiucano: {
+      combo: 'PVC pipes + jabiru stork',
+      role: 'Tall elite. Pumps its pipe neck and lobs foam bombs that bounce once, then burst.',
+    },
+    torremacaco: {
+      combo: 'Power pylon + capuchin troop',
+      role: 'Tall elite. Calls lightning onto the floor (mind the gaps) while monkeys toss nuts; its sparking top takes double damage.',
+    },
+    quatirodo: {
+      combo: 'Squeegee + coati',
+      role: 'Swarm. Shuffles in, then slides forward on its squeegee leaving a slippery soap streak.',
+    },
+    beijapeteca: {
+      combo: 'Shuttlecock + hummingbird',
+      role: 'Swarm. Hovers to lock on, then spikes straight down and bounces back up if it misses.',
+    },
+    pregafanhoto: {
+      combo: 'Clothespin + grasshopper',
+      role: 'Swarm. Takes a high hop and pinches two splinters down at you from the top.',
+    },
     boi_boteco: {
       combo: 'Bar counter + Nelore bull',
       role: 'Tiled counter torso with draft-tap horns. Stampedes across the lane and shakes loose Chairmosets as backup.',
@@ -274,6 +334,66 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
       combo: 'Antena parabólica + gavião-real',
       role: 'Mergulho laser. Mira uma linha vermelha em você e mergulha nela.',
     },
+    pomborelhao: {
+      combo: 'Orelhão + pombo',
+      role: 'Atirador de calçada. Sobe num poste baixo, toca e cospe uma ficha lenta que quica.',
+    },
+    raquetilongo: {
+      combo: 'Raquete elétrica + pernilongo',
+      role: 'Enxame zumbidor. Paira na altura da cabeça, solta faísca e dá um choque curto para baixo.',
+    },
+    conelango: {
+      combo: 'Cone de trânsito + calango',
+      role: 'Tanque ligeiro. Corre na frente e se esconde no cone para levar metade do dano.',
+    },
+    ratoeirao: {
+      combo: 'Ratoeira + ratazana',
+      role: 'Armadilheiro. Sai do bueiro, joga uma ratoeira armada que prende e machuca, e volta para baixo.',
+    },
+    ouricoametista: {
+      combo: 'Drusa de ametista + ouriço-cacheiro',
+      role: 'Emboscada no teto. Fica pendurado como cristal, cai enrolado (meio dano assim) e solta espinhos ao morrer.',
+    },
+    ararapipa: {
+      combo: 'Pipa + arara-azul',
+      role: 'Planador. Ondula lá no alto e joga uma carretilha que desce e volta como bumerangue.',
+    },
+    escorpiaoalicate: {
+      combo: 'Alicate + escorpião-amarelo',
+      role: 'Emboscador. Sai da sucata e dispara um ferrão de mola que puxa você para perto.',
+    },
+    tintajura: {
+      combo: 'Lata de tinta + tanajura',
+      role: 'Curandeira. Fica atrás e joga uma poça de tinta que cura os mutantes em cima dela.',
+    },
+    corujatv: {
+      combo: 'TV de tubo + coruja',
+      role: 'Elite atiradora. Chia estática, pisca entre poleiros altos e solta uma onda de estática que deixa você lento.',
+    },
+    emasemaforo: {
+      combo: 'Semáforo + ema',
+      role: 'Elite alta. Verde acelera os mutantes por perto, amarelo avisa com um sino, vermelho solta um anel de choque.',
+    },
+    tuiuiucano: {
+      combo: 'Cano de PVC + tuiuiú',
+      role: 'Elite alta. Bombeia o pescoço de cano e joga bombas de espuma que quicam uma vez e estouram.',
+    },
+    torremacaco: {
+      combo: 'Torre de transmissão + macacos-prego',
+      role: 'Elite alta. Chama raios no chão (fique nas brechas) enquanto os macacos jogam porcas; o topo faiscante leva dano dobrado.',
+    },
+    quatirodo: {
+      combo: 'Rodo + quati',
+      role: 'Enxame. Se arrasta e desliza no rodo deixando um rastro de sabão que escorrega.',
+    },
+    beijapeteca: {
+      combo: 'Peteca + beija-flor',
+      role: 'Enxame. Paira para mirar e cai reto como uma peteca, quicando de volta se errar.',
+    },
+    pregafanhoto: {
+      combo: 'Pregador de roupa + gafanhoto',
+      role: 'Enxame. Dá um pulo alto e belisca duas lascas para baixo lá do topo.',
+    },
     boi_boteco: {
       combo: 'Balcão de boteco + boi nelore',
       role: 'Tronco de balcão azulejado e chopeiras no lugar dos chifres. Dispara pela pista e solta Micadeiras de reforço.',
@@ -340,6 +460,21 @@ const FOE_NAMES_EN: Record<Foe, string> = {
   fogaoonca: 'Stoveguar',
   jacarecaixa: 'Tankgator',
   antenagaviao: 'Dishhawk',
+  pomborelhao: 'Payphigeon',
+  raquetilongo: 'Zapsquito',
+  conelango: 'Conezard',
+  ratoeirao: 'Snaprat',
+  ouricoametista: 'Crystalpine',
+  ararapipa: 'Kitecaw',
+  escorpiaoalicate: 'Plierpion',
+  tintajura: 'Paintant',
+  corujatv: 'Owlevision',
+  emasemaforo: 'Stoplight Rhea',
+  tuiuiucano: 'Pipestork',
+  torremacaco: 'Pylonkey',
+  quatirodo: 'Squeegoati',
+  beijapeteca: 'Shuttlehum',
+  pregafanhoto: 'Pegshopper',
   boi_boteco: 'Pub-Bull',
   mega_carrinhao: 'Mega-Carthog',
   kombi_gamba: 'Vanpossum',

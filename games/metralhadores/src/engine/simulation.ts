@@ -35,6 +35,7 @@ import {
   OVERCHARGE_RATE,
   PLAYER_SPEED,
   RESCUE_TIME,
+  SLOW_MULT,
   START_BOMBS,
   TONIC_AT,
   TONIC_CHECKPOINTS,
@@ -71,6 +72,7 @@ import {
   spawnBullet,
   spawnCrate,
   spawnEnemy,
+  submerged,
   touchesPlayer,
 } from './world';
 
@@ -104,6 +106,7 @@ export function createPlayer(characterId: GameConfig['characterId'], tonic = 0):
     shotCount: 0,
     targetId: 0,
     push: 0,
+    slow: 0,
     moving: false,
     animTime: 0,
   };
@@ -502,6 +505,7 @@ function updatePlayer(s: GameState, input: InputState, dt: number): void {
   p.dashIframes = Math.max(0, p.dashIframes - dt);
   p.dashCooldown = Math.max(0, p.dashCooldown - dt);
   p.overcharge = Math.max(0, p.overcharge - dt);
+  p.slow = Math.max(0, p.slow - dt);
   const move = Math.sign(input.moveX);
   if (input.dashPressed && p.dashCooldown <= 0 && p.dashTime <= 0) {
     p.dashDir = move !== 0 ? (move as 1 | -1) : p.facing;
@@ -513,7 +517,8 @@ function updatePlayer(s: GameState, input: InputState, dt: number): void {
   }
   if (input.bombPressed) detonateBomb(s);
   if (move !== 0 && p.dashTime <= 0) p.facing = move as 1 | -1;
-  p.vx = p.dashTime > 0 ? p.dashDir * DASH_SPEED : move * PLAYER_SPEED * w.moveSpeedMult;
+  const slowed = p.slow > 0 ? SLOW_MULT : 1;
+  p.vx = p.dashTime > 0 ? p.dashDir * DASH_SPEED : move * PLAYER_SPEED * w.moveSpeedMult * slowed;
   p.moving = p.vx !== 0;
   p.x += (p.vx + p.push) * dt;
   p.push *= Math.exp(-7 * dt);
@@ -552,8 +557,7 @@ function updateEnemies(s: GameState, dt: number): void {
       e.entered = e.x - half / 2 >= s.cameraX && e.x + half / 2 <= s.cameraX + VIEW_WIDTH;
     }
     if (!e.boss || e.hp > 0) {
-      const hidden = e.state === 'hidden' || (e.kind === 'desentupiranha' && e.state === 'telegraph');
-      if (!hidden && touchesPlayer(s, e, -2)) hurtPlayer(s, contactDamage(e));
+      if (!submerged(e) && touchesPlayer(s, e, -2)) hurtPlayer(s, contactDamage(e));
     }
   }
 }

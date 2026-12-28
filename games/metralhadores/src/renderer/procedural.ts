@@ -608,6 +608,297 @@ const MUTANTS: Record<EnemyKind, Painter> = {
     ellipse(ctx, 35, 45, 3, 3, '#111827', '');
     ellipse(ctx, 63, 45, 3, 3, '#111827', '');
   },
+  // --- Expansion mutants (expansion_spec.md §3) ---
+  // Orelhão payphone dome + pigeon, perched on its post (the post itself is drawn in the stage).
+  pomborelhao: (ctx, f, hw) => {
+    const ring = f === 2 ? 3 : 0;
+    ellipse(ctx, 50, 66, hw * 0.75, 26, '#94a3b8');
+    wings(ctx, 50, 64, hw * 1.1, f, '#64748b');
+    ctx.beginPath();
+    ctx.ellipse(50, 40, hw + ring, 34, 0, Math.PI, 0);
+    ctx.lineTo(50 + hw + ring, 52);
+    ctx.lineTo(50 - hw - ring, 52);
+    ctx.closePath();
+    ctx.fillStyle = '#2563eb';
+    ctx.fill();
+    ctx.strokeStyle = '#111827';
+    ctx.stroke();
+    box(ctx, 50 - 6, 18, 12, 18, '#e5e7eb', 2);
+    ellipse(ctx, 50 + hw * 0.5, 62, 10, 9, '#cbd5e1');
+    poly(ctx, [50 + hw * 0.5 + 8, 60, 50 + hw * 0.5 + 18, 64, 50 + hw * 0.5 + 8, 67], '#f97316');
+    eyes(ctx, 50 + hw * 0.4, 58, 4, 8, f === 2);
+    line(ctx, 46, 92, 44, 100, '#f97316', 3);
+    line(ctx, 56, 92, 58, 100, '#f97316', 3);
+    if (f === 2) ellipse(ctx, 50 + hw * 0.5 + 22, 64, 5, 5, '#ca8a04');
+  },
+  // Bug-zapper racket + mosquito: a mesh head on a long proboscis.
+  raquetilongo: (ctx, f, hw) => {
+    wings(ctx, 50, 50, hw * 1.4, f, '#e0f2fe');
+    line(ctx, 50 - hw * 0.4, 66, 50 - hw * 1.1, 96, '#1f2937', 2.5);
+    line(ctx, 50 + hw * 0.2, 66, 50 + hw * 0.6, 96, '#1f2937', 2.5);
+    ellipse(ctx, 50 - hw * 0.4, 62, hw * 0.7, 14, '#1f2937');
+    ellipse(ctx, 50 + hw * 0.35, 46, hw * 0.65, 30, '#facc15');
+    for (let i = -2; i <= 2; i++) {
+      line(ctx, 50 + hw * 0.35 + i * hw * 0.22, 20, 50 + hw * 0.35 + i * hw * 0.22, 72, '#a16207', 1.2);
+      line(
+        ctx,
+        50 + hw * 0.35 - hw * 0.55,
+        46 + i * 10,
+        50 + hw * 0.35 + hw * 0.55,
+        46 + i * 10,
+        '#a16207',
+        1.2,
+      );
+    }
+    line(ctx, 50 + hw * 0.35, 76, 50 + hw * 0.35, 98, f === 2 ? '#a3e635' : '#334155', 3);
+    eyes(ctx, 50 + hw * 0.35, 40, 6, 14, f === 2);
+    if (f === 2)
+      for (const dx of [-8, 8])
+        line(ctx, 50 + hw * 0.35 + dx, 82, 50 + hw * 0.35 + dx * 1.6, 96, '#d9f99d', 2);
+  },
+  // Traffic cone + lizard; the attack frame is tucked all the way under the cone.
+  conelango: (ctx, f, hw) => {
+    const tuck = f === 2;
+    if (!tuck) {
+      legs(ctx, 50, hw * 0.9, 86, f, '#65a30d');
+      line(ctx, 50 - hw * 0.6, 84, 50 - hw * 1.5, 94 + (f === 1 ? -4 : 0), '#65a30d', 5);
+      ellipse(ctx, 50 + hw * 0.85, 74, 12, 9, '#84cc16');
+      eyes(ctx, 50 + hw * 0.9, 70, 4, 8, false);
+    }
+    const top = tuck ? 18 : 6;
+    poly(ctx, [50, top, 50 + hw * 0.75, tuck ? 96 : 84, 50 - hw * 0.75, tuck ? 96 : 84], '#f97316');
+    for (const y of [0.4, 0.65]) {
+      const yy = top + (88 - top) * y;
+      const half = hw * 0.75 * y;
+      line(ctx, 50 - half, yy, 50 + half, yy, '#f8fafc', 5);
+    }
+    box(ctx, 50 - hw, tuck ? 92 : 82, hw * 2, 6, '#ea580c', 2);
+    if (tuck) eyes(ctx, 50 + hw * 0.3, 88, 3.5, 8, true);
+  },
+  // Mousetrap + sewer rat, half out of its cracked grate.
+  ratoeirao: (ctx, f, hw) => {
+    box(ctx, 50 - hw, 86, hw * 2, 12, '#57534e', 2);
+    for (let i = 1; i < 4; i++)
+      line(ctx, 50 - hw + (i * hw) / 2, 86, 50 - hw + (i * hw) / 2, 98, '#292524', 2);
+    ellipse(ctx, 50, 66, hw * 0.75, 26, '#78716c');
+    ellipse(ctx, 50 + hw * 0.55, 46, 18, 15, '#a8a29e');
+    ellipse(ctx, 50 + hw * 0.3, 30, 7, 8, '#fda4af');
+    ellipse(ctx, 50 + hw * 0.85, 32, 6, 7, '#fda4af');
+    ellipse(ctx, 50 + hw * 0.55 + 18, 50, 3, 3, '#111827', '');
+    eyes(ctx, 50 + hw * 0.55, 42, 4.5, 10, f === 2);
+    box(ctx, 50 - hw * 0.9, 54, hw * 1.0, 18, '#d6a76c', 2);
+    line(ctx, 50 - hw * 0.9, 63, 50 + hw * 0.1, 63, '#94a3b8', 2.5);
+    line(ctx, 50 - hw * 0.4, f === 2 ? 40 : 54, 50 - hw * 0.4, 63, '#94a3b8', 2.5);
+  },
+  // Amethyst geode + porcupine: a crystal-quilled ball; the attack frame is curled up tight.
+  ouricoametista: (ctx, f, hw) => {
+    const curled = f === 2;
+    if (!curled) legs(ctx, 50, hw * 0.8, 86, f, '#4c1d95');
+    const cy = curled ? 60 : 56;
+    const r = curled ? hw * 0.95 : hw;
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI + (i / 8) * Math.PI;
+      poly(
+        ctx,
+        [
+          50 + Math.cos(a - 0.15) * r * 0.8,
+          cy + Math.sin(a - 0.15) * 36,
+          50 + Math.cos(a) * (r + 14),
+          cy + Math.sin(a) * 52,
+          50 + Math.cos(a + 0.15) * r * 0.8,
+          cy + Math.sin(a + 0.15) * 36,
+        ],
+        i % 2 ? '#c4b5fd' : '#a78bfa',
+      );
+    }
+    ellipse(ctx, 50, cy, r, curled ? 38 : 34, '#7c3aed');
+    if (!curled) {
+      ellipse(ctx, 50 + hw * 0.75, cy + 8, 11, 10, '#ddd6fe');
+      eyes(ctx, 50 + hw * 0.55, cy - 4, 5, 10, false);
+    } else ellipse(ctx, 50, cy, r * 0.5, 16, '#a78bfa', '');
+  },
+  // Kite + hyacinth macaw: a diamond kite body with blue wings and a long tail.
+  ararapipa: (ctx, f, hw) => {
+    line(ctx, 50 - hw * 0.4, 70, 50 - hw * 1.3, 96, '#f472b6', 2);
+    line(ctx, 50 - hw * 1.0, 84, 50 - hw * 1.2, 90, '#facc15', 3);
+    wings(ctx, 50, 50, hw * 1.3, f, '#1d4ed8');
+    poly(ctx, [50, 10, 50 + hw * 0.7, 48, 50, 86, 50 - hw * 0.7, 48], '#38bdf8');
+    line(ctx, 50, 10, 50, 86, '#0c4a6e', 1.6);
+    line(ctx, 50 - hw * 0.7, 48, 50 + hw * 0.7, 48, '#0c4a6e', 1.6);
+    ellipse(ctx, 50 + hw * 0.55, 34, 10, 9, '#2563eb');
+    poly(ctx, [50 + hw * 0.55 + 8, 30, 50 + hw * 0.55 + 18, 38, 50 + hw * 0.55 + 6, 42], '#facc15');
+    eyes(ctx, 50 + hw * 0.5, 31, 3.5, 7, f === 2);
+    if (f === 2) ellipse(ctx, 50 + hw * 0.9, 66, 7, 7, '#b45309');
+  },
+  // Pliers + yellow scorpion: plier claws up front, a coiled spring stinger over its back.
+  escorpiaoalicate: (ctx, f, hw) => {
+    for (let i = -1; i <= 1; i++) {
+      line(ctx, 50 + i * hw * 0.4, 82, 50 + i * hw * 0.5 - 8, 98, '#78350f', 3);
+      line(ctx, 50 + i * hw * 0.4, 82, 50 + i * hw * 0.5 + 8, 98, '#78350f', 3);
+    }
+    ellipse(ctx, 50, 76, hw * 0.8, 16, '#f59e0b');
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI * (1.05 + i * 0.25);
+      ellipse(ctx, 50 - hw * 0.45 + Math.cos(a) * 18, 60 + Math.sin(a) * 26, 6, 6, '#fbbf24');
+    }
+    line(ctx, 50 - hw * 0.25, 30, 50 + hw * 0.05, f === 2 ? 22 : 36, '#94a3b8', 3);
+    const claw = f === 2 ? 10 : 4;
+    line(ctx, 50 + hw * 0.6, 74, 50 + hw * 1.3, 66 - claw, '#ef4444', 5);
+    line(ctx, 50 + hw * 0.6, 78, 50 + hw * 1.3, 82 + claw, '#ef4444', 5);
+    line(ctx, 50 + hw * 1.3, 66 - claw, 50 + hw * 1.55, 72, '#94a3b8', 3);
+    line(ctx, 50 + hw * 1.3, 82 + claw, 50 + hw * 1.55, 76, '#94a3b8', 3);
+    eyes(ctx, 50 + hw * 0.45, 70, 3.5, 8, f === 2);
+  },
+  // Paint can + queen ant: the can is its abdomen, dripping magenta.
+  tintajura: (ctx, f, hw) => {
+    for (let i = -1; i <= 1; i++)
+      line(ctx, 50 + i * hw * 0.35, 70, 50 + i * hw * 0.6 + (f === 1 ? 4 : -4), 98, '#111827', 2.5);
+    box(ctx, 50 - hw, 42, hw * 1.05, 44, '#cbd5e1', 4);
+    box(ctx, 50 - hw, 42, hw * 1.05, 10, '#ec4899', 3);
+    for (let i = 0; i < 3; i++) ellipse(ctx, 50 - hw + 6 + i * 9, 56 + i * 6, 2.5, 4, '#ec4899', '');
+    ellipse(ctx, 50 + hw * 0.25, 60, 9, 10, '#7f1d1d');
+    ellipse(ctx, 50 + hw * 0.7, 44, 12, 11, '#991b1b');
+    line(ctx, 50 + hw * 0.6, 34, 50 + hw * 0.4, 16, '#111827', 2);
+    line(ctx, 50 + hw * 0.8, 34, 50 + hw * 1.1, 16, '#111827', 2);
+    eyes(ctx, 50 + hw * 0.75, 42, 3.5, 8, f === 2);
+    if (f === 2) ellipse(ctx, 50 + hw * 1.2, 30, 6, 5, '#f472b6', '');
+  },
+  // CRT TV + owl: the screen is its face, ear tufts are the antennas.
+  corujatv: (ctx, f, hw) => {
+    line(ctx, 50 - hw * 0.4, 20, 50 - hw * 0.9, 0, '#cbd5e1', 2.5);
+    line(ctx, 50 + hw * 0.4, 20, 50 + hw * 0.9, 0, '#cbd5e1', 2.5);
+    wings(ctx, 50, 60, hw * 1.05, f, '#6d28d9');
+    box(ctx, 50 - hw, 18, hw * 2, 64, '#4c1d95', 10);
+    box(ctx, 50 - hw * 0.78, 26, hw * 1.56, 44, f === 2 ? '#e0e7ff' : '#1e1b4b', 8);
+    if (f === 2)
+      for (let i = 0; i < 6; i++)
+        line(ctx, 50 - hw * 0.7, 30 + i * 7, 50 + hw * 0.7, 30 + i * 7, '#a5b4fc', 1.4);
+    else {
+      ellipse(ctx, 50 - hw * 0.35, 46, 9, 9, '#facc15');
+      ellipse(ctx, 50 + hw * 0.35, 46, 9, 9, '#facc15');
+      ellipse(ctx, 50 - hw * 0.3, 47, 4, 4, '#111827', '');
+      ellipse(ctx, 50 + hw * 0.4, 47, 4, 4, '#111827', '');
+    }
+    poly(ctx, [50 - 4, 58, 50 + 4, 58, 50, 66], '#f59e0b');
+    line(ctx, 50 - 8, 82, 50 - 10, 98, '#f59e0b', 3);
+    line(ctx, 50 + 8, 82, 50 + 10, 98, '#f59e0b', 3);
+  },
+  // Traffic light + rhea: a tall neck carrying the three-lamp head. In play the lit lamp follows its cycle.
+  emasemaforo: (ctx, f, hw) => {
+    legs(ctx, 50, hw * 0.6, 70, f, '#a16207');
+    ellipse(ctx, 50, 62, hw * 1.15, 14, '#a8a29e');
+    for (let i = 0; i < 4; i++)
+      line(ctx, 50 - hw * 1.1, 58 + i * 3, 50 - hw * 1.7, 64 + i * 4, '#78716c', 2.5);
+    line(ctx, 50 + hw * 0.2, 54, 50 + hw * 0.3, 34, '#d6d3d1', 6);
+    box(ctx, 50 + hw * 0.3 - 9, 2, 18, 34, '#1f2937', 4);
+    ellipse(ctx, 50 + hw * 0.3, 9, 4.5, 4.5, f === 2 ? '#ef4444' : '#7f1d1d');
+    ellipse(ctx, 50 + hw * 0.3, 19, 4.5, 4.5, f === 2 ? '#78350f' : '#a16207');
+    ellipse(ctx, 50 + hw * 0.3, 29, 4.5, 4.5, f === 2 ? '#14532d' : '#22c55e');
+    poly(ctx, [50 + hw * 0.3 + 9, 14, 50 + hw * 0.3 + 18, 18, 50 + hw * 0.3 + 9, 22], '#facc15');
+  },
+  // Stacked PVC pipes + jabiru stork: pipe-segment neck, red collar, black beak.
+  tuiuiucano: (ctx, f, hw) => {
+    const pump = f === 2 ? -4 : 0;
+    line(ctx, 50 - 5, 70, 50 - 6, 98, '#111827', 3);
+    line(ctx, 50 + 5, 70, 50 + 6, 98, '#111827', 3);
+    ellipse(ctx, 50, 64, hw * 1.05, 14, '#f8fafc');
+    poly(ctx, [50 - hw * 1.05, 62, 50 - hw * 1.6, 70, 50 - hw * 0.6, 74], '#111827');
+    for (let i = 0; i < 4; i++)
+      box(ctx, 50 + hw * 0.1 - 6, 50 - i * 10 + pump * (i / 3), 12, 10, i % 2 ? '#e2e8f0' : '#cbd5e1', 2);
+    box(ctx, 50 + hw * 0.1 - 7, 48, 14, 6, '#dc2626', 2);
+    ellipse(ctx, 50 + hw * 0.1, 12 + pump, 8, 7, '#111827');
+    poly(
+      ctx,
+      [50 + hw * 0.1 + 4, 10 + pump, 50 + hw * 0.1 + 24, 16 + pump, 50 + hw * 0.1 + 4, 18 + pump],
+      '#1f2937',
+    );
+    ellipse(ctx, 50 + hw * 0.1 + 2, 10 + pump, 2, 2, '#fff', '');
+    if (f === 2) ellipse(ctx, 50 + hw * 0.1 + 26, 16 + pump, 5, 4, '#5eead4', '');
+  },
+  // Transmission pylon + capuchin troop: a lattice tower, sparking insulators on top, monkeys clinging on.
+  torremacaco: (ctx, f, hw) => {
+    const sway = f === 1 ? 2 : f === 0 ? -2 : 0;
+    line(ctx, 50 - hw * 0.9, 98, 50 - hw * 0.25, 14, '#64748b', 3);
+    line(ctx, 50 + hw * 0.9, 98, 50 + hw * 0.25, 14, '#64748b', 3);
+    for (let i = 0; i < 6; i++) {
+      const y1 = 98 - i * 14;
+      const y2 = y1 - 14;
+      const w1 = hw * (0.9 - i * 0.11);
+      const w2 = hw * (0.9 - (i + 1) * 0.11);
+      line(ctx, 50 - w1, y1, 50 + w2, y2, '#94a3b8', 1.6);
+      line(ctx, 50 + w1, y1, 50 - w2, y2, '#94a3b8', 1.6);
+    }
+    line(ctx, 50 - hw * 1.1, 22, 50 + hw * 1.1, 22, '#475569', 3);
+    for (const dx of [-hw * 1.0, 0, hw * 1.0]) {
+      ellipse(ctx, 50 + dx, 28, 3, 5, '#f1f5f9');
+      if (f === 2) ellipse(ctx, 50 + dx, 32, 4, 4, '#fde047', '');
+    }
+    ellipse(ctx, 50, 10, 6, 6, f === 2 ? '#fde047' : '#22d3ee');
+    for (const [mx, my] of [
+      [-0.5, 50],
+      [0.45, 70],
+      [-0.3, 84],
+    ]) {
+      ellipse(ctx, 50 + hw * mx + sway, my, 5, 5, '#78350f');
+      ellipse(ctx, 50 + hw * mx + sway + 1, my - 1, 2.6, 2.6, '#fde68a', '');
+    }
+  },
+  // Squeegee + coati: a striped tail up, the rubber squeegee blade for a snout.
+  quatirodo: (ctx, f, hw) => {
+    const slide = f === 2;
+    if (!slide) legs(ctx, 50, hw * 0.8, 80, f, '#78350f');
+    for (let i = 0; i < 4; i++)
+      line(
+        ctx,
+        50 - hw * 0.8 - i * 3,
+        64 - i * 12,
+        50 - hw * 0.8 - (i + 1) * 3,
+        64 - (i + 1) * 12,
+        i % 2 ? '#fef3c7' : '#92400e',
+        5,
+      );
+    ellipse(ctx, 50, slide ? 78 : 66, hw * 0.9, slide ? 12 : 18, '#a16207');
+    ellipse(ctx, 50 + hw * 0.6, slide ? 74 : 58, 10, 9, '#d6d3d1');
+    line(ctx, 50 + hw * 0.9, slide ? 78 : 62, 50 + hw * 1.4, slide ? 88 : 70, '#b45309', 3);
+    box(ctx, 50 + hw * 1.3, slide ? 84 : 64, 5, 14, '#111827', 1);
+    eyes(ctx, 50 + hw * 0.55, slide ? 72 : 55, 3.5, 7, slide);
+    if (slide) for (let i = 0; i < 3; i++) ellipse(ctx, 50 - hw * 0.4 - i * 9, 96, 4, 2.5, '#ccfbf1', '');
+  },
+  // Shuttlecock + hummingbird: a feathered skirt for a tail, a long needle beak.
+  beijapeteca: (ctx, f, hw) => {
+    const dive = f === 2;
+    ctx.save();
+    if (dive) {
+      ctx.translate(50, 50);
+      ctx.rotate(Math.PI / 2);
+      ctx.translate(-50, -50);
+    }
+    wings(ctx, 50, 48, hw * 1.2, f, '#14b8a6');
+    for (let i = -2; i <= 2; i++) line(ctx, 50 - hw * 0.4, 52, 50 - hw * 1.4, 52 + i * 10, '#f8fafc', 4);
+    ellipse(ctx, 50 - hw * 0.2, 52, hw * 0.45, 12, '#fb7185');
+    ellipse(ctx, 50 + hw * 0.35, 48, 11, 10, '#10b981');
+    line(ctx, 50 + hw * 0.35 + 8, 48, 50 + hw * 1.3, 50, '#111827', 2);
+    eyes(ctx, 50 + hw * 0.35, 46, 3.5, 7, dive);
+    ctx.restore();
+  },
+  // Clothespin + grasshopper: two wooden peg halves for a body, springy legs.
+  pregafanhoto: (ctx, f, hw) => {
+    const crouch = f === 1 ? 6 : 0;
+    line(ctx, 50 - hw * 0.2, 70, 50 - hw * 0.9, 50 + crouch, '#65a30d', 3.5);
+    line(ctx, 50 - hw * 0.9, 50 + crouch, 50 - hw * 0.7, 98, '#65a30d', 3.5);
+    line(ctx, 50 + hw * 0.2, 76, 50 + hw * 0.4, 98, '#65a30d', 3);
+    poly(ctx, [50 - hw, 70, 50 + hw * 0.9, 62, 50 + hw * 0.9, 72, 50 - hw, 76], '#d6a76c');
+    poly(
+      ctx,
+      [50 - hw, 80, 50 + hw * 0.9, 80 - (f === 2 ? 10 : 2), 50 + hw * 0.9, 84, 50 - hw, 84],
+      '#b45309',
+    );
+    box(ctx, 50 - hw * 0.2, 66, 10, 14, '#94a3b8', 2);
+    ellipse(ctx, 50 + hw * 0.75, 56, 11, 10, '#a3e635');
+    line(ctx, 50 + hw * 0.7, 48, 50 + hw * 0.5, 24, '#3f6212', 1.6);
+    line(ctx, 50 + hw * 0.85, 48, 50 + hw * 1.1, 24, '#3f6212', 1.6);
+    eyes(ctx, 50 + hw * 0.75, 54, 3.5, 8, f === 2);
+  },
 };
 
 // --- Mini-bosses --------------------------------------------------------------------------------------
@@ -1056,10 +1347,10 @@ function paintMonsterSheet(
   });
 }
 
-/** The walk frame mounted on a wooden (gold for mini-bosses) plaque, filling the cell (a tall plaque for tall mutants). */
+/** The walk frame mounted on a wooden (gold for mini-bosses) plaque, filling the cell (a tall cell's top square). */
 function paintTrophy(ctx: Ctx2D, kind: 'enemy' | 'boss', i: number, painter: Painter, hw: number, rows = 1) {
   const { x, y } = cellOrigin(kind, i, rows);
-  const h = 100 * rows;
+  const h = 100;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(CELL / 100, CELL / 100);
@@ -1077,7 +1368,7 @@ function paintTrophy(ctx: Ctx2D, kind: 'enemy' | 'boss', i: number, painter: Pai
   ctx.fill();
   ctx.strokeStyle = '#451a03';
   ctx.stroke();
-  const fit = Math.min(0.66 * rows, 66 / (hw * 2 + 30));
+  const fit = Math.min(0.66, 66 / (hw * 2 + 30));
   ctx.translate(50 - 50 * fit, 14);
   ctx.scale(fit, fit);
   ctx.lineWidth = 2.4;
