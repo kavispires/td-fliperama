@@ -4,12 +4,11 @@ import { ControlBadge } from '@shared/ui/controls';
 import clsx from 'clsx';
 import { Bomb, Heart, Lock, Skull } from 'lucide-react';
 import { useMemo } from 'react';
-import { BOSS_NAMES } from '../engine/bosses';
 import { CHARACTERS } from '../engine/characters';
 import { formatHearts, QUARTERS } from '../engine/damage';
 import { STAGES, stageMarkers } from '../engine/stages';
 import type { HudSnapshot } from '../engine/types';
-import { foeInfo } from '../i18n/content';
+import { foeInfo, foeName } from '../i18n/content';
 import { metralhadoresText } from '../i18n/text';
 import { foeArt } from './foes';
 import { BOMB_BINDING, DASH_BINDING } from './Menus';
@@ -122,6 +121,7 @@ function HeartGauge({ quarters }: { quarters: number }) {
 /** HP pips, bombs, score, combo, the boss bar and the flashing VAI → arrow (spec §10). */
 export function HudOverlay({ hud }: { hud: HudSnapshot | null }) {
   const t = useTranslation(metralhadoresText).hud;
+  const language = useLanguage();
   const scheme = useControls();
   if (!hud) return null;
   // Touch already has an on-screen BOMB button.
@@ -173,7 +173,7 @@ export function HudOverlay({ hud }: { hud: HudSnapshot | null }) {
       {hud.bossId && hud.bossHpRatio > 0 && (
         <div className="absolute inset-x-[18%] bottom-[3%]">
           <div className="flex items-baseline justify-between text-[0.8em]">
-            <span>{BOSS_NAMES[hud.bossId]}</span>
+            <span>{foeName(language, hud.bossId)}</span>
             {hud.bossId === 'yvolanda' && (
               <span className="text-[0.85em] text-fuchsia-300">{t.phase(hud.bossPhase)}</span>
             )}
@@ -207,7 +207,7 @@ export function BossIntroCard({ hud }: { hud: HudSnapshot | null }) {
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/45 p-[3cqw]">
       <section
         aria-live="polite"
-        aria-label={BOSS_NAMES[hud.bossId]}
+        aria-label={foeName(language, hud.bossId)}
         className="mt-boss-card flex max-h-full w-[min(92%,44rem)] items-center gap-[3cqw] overflow-hidden rounded-2xl border-2 border-rose-500/70 bg-ink-soft/95 p-[2.5cqw] text-left shadow-2xl"
       >
         <SheetCell art={foeArt(hud.bossId)} className="w-[24cqw] max-w-48 shrink-0" />
@@ -216,7 +216,7 @@ export function BossIntroCard({ hud }: { hud: HudSnapshot | null }) {
             {hud.bossId === 'yvolanda' ? t.finalBoss : t.bossIntro}
           </p>
           <h2 className="font-display text-[clamp(18px,5cqw,44px)] leading-none font-black text-white">
-            {BOSS_NAMES[hud.bossId]}
+            {foeName(language, hud.bossId)}
           </h2>
           <p className="text-[clamp(9px,1.9cqw,15px)] text-amber-200 italic">{info.combo}</p>
           <p className="text-[clamp(9px,2cqw,16px)] text-white/85">{info.role}</p>

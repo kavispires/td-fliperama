@@ -1,6 +1,8 @@
 import type { Language } from '@shared/i18n';
+import { BOSS_NAMES } from '../engine/bosses';
+import { ENEMY_NAMES } from '../engine/enemies';
 import type { Foe } from '../engine/progress';
-import type { CharacterId, StageId } from '../engine/types';
+import type { BossId, CharacterId, StageId } from '../engine/types';
 
 /**
  * Stage, gun and quirk names in both languages (spec §5 and §7), keyed by ID so a missing translation fails
@@ -119,16 +121,16 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
     },
     capiqueijo: {
       combo: 'Cheese bread + capybara',
-      role: 'Unbothered splitter. Strolls forward and pops into two bouncy Queijinhos.',
+      role: 'Unbothered splitter. Strolls forward and pops into two bouncy Cheese Puffs.',
     },
-    queijinho: { combo: 'A crumb of Capiqueijo', role: 'One-hit cheese puff that bounces straight at you.' },
+    queijinho: { combo: 'A crumb of Cheesybara', role: 'One-hit cheese puff that bounces straight at you.' },
     motomelo: {
       combo: 'Motorbike + caramelo street dog',
       role: 'Lunge rusher. Revs, then wheelies across the screen. Dash through it.',
     },
     micadeira: {
       combo: 'Plastic bar chair + marmoset',
-      role: "The Boi-Boteco's backup. Scuttles to mid range and flings bottle caps where you stand.",
+      role: "The Pub-Bull's backup. Scuttles to mid range and flings bottle caps where you stand.",
     },
     ventilobo: {
       combo: 'Standing fan + maned wolf',
@@ -164,7 +166,7 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
     },
     boi_boteco: {
       combo: 'Bar counter + Nelore bull',
-      role: 'Tiled counter torso with draft-tap horns. Stampedes across the lane and shakes loose Micadeiras as backup.',
+      role: 'Tiled counter torso with draft-tap horns. Stampedes across the lane and shakes loose Chairmosets as backup.',
     },
     mega_carrinhao: {
       combo: 'Shopping cart + boar',
@@ -176,7 +178,7 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
     },
     barata_bueiro: {
       combo: 'Cast-iron manhole cover + cockroach',
-      role: 'Hovers to fire sludge arcs, charges low and lifts its manhole shell to spill out Desentupiranhas.',
+      role: 'Hovers to fire sludge arcs, charges low and lifts its manhole shell to spill out Plungeranhas.',
     },
     lampiao_aranha: {
       combo: 'Gas lantern + tarantula',
@@ -313,4 +315,46 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
 
 export function foeInfo(language: Language, foe: Foe): FoeInfo {
   return FOES[language][foe];
+}
+
+/**
+ * English names for the mutants and bosses: the same object + animal mash-up as the Portuguese pun
+ * (`ENEMY_NAMES`, `BOSS_NAMES`), which Portuguese keeps.
+ */
+const FOE_NAMES_EN: Record<Foe, string> = {
+  piacava: 'Broomeater',
+  benjasapo: 'Toadapter',
+  chineloquero: 'Flip-Flopwing',
+  tucachuveiro: 'Showercan',
+  tatubotijao: 'Gasmadillo',
+  jabutifiltro: 'Filtortoise',
+  capiqueijo: 'Cheesybara',
+  queijinho: 'Cheese Puff',
+  motomelo: 'Motomutt',
+  micadeira: 'Chairmoset',
+  ventilobo: 'Fanwolf',
+  pneuanta: 'Tapyre',
+  desentupiranha: 'Plungeranha',
+  cervejego: 'Brewbat',
+  samambacuri: 'Fernaconda',
+  fogaoonca: 'Stoveguar',
+  jacarecaixa: 'Tankgator',
+  antenagaviao: 'Dishhawk',
+  boi_boteco: 'Pub-Bull',
+  mega_carrinhao: 'Mega-Carthog',
+  kombi_gamba: 'Vanpossum',
+  barata_bueiro: 'Manhole-Roach',
+  lampiao_aranha: 'Lanterantula',
+  picaserra: 'Sawpecker',
+  urubu_churrasqueira: 'Grillture',
+  siridificador: 'Crablender',
+  yvolanda: 'Yvolanda',
+};
+
+const isBossId = (foe: Foe): foe is BossId => foe in BOSS_NAMES;
+
+/** A mutant's or boss's name: an English mash-up, or the original Portuguese pun. */
+export function foeName(language: Language, foe: Foe): string {
+  if (language === 'en') return FOE_NAMES_EN[foe];
+  return isBossId(foe) ? BOSS_NAMES[foe] : ENEMY_NAMES[foe];
 }

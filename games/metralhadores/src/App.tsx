@@ -10,7 +10,6 @@ import { Pause, Smartphone } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/soundEngine';
 import type { SongId } from './audio/soundtrack';
-import { BOSS_NAMES } from './engine/bosses';
 import { CHARACTERS, charactersFor } from './engine/characters';
 import { newestStage } from './engine/overworld';
 import { freshSeed } from './engine/prng';
@@ -30,7 +29,7 @@ import {
 import { lastWonLock } from './engine/simulation';
 import { FINAL_STAGE, STAGES } from './engine/stages';
 import type { CharacterId, GameConfig, GameEvent, HudSnapshot, SaveData } from './engine/types';
-import { stageName } from './i18n/content';
+import { foeName, stageName } from './i18n/content';
 import { metralhadoresText } from './i18n/text';
 import { useSaveStore } from './state/useSaveStore';
 import { GameCanvas } from './ui/GameCanvas';
@@ -345,7 +344,7 @@ function Metralhadores() {
     const named = (id: CharacterId | undefined) => (id ? { id, name: CHARACTERS[id].name } : null);
     return {
       stage: stageName(language, spec.id),
-      boss: BOSS_NAMES[spec.bossId],
+      boss: foeName(language, spec.bossId),
       friend: named(friendId),
       partner: named(partnerId),
     };
@@ -459,7 +458,7 @@ function Metralhadores() {
           if (!session.demo) useSaveStore.getState().recordTonicDue(session.config.characterId, 0);
           break;
         case 'boss_fight':
-          showBanner(b.boss(BOSS_NAMES[e.bossId].toUpperCase()), 'boss');
+          showBanner(b.boss(foeName(language, e.bossId).toUpperCase()), 'boss');
           break;
         case 'boss_phase':
           if (state.bossId === 'yvolanda' && e.phase >= 2)

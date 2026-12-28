@@ -45,7 +45,7 @@ describe('boss introduction card', () => {
   it("shows the boss's name, what it is and how it fights only while the action holds", () => {
     const intro = { ...hud(12, 12), phase: 'boss_intro' as const, bossId: 'boi_boteco' as const };
     const { rerender } = render(<BossIntroCard hud={intro} />);
-    expect(screen.getByRole('heading', { name: 'Boi-Boteco' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Pub-Bull' })).toBeTruthy();
     expect(screen.getByText('Bar counter + Nelore bull')).toBeTruthy();
     expect(screen.getByText(/Stampedes across the lane/)).toBeTruthy();
     rerender(<BossIntroCard hud={{ ...intro, phase: 'playing' }} />);

@@ -2,8 +2,8 @@ import type { Localized } from '@shared/i18n';
 import type { BossMoveId } from '../engine/types';
 
 /**
- * Every player-facing string in Metralhadores' UI. Stage, gun and mutant-role names live in `content.ts`;
- * friend, mutant and boss names are proper names and never translate.
+ * Every player-facing string in Metralhadores' UI. Stage, gun, mutant and boss names and roles live in
+ * `content.ts`; friend names are proper names and never translate.
  */
 const en = {
   title: {
@@ -84,12 +84,12 @@ const en = {
     moves: {
       stampede: 'Stampede',
       charge: 'Charge',
-      summon_micadeiras: 'Calls Micadeiras',
+      summon_micadeiras: 'Calls Chairmosets',
       pressure_cookers: 'Pressure cookers',
       hubcaps: 'Hubcaps',
       stink_clouds: 'Stink clouds',
       sludge: 'Sludge',
-      summon_piranhas: 'Calls Desentupiranhas',
+      summon_piranhas: 'Calls Plungeranhas',
       rocks: 'Falling rocks',
       sawdust: 'Sawdust wave',
       saw: 'Saw',
@@ -217,7 +217,7 @@ const en = {
       'Dodge Dash gives a moment of invincibility: dash through lunges, rolls, waves and shields.',
       'Emergency Bombs clear the screen and hurt bosses. You start with 2.',
       'Shoot crates for Guaraná (+1 ♥), bombs and Turbo (faster fire).',
-      'Jabutifiltros block shots from the front: dash behind them, or use armour-piercing guns.',
+      'Filtortoises block shots from the front: dash behind them, or use armour-piercing guns.',
       'Tatu-Botijões explode in chains. Beat each stage boss, then shoot open the birdcage to rescue a friend.',
     ],
     gotIt: 'Got it',

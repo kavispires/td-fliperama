@@ -15,9 +15,9 @@ import {
   trophyKnown,
 } from '../engine/progress';
 import type { BossId, EnemyKind, SaveData } from '../engine/types';
-import { foeInfo } from '../i18n/content';
+import { foeInfo, foeName } from '../i18n/content';
 import { metralhadoresText } from '../i18n/text';
-import { foeArt, foeName } from './foes';
+import { foeArt } from './foes';
 import { SheetCell } from './SheetCell';
 
 const isBoss = (foe: Foe): foe is BossId => foe in BOSSES;
@@ -142,13 +142,15 @@ function FoeDetails({
       ].filter((tag): tag is string => !!tag);
   return (
     <aside
-      aria-label={foeName(foe)}
+      aria-label={foeName(language, foe)}
       className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/40 p-4"
     >
       <div className="flex items-center gap-3">
         <SheetCell art={foeArt(foe)} className="w-20 shrink-0" />
         <div className="min-w-0">
-          <h3 className="font-display text-xl leading-tight font-black text-accent-bright">{foeName(foe)}</h3>
+          <h3 className="font-display text-xl leading-tight font-black text-accent-bright">
+            {foeName(language, foe)}
+          </h3>
           <p className="text-xs text-white/60 italic">{info.combo}</p>
           <div className="mt-1 flex flex-wrap gap-1">
             {tags.map((tag) => (
@@ -217,6 +219,7 @@ export function TrophyRoom({
   onBack: () => void;
 }) {
   const t = useTranslation(metralhadoresText).trophies;
+  const language = useLanguage();
   const mutantsBeaten = hordeChoices(save);
   const beaten: Foe[] = [...mutantsBeaten, ...hordeBossChoices(save)];
   const chosen = picked.filter((foe) => beaten.includes(foe));
@@ -240,7 +243,7 @@ export function TrophyRoom({
         key={foe}
         type="button"
         aria-pressed={focus === foe}
-        aria-label={known ? `${foeName(foe)}${on ? ` · ${t.picked}` : ''}` : t.unknown}
+        aria-label={known ? `${foeName(language, foe)}${on ? ` · ${t.picked}` : ''}` : t.unknown}
         onClick={() => inspect(foe)}
         className={clsx(
           'relative flex flex-col items-center rounded-xl border p-1.5 text-center transition focus-visible:outline-2 focus-visible:outline-accent-bright',
@@ -257,7 +260,7 @@ export function TrophyRoom({
         )}
         <SheetCell art={foeArt(foe)} dim={!known} className="w-12 sm:w-14" />
         <span className="font-display text-[0.6875rem] leading-tight font-black">
-          {known ? foeName(foe) : '???'}
+          {known ? foeName(language, foe) : '???'}
         </span>
         {count > 0 && <span className="text-[0.625rem] text-white/65 tabular-nums">{t.count(count)}</span>}
       </button>

@@ -115,7 +115,7 @@ export const BOSSES: Record<BossId, BossSpec> = {
   },
 };
 
-/** Proper names (never translated). */
+/** Portuguese names; English ones are in `i18n/content.ts` (`foeName`). */
 export const BOSS_NAMES: Record<BossId, string> = {
   boi_boteco: 'Boi-Boteco',
   mega_carrinhao: 'Mega-Carrinhão',

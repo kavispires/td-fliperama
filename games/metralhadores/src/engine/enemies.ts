@@ -2,8 +2,7 @@ import type { EnemyKind, EnemySpec } from './types';
 
 /**
  * The 16 regular mutants (spec §6) plus the Queijinho puffs a Capiqueijo pops into and the Boi-Boteco's
- * Micadeiras. Names are playful
- * Portuguese puns and stay untranslated (`ENEMY_NAMES`); roles live in `i18n/content.ts`.
+ * Micadeiras. `ENEMY_NAMES` are the Portuguese puns; English names and roles live in `i18n/content.ts`.
  */
 export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   piacava: {
@@ -238,7 +237,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   },
 };
 
-/** Proper names (Portuguese puns, never translated). */
+/** Portuguese names (puns); English ones are in `i18n/content.ts` (`foeName`). */
 export const ENEMY_NAMES: Record<EnemyKind, string> = {
   piacava: 'Tamanduá-Piaçava',
   benjasapo: 'Benja-Sapo',

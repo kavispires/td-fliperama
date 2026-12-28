@@ -23,9 +23,9 @@ import {
 } from '../engine/progress';
 import type { CharacterId, SaveData } from '../engine/types';
 import { playerWeapon, TONIC_UPGRADES, tonicTotal, WEAPONS } from '../engine/weapons';
-import { gunInfo } from '../i18n/content';
+import { foeName, gunInfo } from '../i18n/content';
 import { type MetralhadoresText, metralhadoresText } from '../i18n/text';
-import { foeArt, foeName } from './foes';
+import { foeArt } from './foes';
 import { SheetCell } from './SheetCell';
 import { perkText } from './tonicPerks';
 
@@ -430,6 +430,7 @@ export type RunStats = { time: number; kills: number; bestCombo: number; hits: n
 /** This run's splats, most first: a trophy portrait and a count for each mutant or boss. */
 function KillTally({ kills }: { kills: Partial<Record<Foe, number>> }) {
   const t = useTranslation(metralhadoresText).results;
+  const language = useLanguage();
   const rows = (Object.entries(kills) as [Foe, number][])
     .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1]);
@@ -441,11 +442,11 @@ function KillTally({ kills }: { kills: Partial<Record<Foe, number>> }) {
         {rows.map(([foe, n]) => (
           <li
             key={foe}
-            title={foeName(foe)}
+            title={foeName(language, foe)}
             className="flex items-center gap-0.5 rounded-lg bg-black/35 py-0.5 pr-1.5 pl-0.5 text-xs font-black tabular-nums"
           >
             <SheetCell art={foeArt(foe)} className="w-7" />
-            <span className="sr-only">{foeName(foe)}</span>×{n}
+            <span className="sr-only">{foeName(language, foe)}</span>×{n}
           </li>
         ))}
       </ul>

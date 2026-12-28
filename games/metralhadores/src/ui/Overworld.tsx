@@ -5,14 +5,13 @@ import { type Binding, ControlBadge } from '@shared/ui/controls';
 import { MenuButton } from '@shared/ui/kit';
 import { Home, Swords, Trophy } from 'lucide-react';
 import { type MouseEvent, useEffect, useRef } from 'react';
-import { BOSS_NAMES } from '../engine/bosses';
 import { CHARACTERS } from '../engine/characters';
 import { VIEW_HEIGHT, VIEW_WIDTH } from '../engine/constants';
 import { hopStage, MAP_NODES } from '../engine/overworld';
 import { isStageUnlocked, stageRescue } from '../engine/progress';
 import { FINAL_STAGE, STAGES } from '../engine/stages';
 import type { CharacterId, SaveData } from '../engine/types';
-import { stageName } from '../i18n/content';
+import { foeName, stageName } from '../i18n/content';
 import { metralhadoresText } from '../i18n/text';
 import { drawOverworld } from '../renderer/overworld';
 import { SpriteBank } from '../renderer/spriteBank';
@@ -246,7 +245,7 @@ export function Overworld({
             {open ? (
               <>
                 <p className="font-display font-black text-accent-bright">{stageName(language, spec.id)}</p>
-                <p className="text-rose-300">{BOSS_NAMES[spec.bossId]}</p>
+                <p className="text-rose-300">{foeName(language, spec.bossId)}</p>
                 <p className="text-white/80">
                   {caged.length
                     ? t.rescue(caged.map((id) => CHARACTERS[id].name).join(' & '))
