@@ -3,6 +3,7 @@
  * first (0.5 s unless the spec says otherwise).
  */
 import {
+  CHOP_STUCK,
   FLOOR_Y,
   HASTE_MULT,
   JABUTI_TURN_DELAY,
@@ -12,6 +13,8 @@ import {
   LEAP_TIME,
   LEAP_WARN,
   LOCK_MARGIN,
+  SHOCK_REACH,
+  TANKGATOR_MIN_SCALE,
   TELEGRAPH,
   VIEW_WIDTH,
 } from './constants';
@@ -492,7 +495,11 @@ export function updateEnemy(s: GameState, e: Enemy, dt: number): void {
         break;
       }
 
-      case 'flood':
+      case 'flood': {
+        // The tank drains as it's shot: it shrinks (hitbox and sprite) toward TANKGATOR_MIN_SCALE.
+        const fill = TANKGATOR_MIN_SCALE + (1 - TANKGATOR_MIN_SCALE) * Math.max(0, e.hp / e.maxHp);
+        e.w = spec.width * fill;
+        e.h = spec.height * fill;
         if (e.state === 'move') {
           face(s, e);
           e.vx = adx > 250 ? e.facing * spec.speed : 0;
@@ -513,6 +520,7 @@ export function updateEnemy(s: GameState, e: Enemy, dt: number): void {
         } else if (e.state === 'attack' && e.timer <= 0) recover(e, 2.0, 3.2);
         else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
         break;
+      }
 
       case 'laser_diver':
         if (e.state === 'move') {
@@ -615,25 +623,55 @@ const zapper: Ai = (s, e, dt) => {
   } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
 };
 
-/** Conelango: scurries in, then tucks under its cone (half damage) when you get close or shoot it. */
-const coneTuck: Ai = (s, e) => {
+/** Conelango's hide under the cone, goo spit and dazed beat (seconds). */
+const CONE_TUCK = 1.2;
+const CONE_SPIT = 0.5;
+const CONE_DAZE = 1.1;
+
+/**
+ * Conelango follows its art: it scurries in, slams its cone down and hides under it (attack1, half damage),
+ * pops out spitting a short stream of hot orange goo (attack2), then sits dazed with its cone askew (attack3)
+ * — the moment to punish it.
+ */
+const coneTuck: Ai = (s, e, dt) => {
   const spec = ENEMIES[e.kind as EnemyKind];
   if (e.state === 'move') {
     face(s, e);
     e.vx = e.facing * spec.speed;
     if (e.cooldown <= 0 && (Math.abs(s.player.x - e.x) < 110 || e.hitFlash > 0)) {
-      e.state = 'attack';
-      e.timer = 1.8;
+      telegraph(s, e, CONE_TUCK);
       e.armored = true;
-      e.vx = 0;
     }
-  } else if (e.state === 'attack') {
+  } else if (e.state === 'telegraph') {
     e.vx = 0;
     if (e.timer <= 0) {
       e.armored = false;
-      recover(e, 0.25, 1.4);
+      face(s, e);
+      e.state = 'attack';
+      e.timer = CONE_SPIT;
+      e.tx = 0;
     }
-  } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+  } else if (e.state === 'attack') {
+    e.vx = 0;
+    e.tx -= dt;
+    if (e.tx <= 0) {
+      e.tx = CONE_SPIT / 4;
+      spawnBullet(s, 'enemy', {
+        shot: 'ember',
+        x: e.x + e.facing * (e.w / 2),
+        y: FLOOR_Y - 8,
+        vx: e.facing * 230,
+        vy: randomRange(s, -25, 10),
+        radius: 4,
+        life: 0.5,
+        damage: spec.attack,
+      });
+    }
+    if (e.timer <= 0) recover(e, CONE_DAZE, 1.4);
+  } else if (e.state === 'recover') {
+    e.vx = 0;
+    if (e.timer <= 0) e.state = 'move';
+  }
 };
 
 /**
@@ -848,7 +886,7 @@ const trafficLight: Ai = (s, e, dt) => {
       if (e.timer <= 0) telegraph(s, e, YELLOW_TIME);
     } else e.timer = GREEN_TIME;
   } else if (e.state === 'telegraph' && e.timer <= 0) {
-    addZone(s, 'shock_ring', e.x - 60, 120, FLOOR_Y - 14, 14, 0, 0.35);
+    addZone(s, 'shock_ring', e.x - SHOCK_REACH, SHOCK_REACH * 2, FLOOR_Y - 14, 14, 0, 0.35);
     e.state = 'attack';
     e.timer = RED_TIME;
   } else if (e.state === 'attack' && e.timer <= 0) {
@@ -1064,9 +1102,9 @@ const ladderChop: Ai = (s, e) => {
     if (e.cooldown <= 0 && adx < CHOP_REACH && inView(s, e)) telegraph(s, e, 0.7);
   } else if (e.state === 'telegraph' && e.timer <= 0) {
     const x0 = e.facing > 0 ? e.x : e.x - CHOP_REACH;
-    addZone(s, 'chop', x0, CHOP_REACH, FLOOR_Y - 60, 60, 0, 0.15).facing = e.facing;
+    addZone(s, 'chop', x0, CHOP_REACH, FLOOR_Y - 60, 60, 0, CHOP_STUCK).facing = e.facing;
     e.state = 'attack';
-    e.timer = 0.5;
+    e.timer = CHOP_STUCK;
   } else if (e.state === 'attack' && e.timer <= 0) recover(e, 0.3, randomRange(s, 1.6, 2.2));
   else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
 };

@@ -286,7 +286,7 @@ export const ZONE_EFFECTS = {
     'floor',
     'Laddertis',
     'A telescoping metal ladder slammed along the floor. Start: its base; middle: rungs (repeats); end: a hooked claw, pointing right.',
-    14,
+    30,
   ),
 } satisfies Record<(typeof ZONE_EFFECT_ID)[ZoneKind], EffectSpec>;
 

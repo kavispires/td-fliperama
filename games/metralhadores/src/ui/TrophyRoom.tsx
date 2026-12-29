@@ -1,8 +1,9 @@
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { MenuButton, Screen } from '@shared/ui/kit';
+import { PAD_BACK_EVENT } from '@shared/useGamepadMenu';
 import clsx from 'clsx';
 import { Check, CheckCheck, Minus, Plus, Swords } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BOSSES, bossMoves } from '../engine/bosses';
 import { BOSS_CONTACT_DAMAGE, BOSS_MOVE_DAMAGE, formatHearts, QUARTERS } from '../engine/damage';
 import { ENEMIES } from '../engine/enemies';
@@ -190,20 +191,26 @@ function FoeDetails({
         <p className="text-center text-xs text-white/50">{t.tower}</p>
       ) : (
         pickable && (
-          <MenuButton onClick={onToggle}>
-            <span className="inline-flex items-center gap-1.5">
-              {picked ? (
-                <Minus className="size-4" aria-hidden="true" />
-              ) : (
-                <Plus className="size-4" aria-hidden="true" />
-              )}
-              {picked ? t.remove : t.add}
-            </span>
-          </MenuButton>
+          <div data-horde-toggle className="contents">
+            <MenuButton onClick={onToggle}>
+              <span className="inline-flex items-center gap-1.5">
+                {picked ? (
+                  <Minus className="size-4" aria-hidden="true" />
+                ) : (
+                  <Plus className="size-4" aria-hidden="true" />
+                )}
+                {picked ? t.remove : t.add}
+              </span>
+            </MenuButton>
+          </div>
         )
       )}
     </aside>
   );
+}
+
+function toggleButton(panel: HTMLElement | null) {
+  return panel?.querySelector<HTMLElement>('[data-horde-toggle] button') ?? null;
 }
 
 /**
@@ -231,16 +238,34 @@ export function TrophyRoom({
   const chosen = picked.filter((foe) => beaten.includes(foe));
   const [focus, setFocus] = useState<Foe>(beaten[0] ?? TROPHY_MUTANTS[0]);
   const details = useRef<HTMLDivElement>(null);
+  // The card last opened: focus jumps to its Add to horde button, and B there comes back to the card.
+  const card = useRef<HTMLButtonElement | null>(null);
+  const [inspected, setInspected] = useState(0);
   // Below the side-by-side layout the panel sits under the grids, so bring it into view.
-  const inspect = (foe: Foe) => {
+  const inspect = (foe: Foe, from: HTMLButtonElement) => {
     setFocus(foe);
+    card.current = from;
+    setInspected((n) => n + 1);
     if (!window.matchMedia('(min-width: 1024px)').matches)
       details.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
+  useEffect(() => {
+    if (inspected) toggleButton(details.current)?.focus({ preventScroll: true });
+  }, [inspected]);
+  useEffect(() => {
+    const panel = details.current;
+    const back = (event: Event) => {
+      if (!card.current?.isConnected || !toggleButton(panel)?.contains(event.target as Node)) return;
+      event.preventDefault();
+      card.current.focus();
+    };
+    panel?.addEventListener(PAD_BACK_EVENT, back);
+    return () => panel?.removeEventListener(PAD_BACK_EVENT, back);
+  }, []);
   const toggle = (foe: Foe) =>
     onPick(chosen.includes(foe) ? chosen.filter((f) => f !== foe) : [...chosen, foe]);
   const all = beaten.length > 0 && chosen.length === beaten.length;
-  const card = (foe: Foe) => {
+  const foeCard = (foe: Foe) => {
     const count = save.kills[foe] ?? 0;
     const known = trophyKnown(save, foe);
     const on = chosen.includes(foe);
@@ -250,7 +275,7 @@ export function TrophyRoom({
         type="button"
         aria-pressed={focus === foe}
         aria-label={known ? `${foeName(language, foe)}${on ? ` · ${t.picked}` : ''}` : t.unknown}
-        onClick={() => inspect(foe)}
+        onClick={(event) => inspect(foe, event.currentTarget)}
         className={clsx(
           'relative flex flex-col items-center rounded-xl border p-1.5 text-center transition focus-visible:outline-2 focus-visible:outline-accent-bright',
           on ? 'border-accent-bright bg-accent/25' : 'border-white/10 bg-white/5 hover:bg-white/10',
@@ -289,13 +314,13 @@ export function TrophyRoom({
             <h3 className="mb-1 font-display text-sm font-black tracking-widest text-white/70 uppercase">
               {t.mutants(mutantsBeaten.length, TROPHY_MUTANTS.length)}
             </h3>
-            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">{TROPHY_MUTANTS.map(card)}</div>
+            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">{TROPHY_MUTANTS.map(foeCard)}</div>
           </section>
           <section>
             <h3 className="mb-1 font-display text-sm font-black tracking-widest text-white/70 uppercase">
               {t.bosses(bossesBeaten, TROPHY_BOSSES.length)}
             </h3>
-            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-9">{TROPHY_BOSSES.map(card)}</div>
+            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-9">{TROPHY_BOSSES.map(foeCard)}</div>
           </section>
         </div>
         <div ref={details} className="scroll-mb-4 lg:sticky lg:top-4 lg:w-80">

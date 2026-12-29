@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { updateEnemy } from './ai';
 import { damageEnemy, killEnemy, updateBullets, updateZones } from './combat';
 import { FLOOR_Y, MAX_HP, PAINT_HEAL, SLOW_MULT, SLOW_TIME, WEAKSPOT_MULT } from './constants';
-import { EXPANSION_ENEMIES } from './enemies';
+import { ENEMIES, EXPANSION_ENEMIES } from './enemies';
 import { stepGame } from './simulation';
 import { input, makeGame, playing } from './testHelpers';
 import type { Enemy, GameState } from './types';
@@ -35,15 +35,26 @@ describe('expansion mutants', () => {
     }
   });
 
-  it('Conelango tucks under its cone up close and takes half damage', () => {
+  it('Conelango hides under its cone (half damage), spits goo, then sits dazed', () => {
     const s = arena();
     const e = spawnEnemy(s, 'conelango', s.player.x + 60);
     e.entered = true;
     e.cooldown = 0;
     tick(s, e, 1 / 60);
+    expect(e.state).toBe('telegraph');
     expect(e.armored).toBe(true);
     damageEnemy(s, e, 10, { fromX: s.player.x });
     expect(e.hp).toBe(40);
+    for (let t = 0; t < 1.25; t += 1 / 60) tick(s, e, 1 / 60);
+    expect(e.state).toBe('attack');
+    expect(e.armored).toBe(false);
+    for (let t = 0; t < 0.5; t += 1 / 60) tick(s, e, 1 / 60);
+    const spit = s.bullets.filter((b) => b.active && b.owner === 'enemy' && b.shot === 'ember');
+    expect(spit.length).toBeGreaterThan(1);
+    expect(spit.every((b) => b.vx < 0 && b.damage === ENEMIES.conelango.attack)).toBe(true);
+    expect(e.state).toBe('recover');
+    damageEnemy(s, e, 10, { fromX: s.player.x });
+    expect(e.hp).toBe(30);
   });
 
   it('a stealth burrower can only be targeted once it has surfaced', () => {

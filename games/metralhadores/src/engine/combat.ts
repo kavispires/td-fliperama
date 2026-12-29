@@ -10,6 +10,7 @@ import {
   CHAIN_DELAY,
   CHIMNEY_BLAST_RADIUS,
   CHIMNEY_BLOAT,
+  CHOP_HIT,
   COMBO_WINDOW,
   ELITE_HEART_DROP,
   FLOOR_Y,
@@ -659,6 +660,7 @@ export function updateZones(s: GameState, dt: number): void {
       z.ttl = Math.min(z.ttl, z.age - z.warn + 0.4);
       continue;
     }
+    if (z.kind === 'chop' && z.age - z.warn > CHOP_HIT) continue;
     const lingering = z.kind === 'fire_ring' || z.kind === 'beer' || z.kind === 'stink';
     if (hurtPlayer(s, z.damage) && !lingering) z.spent = true;
   }

@@ -180,7 +180,7 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
     },
     conelango: {
       combo: 'Traffic cone + lizard',
-      role: 'Scurrying tank. Darts in, then tucks under its cone to halve your damage.',
+      role: 'Scurrying tank. Darts in and hides under its cone (half damage), then pops out spitting hot goo and sits dazed: shoot it then.',
     },
     ratoeirao: {
       combo: 'Mousetrap + sewer rat',
@@ -362,7 +362,7 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
     },
     conelango: {
       combo: 'Cone de trânsito + calango',
-      role: 'Tanque ligeiro. Corre na frente e se esconde no cone para levar metade do dano.',
+      role: 'Tanque ligeiro. Corre na frente e se esconde no cone (metade do dano), depois sai cuspindo gosma quente e fica tonto: atire nessa hora.',
     },
     ratoeirao: {
       combo: 'Ratoeira + ratazana',

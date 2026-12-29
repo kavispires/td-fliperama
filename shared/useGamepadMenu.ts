@@ -27,6 +27,12 @@ function nearestControl(controls: HTMLElement[], current: HTMLElement, direction
   return nearest;
 }
 
+/**
+ * Dispatched (bubbling, cancelable) on the focused control when the pad's B is pressed. Cancel it to handle
+ * B locally (e.g. return focus to where the player came from) instead of clicking the screen's back button.
+ */
+export const PAD_BACK_EVENT = 'padback';
+
 /** `onNavigate` fires when the pad moves the highlight or changes a select/slider value. */
 export function useGamepadMenu(enabled: boolean, onNavigate?: () => void) {
   const active = useRef(enabled);
@@ -124,7 +130,8 @@ export function useGamepadMenu(enabled: boolean, onNavigate?: () => void) {
           current.click();
         }
       } else if (back) {
-        controls.find((control) => control.hasAttribute('data-pad-back'))?.click();
+        if (current.dispatchEvent(new Event(PAD_BACK_EVENT, { bubbles: true, cancelable: true })))
+          controls.find((control) => control.hasAttribute('data-pad-back'))?.click();
       } else if (direction) {
         const target = nearestControl(controls, current, direction);
         if (target) {

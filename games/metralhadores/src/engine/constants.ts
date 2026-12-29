@@ -91,7 +91,7 @@ export const PAINT_HEAL = 20;
 /** Speed boost from an Emáforo's green light. */
 export const HASTE_MULT = 1.5;
 /** Kombi-Gambá's stink clouds only hurt once the friend has stood in one this long (stepping out resets it). */
-export const STINK_GRACE = 1;
+export const STINK_GRACE = 0.5;
 
 /**
  * Biotônico Fontoura: up to `TONIC_MAX` levels per friend for the whole campaign. Each level adds a heart plus
@@ -134,5 +134,13 @@ export const DOWN_TIME = 1.6;
 export const JABUTI_TURN_DELAY = 1.2;
 /** Seconds the Jabutifiltro's water jet takes to stretch from its nozzle to full length. */
 export const JET_GROW = 0.45;
+/** Seconds Laddertis's ladder-claw stays stuck in the floor (and on screen) after a chop. */
+export const CHOP_STUCK = 0.5;
+/** Seconds of that the chop hurts: only the slam, so the stuck claw can be dashed through. */
+export const CHOP_HIT = 0.15;
+/** Tankgator drains as it's shot: at 0 HP it's this fraction of its full size (hitbox and sprite). */
+export const TANKGATOR_MIN_SCALE = 0.5;
+/** Half-width of Stoplight Rhea's red-light shock ring (past the 80 px where it stops walking at you). */
+export const SHOCK_REACH = 100;
 /** Seconds a Micadeira the Boiteco just released can't be hurt. */
 export const MICADEIRA_SHIELD = 1;

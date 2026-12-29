@@ -48,7 +48,8 @@ export const SHOT_DAMAGE: Record<EnemyShotKind, number> = {
   water: attackOf('jabutifiltro'),
   gust: 0,
   beer: attackOf('cervejego'),
-  flood: attackOf('jacarecaixa'),
+  // Tankgator's flood wave hits twice as hard as its bite.
+  flood: attackOf('jacarecaixa') * 2,
   bottlecap: attackOf('micadeira'),
   pressure_cooker: moveDamage('pressure_cookers'),
   hubcap: moveDamage('hubcaps'),

@@ -12,6 +12,8 @@ import {
   updateZones,
 } from './combat';
 import {
+  CHOP_HIT,
+  CHOP_STUCK,
   FLOOR_Y,
   JABUTI_TURN_DELAY,
   JET_GROW,
@@ -20,6 +22,8 @@ import {
   MICADEIRA_SHIELD,
   OVERCHARGE_TIME,
   QUEIJINHO_SHIELD,
+  STINK_GRACE,
+  TANKGATOR_MIN_SCALE,
   VIEW_WIDTH,
 } from './constants';
 import { BOSS_CONTACT_DAMAGE, BOSS_MOVE_DAMAGE, contactDamage, formatHearts, QUARTERS } from './damage';
@@ -874,7 +878,7 @@ describe('Biotônico drops every two ambushes won', () => {
 });
 
 describe('stink clouds', () => {
-  it('only hurt after the friend stands in one for over a second; stepping out resets the wait', () => {
+  it('only hurt after the friend stands in one for over STINK_GRACE; stepping out resets the wait', () => {
     const s = playing(makeGame());
     const p = s.player;
     const z = addZone(s, 'stink', p.x - 20, 40, FLOOR_Y - 40, 40, 0, 10);
@@ -882,16 +886,16 @@ describe('stink clouds', () => {
     const tick = (seconds: number) => {
       for (let i = 0; i < Math.round(seconds * 60); i++) updateZones(s, 1 / 60);
     };
-    tick(0.9);
+    tick(STINK_GRACE - 0.1);
     expect(p.hp).toBe(hp);
     p.x += 200;
     tick(0.5);
     p.x -= 200;
-    tick(0.9);
+    tick(STINK_GRACE - 0.1);
     expect(p.hp).toBe(hp);
     tick(0.2);
     expect(p.hp).toBeLessThan(hp);
-    expect(z.inside).toBeGreaterThan(1);
+    expect(z.inside).toBeGreaterThan(STINK_GRACE);
   });
 });
 
@@ -1039,5 +1043,56 @@ describe('tall weak spot', () => {
     const plain = spawnEnemy(s, 'chineloquero', s.cameraX + 260);
     expect(inWeakspot(plain, plain.y - plain.h * 0.9)).toBe(false);
     expect(hasTrait('chineloquero', 'tall')).toBe(false);
+  });
+});
+
+describe('tall elite attacks', () => {
+  /** Holds the friend `gap` px in front of a sturdy `kind` and counts the hits over `seconds`. */
+  const hitsAt = (kind: EnemyKind, gap: number, seconds: number) => {
+    const s = playing(makeGame({ horde: [kind] }));
+    s.player.hp = s.player.maxHp = 999;
+    const e = spawnEnemy(s, kind, s.player.x + gap);
+    let hits = 0;
+    let longest = 0;
+    for (let i = 0; i < seconds * 60; i++) {
+      e.hp = e.maxHp;
+      s.player.x = e.x - gap;
+      stepGame(s, input());
+      hits += events(s, 'player_hurt').length;
+      for (const z of s.zones) if (z.active) longest = Math.max(longest, z.age - z.warn);
+    }
+    return { hits, longest };
+  };
+
+  it("Stoplight Rhea's red light reaches a friend where it stops walking", () => {
+    expect(hitsAt('emasemaforo', 85, 12).hits).toBeGreaterThan(0);
+  });
+
+  it("Laddertis's ladder stays in view while stuck, but only the slam hurts", () => {
+    const { hits, longest } = hitsAt('louvaescada', 100, 12);
+    expect(hits).toBeGreaterThan(0);
+    expect(longest).toBeGreaterThan(CHOP_STUCK - 0.05);
+    const s = playing(makeGame({ horde: ['louvaescada'] }));
+    s.player.hp = s.player.maxHp = 999;
+    const z = addZone(s, 'chop', s.player.x - 20, 150, FLOOR_Y - 60, 60, 0, CHOP_STUCK);
+    z.age = CHOP_HIT + 0.01;
+    updateZones(s, 1 / 60);
+    expect(events(s, 'player_hurt')).toHaveLength(0);
+  });
+});
+
+describe('Tankgator', () => {
+  it('shrinks toward TANKGATOR_MIN_SCALE as it is shot', () => {
+    const s = playing(makeGame({ horde: ['jacarecaixa'] }));
+    const e = spawnEnemy(s, 'jacarecaixa', s.player.x + 200);
+    stepGame(s, input());
+    const full = ENEMIES.jacarecaixa;
+    expect(e.w).toBeCloseTo(full.width);
+    e.hp = e.maxHp / 2;
+    stepGame(s, input());
+    expect(e.w).toBeCloseTo((full.width * (1 + TANKGATOR_MIN_SCALE)) / 2);
+    e.hp = 1;
+    stepGame(s, input());
+    expect(e.h).toBeLessThan(full.height * (TANKGATOR_MIN_SCALE + 0.01));
   });
 });
