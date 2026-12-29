@@ -1,4 +1,3 @@
-import { hasTrait } from './enemies';
 import type {
   BossId,
   CharacterId,
@@ -19,8 +18,13 @@ type StageSeed = {
   reveal: readonly (readonly EnemyKind[])[];
   /** The mid/heavy regulars (spec §5 trims them so a stage stays at 6–7 kinds). */
   core: readonly EnemyKind[];
-  /** The stage's tall mutant(s), joining in leg 3 and the climax. */
+  /**
+   * The stage's tall mini-boss mutant(s), scripted into its ambushes (`tall_enemies_spec.md` §5): a boss
+   * stage's one in locks 2 and 3, a Megamix's pair as A, B, A in locks 2, 3 and the final horde.
+   */
   tall: readonly EnemyKind[];
+  /** The tower: one tall mutant per act for locks 1–3, each picked per run from the act's pair. */
+  tallPicks?: readonly (readonly EnemyKind[])[];
   finale: StageFinale;
   bossId: BossId | null;
   rescues: CharacterId | null;
@@ -54,7 +58,7 @@ const SEEDS: readonly StageSeed[] = [
     swarmers: 'even',
     reveal: [['ventilobo'], ['raquetilongo']],
     core: ['capiqueijo'],
-    tall: ['emasemaforo'],
+    tall: ['pinguimgeladeira'],
     finale: 'boss',
     bossId: 'mega_carrinhao',
     rescues: 'didigo',
@@ -78,7 +82,7 @@ const SEEDS: readonly StageSeed[] = [
       ['pneuanta', 'conelango'],
     ],
     core: [],
-    tall: ['emasemaforo'],
+    tall: ['pinguimgeladeira', 'emasemaforo'],
     finale: 'horde',
     bossId: null,
     rescues: null,
@@ -122,7 +126,7 @@ const SEEDS: readonly StageSeed[] = [
       ['samambacuri', 'ararapipa'],
     ],
     core: [],
-    tall: ['tuiuiucano'],
+    tall: ['tuiuiucano', 'torremacaco'],
     finale: 'horde',
     bossId: null,
     rescues: null,
@@ -132,7 +136,7 @@ const SEEDS: readonly StageSeed[] = [
     swarmers: 'odd',
     reveal: [['fogaoonca'], ['escorpiaoalicate']],
     core: ['jabutifiltro'],
-    tall: ['torremacaco'],
+    tall: ['louvaescada'],
     finale: 'boss',
     bossId: 'urubu_churrasqueira',
     rescues: 'astephanie',
@@ -142,7 +146,7 @@ const SEEDS: readonly StageSeed[] = [
     swarmers: 'even',
     reveal: [['jacarecaixa'], ['tintajura']],
     core: ['tatubotijao'],
-    tall: ['torremacaco'],
+    tall: ['marimbondochamine'],
     finale: 'boss',
     bossId: 'siridificador',
     rescues: 'kavis',
@@ -156,7 +160,7 @@ const SEEDS: readonly StageSeed[] = [
       ['jacarecaixa', 'tintajura'],
     ],
     core: [],
-    tall: ['torremacaco'],
+    tall: ['louvaescada', 'marimbondochamine'],
     finale: 'horde',
     bossId: null,
     rescues: null,
@@ -166,26 +170,37 @@ const SEEDS: readonly StageSeed[] = [
     swarmers: 'mixed',
     reveal: [['antenagaviao'], ['corujatv']],
     core: ['tucachuveiro', 'capiqueijo'],
-    tall: ['emasemaforo', 'tuiuiucano', 'torremacaco'],
+    tall: [
+      'pinguimgeladeira',
+      'emasemaforo',
+      'tuiuiucano',
+      'torremacaco',
+      'louvaescada',
+      'marimbondochamine',
+    ],
+    tallPicks: [
+      ['pinguimgeladeira', 'emasemaforo'],
+      ['tuiuiucano', 'torremacaco'],
+      ['louvaescada', 'marimbondochamine'],
+    ],
     finale: 'boss',
     bossId: 'yvolanda',
     rescues: null,
   },
 ];
 
-/** The kinds revealed by leg `leg` (0..2): the first two reveal groups, then the rest plus the tall mutants. */
+/** The kinds revealed by leg `leg` (0..2): the first two reveal groups, then the rest (never the tall ones). */
 function revealed(seed: StageSeed, leg: number): EnemyKind[] {
-  const groups = seed.reveal.slice(0, leg >= 2 ? seed.reveal.length : leg + 1).flat();
-  return leg >= 2 ? [...groups, ...seed.tall] : groups;
+  return seed.reveal.slice(0, leg >= 2 ? seed.reveal.length : leg + 1).flat();
 }
 
 /**
- * What leg `leg` headlines: its reveal group, or on leg 3 the rest plus the tall mutants (a stage with
- * nothing new left headlines all its exclusives again).
+ * What leg `leg` headlines: its reveal group, or on leg 3 the rest (a stage with nothing new left headlines
+ * all its exclusives again).
  */
 function fresh(seed: StageSeed, leg: number): EnemyKind[] {
   if (leg < 2) return [...seed.reveal[leg]];
-  const late = [...seed.reveal.slice(2).flat(), ...seed.tall];
+  const late = seed.reveal.slice(2).flat();
   return late.length ? late : seed.reveal.flat();
 }
 
@@ -206,7 +221,7 @@ function waves(
     if (i % 2 === 0 || climax)
       wave.push({
         kind: stars[i % stars.length],
-        count: climax && d > 0.5 && !hasTrait(stars[i % stars.length], 'tall') ? 2 : 1,
+        count: climax && d > 0.5 ? 2 : 1,
       });
     if (i % 2 === 1) wave.push({ kind: swarm[1 + ((i >> 1) % (swarm.length - 1))], count: 2 });
     return wave;
@@ -215,7 +230,7 @@ function waves(
 
 /**
  * A Megamix's Extra-Hard Final Horde (spec §5): six escalating waves from both sides, mixing every
- * exclusive of the act, both swarmer sets and the act's tall mutant.
+ * exclusive of the act and both swarmer sets (its tall mutant is scripted in by `tallBeats`).
  */
 function finalHorde(seed: StageSeed, d: number): WaveEntry[][] {
   const swarm = swarmersOf(seed.swarmers);
@@ -229,9 +244,51 @@ function finalHorde(seed: StageSeed, d: number): WaveEntry[][] {
       { kind: mix[(i * 2 + 1) % mix.length], count: 1 },
     ];
     if (i >= 2) wave.push({ kind: mix[(i * 2 + 2) % mix.length], count: 1 });
-    if (i % 2 === 1) for (const kind of seed.tall) wave.push({ kind, count: 1 });
     return wave;
   });
+}
+
+/**
+ * The tall mutant scripted into each ambush (`tall_enemies_spec.md` §5): index 0–2 are the three locks, 3
+ * the Megamix final horde. None on stage 1; the tower's are its defaults, re-picked per run.
+ */
+export function tallBeats(seed: Pick<StageSeed, 'tall' | 'tallPicks' | 'finale'>): (EnemyKind | null)[] {
+  if (seed.tallPicks) return [...seed.tallPicks.map((pair) => pair[0]), null];
+  const [a, b = a] = seed.tall;
+  if (!a) return [null, null, null, null];
+  return seed.finale === 'horde' ? [null, a, b, a] : [null, a, a, null];
+}
+
+/** The tower's line-up for this run: each lock's tall mutant becomes one of its act's pair, picked from `runSeed`. */
+export function withTallPicks(stage: StageSpec, runSeed: number): StageSpec {
+  const picks = stage.tallPicks;
+  if (!picks) return stage;
+  const mix = Math.imul((runSeed ^ 0x9e3779b9) >>> 0, 0x85ebca6b) >>> 0;
+  let lock = -1;
+  const segments = stage.segments.map((seg): Segment => {
+    if (seg.kind !== 'lock') return seg;
+    lock += 1;
+    const pair = picks[lock];
+    if (!pair) return seg;
+    const pick = pair[(mix >>> (lock * 5)) & 1];
+    return {
+      ...seg,
+      waves: seg.waves.map((wave) =>
+        wave.map((entry) => (entry.kind === pair[0] ? { ...entry, kind: pick } : entry)),
+      ),
+    };
+  });
+  return { ...stage, segments };
+}
+
+/** Which wave of an ambush its tall mutant leaps into: the second, or the final horde's fifth. */
+const TALL_WAVE = { lock: 1, horde: 4 };
+
+/** Adds `kind` (once) to wave `at` of an ambush. */
+function withTall(waveList: WaveEntry[][], kind: EnemyKind | null, at: number): WaveEntry[][] {
+  if (!kind) return waveList;
+  const i = Math.min(at, waveList.length - 1);
+  return waveList.map((wave, n) => (n === i ? [...wave, { kind, count: 1 }] : wave));
 }
 
 /** Waves in a Megamix's final horde; its supply crate lands as the wave after `FINAL_HORDE_CRATE` begins. */
@@ -249,9 +306,16 @@ function segments(seed: StageSeed, index: number, last: number): Segment[] {
   // The lead swarmer weighs double, like the old piaçava popcorn.
   const base = [swarm[0], ...swarm, ...seed.core];
   const leg = (n: number) => [...base, ...revealed(seed, n), ...fresh(seed, n)];
+  const beats = tallBeats(seed);
   const end: Segment =
     seed.finale === 'horde' || !seed.bossId
-      ? { kind: 'lock', tag: 3, waves: finalHorde(seed, d), crate: false, crateAfter: FINAL_HORDE_CRATE }
+      ? {
+          kind: 'lock',
+          tag: 3,
+          waves: withTall(finalHorde(seed, d), beats[3], TALL_WAVE.horde),
+          crate: false,
+          crateAfter: FINAL_HORDE_CRATE,
+        }
       : { kind: 'boss', bossId: seed.bossId };
   return [
     {
@@ -266,7 +330,11 @@ function segments(seed: StageSeed, index: number, last: number): Segment[] {
     {
       kind: 'lock',
       tag: 1,
-      waves: waves(seed, 0, d, 3 + Math.round(d), 5 + Math.round(2 * d), false),
+      waves: withTall(
+        waves(seed, 0, d, 3 + Math.round(d), 5 + Math.round(2 * d), false),
+        beats[0],
+        TALL_WAVE.lock,
+      ),
       crate: true,
     },
     {
@@ -281,7 +349,11 @@ function segments(seed: StageSeed, index: number, last: number): Segment[] {
     {
       kind: 'lock',
       tag: 1,
-      waves: waves(seed, 1, d, 3 + Math.round(d), 6 + Math.round(2 * d), false),
+      waves: withTall(
+        waves(seed, 1, d, 3 + Math.round(d), 6 + Math.round(2 * d), false),
+        beats[1],
+        TALL_WAVE.lock,
+      ),
       crate: true,
     },
     {
@@ -296,7 +368,11 @@ function segments(seed: StageSeed, index: number, last: number): Segment[] {
     {
       kind: 'lock',
       tag: 2,
-      waves: waves(seed, 2, d, 4 + Math.round(d), 6 + Math.round(3 * d), true),
+      waves: withTall(
+        waves(seed, 2, d, 4 + Math.round(d), 6 + Math.round(3 * d), true),
+        beats[2],
+        TALL_WAVE.lock,
+      ),
       crate: true,
     },
     end,

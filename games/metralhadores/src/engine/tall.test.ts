@@ -12,9 +12,10 @@ import {
   VIEW_WIDTH,
 } from './constants';
 import { ENEMIES, hasTrait, REGULAR_ENEMIES } from './enemies';
-import { drainEvents, stepGame } from './simulation';
+import { capped, drainEvents, stepGame } from './simulation';
+import { FINAL_STAGE, STAGES } from './stages';
 import { input, makeGame, playing } from './testHelpers';
-import type { Enemy, GameState } from './types';
+import type { Enemy, GameState, StageSpec } from './types';
 import { isTargetable, spawnBullet, spawnEnemy } from './world';
 
 const TALL = REGULAR_ENEMIES.filter((kind) => hasTrait(kind, 'tall'));
@@ -211,5 +212,64 @@ describe('leap-in timing', () => {
     expect(e.state).toBe('leap_in');
     tick(s, e, 0.1);
     expect(e.state).toBe('move');
+  });
+});
+
+describe('scripted tall beats', () => {
+  /** The tall mutants each ambush brings, lock by lock (the final horde last). */
+  const beatsOf = (stage: StageSpec) =>
+    stage.segments.flatMap((seg) =>
+      seg.kind === 'lock' ? [seg.waves.flat().filter((entry) => TALL.includes(entry.kind as never))] : [],
+    );
+
+  it('never come from the walking legs', () => {
+    for (const stage of STAGES)
+      for (const seg of stage.segments)
+        if (seg.kind === 'push') for (const kind of seg.pool) expect(TALL, stage.id).not.toContain(kind);
+  });
+
+  it('0 on stage 1, 2 on boss stages (locks 2 and 3), 3 on Megamix and the tower', () => {
+    for (const stage of STAGES) {
+      const beats = beatsOf(stage);
+      const counts = beats.map((entries) => entries.reduce((n, entry) => n + entry.count, 0));
+      const total = counts.reduce((a, b) => a + b, 0);
+      if (stage.index === 0) expect(total).toBe(0);
+      else if (stage.id === 'tower') expect(counts).toEqual([1, 1, 1]);
+      else if (stage.finale === 'horde') expect(counts, stage.id).toEqual([0, 1, 1, 1]);
+      else expect(counts, stage.id).toEqual([0, 1, 1]);
+    }
+  });
+
+  it("a Megamix alternates its act's pair: A, B, A", () => {
+    for (const stage of STAGES.filter((st) => st.finale === 'horde')) {
+      const kinds = beatsOf(stage).flatMap((entries) => entries.map((entry) => entry.kind));
+      const [a, b] = stage.tall;
+      expect(kinds, stage.id).toEqual([a, b, a]);
+    }
+  });
+
+  it('the tower picks one tall mutant from each act per run, the same for the same seed', () => {
+    const tower = STAGES[FINAL_STAGE];
+    const acts = tower.tallPicks ?? [];
+    expect(acts).toHaveLength(3);
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const lineUp = beatsOf(makeGame({ stageIndex: FINAL_STAGE, seed }).stage).map(
+        (entries) => entries[0].kind,
+      );
+      lineUp.forEach((kind, act) => expect(acts[act]).toContain(kind));
+      expect(beatsOf(makeGame({ stageIndex: FINAL_STAGE, seed }).stage).map((e) => e[0].kind)).toEqual(
+        lineUp,
+      );
+      seen.add(lineUp.join());
+    }
+    expect(seen.size).toBeGreaterThan(4);
+  });
+
+  it('only one tall mutant is ever on the field at a time', () => {
+    const s = arena();
+    spawnEnemy(s, 'marimbondochamine', s.player.x + 200);
+    expect(capped(s, 'pinguimgeladeira')).toBe(true);
+    expect(capped(s, 'piacava')).toBe(false);
   });
 });

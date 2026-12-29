@@ -1,5 +1,7 @@
 # Metralhadores — 12-Stage Campaign & Enemy Expansion Spec
 
+> **Superseded in part:** the tall mutants' stats, entrance and stage cadence now follow `tall_enemies_spec.md`.
+>
 > **How to use this file:** Drop this file into your repository under `games/metralhadores/expansion_spec.md`. It replaces the old flat `elite` / `isFlier` flags with a **4-axis enemy taxonomy**, adds **15 new mutants** (9 stage exclusives, 3 multi-cell tall enemies, and 3 alternating weak swarmers), and expands the campaign from **9 to 12 stages** by inserting **3 no-boss Megamix horde levels** (_A Feira_, _O Metrô_, and _A Obra_). Feed the **Phased Copilot Prompts** in Section 7 to GitHub Copilot one phase at a time.
 
 ---

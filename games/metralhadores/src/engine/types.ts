@@ -544,7 +544,10 @@ export type StageSpec = {
   /** The stage's own mutants (a Megamix: the act's mix), revealed leg by leg. */
   exclusives: readonly EnemyKind[];
   core: readonly EnemyKind[];
+  /** Its tall mini-boss mutants (scripted into its ambushes; the tower lists all six). */
   tall: readonly EnemyKind[];
+  /** The tower: each lock's tall mutant is picked per run from one act's pair (`withTallPicks`). */
+  tallPicks?: readonly (readonly EnemyKind[])[];
   finale: StageFinale;
   /** Null on a Megamix (no boss). */
   bossId: BossId | null;

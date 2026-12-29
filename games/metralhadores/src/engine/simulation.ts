@@ -46,7 +46,7 @@ import {
 import { contactDamage, QUARTERS } from './damage';
 import { ENEMIES, hasTrait, isAirborne } from './enemies';
 import { pick, random, randomInt, randomRange } from './prng';
-import { FINAL_STAGE, hordeStage, STAGES, stageDistance, swarmersOf } from './stages';
+import { FINAL_STAGE, hordeStage, STAGES, stageDistance, swarmersOf, withTallPicks } from './stages';
 import type {
   Enemy,
   EnemyKind,
@@ -118,9 +118,12 @@ export function createGame(config: GameConfig): GameState {
   const stage =
     config.horde?.length || config.hordeBosses?.length
       ? hordeStage(config.stageIndex, config.horde ?? [], config.hordeBosses ?? [])
-      : config.rescues === undefined || (spec.rescues === null && spec.finale === 'boss')
-        ? spec
-        : { ...spec, rescues: config.rescues };
+      : withTallPicks(
+          config.rescues === undefined || (spec.rescues === null && spec.finale === 'boss')
+            ? spec
+            : { ...spec, rescues: config.rescues },
+          config.seed,
+        );
   const s: GameState = {
     config,
     stage,

@@ -128,13 +128,21 @@ function fight(characterId: CharacterId, kind: EnemyKind, seed: number, pressure
   while (s.time < TIMEOUT) {
     const limit = capped(kind) ? 1 : pressure;
     for (let n = alive(s); n < limit && spawned < TARGET; n++) {
-      const x = stationary(kind)
-        ? insideViewX(s, 70)
-        : side
-          ? s.cameraX - 20 - random() * 60
-          : s.cameraX + VIEW_WIDTH + 20 + random() * 60;
+      // Tall mutants skip their leap-in: they start landed at their nearest landing offset.
+      const landing = ENEMIES[kind].landingOffset;
+      const x = landing
+        ? Math.max(
+            s.cameraX + 48,
+            Math.min(s.cameraX + VIEW_WIDTH - 48, s.player.x + (side ? -1 : 1) * landing[0]),
+          )
+        : stationary(kind)
+          ? insideViewX(s, 70)
+          : side
+            ? s.cameraX - 20 - random() * 60
+            : s.cameraX + VIEW_WIDTH + 20 + random() * 60;
       const e = spawnEnemy(s, kind, x);
       e.facing = kind === 'cervejego' ? (side ? 1 : -1) : e.x < s.player.x ? 1 : -1;
+      if (landing) e.entered = true;
       side = !side;
       spawned += 1;
     }

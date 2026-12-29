@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { killEnemy } from './combat';
 import { ENEMIES } from './enemies';
 import { cheatWin, drainEvents, hudSnapshot, stepGame } from './simulation';
-import { FINAL_HORDE_CRATE, FINAL_HORDE_WAVES, STAGES, stageMarkers, stageRoster } from './stages';
+import { FINAL_HORDE_CRATE, FINAL_HORDE_WAVES, STAGES, stageMarkers, stageRoster, tallBeats } from './stages';
 import { input, makeGame, run } from './testHelpers';
 import type { EnemyKind, GameEvent, GameState } from './types';
 
@@ -37,7 +37,7 @@ function beatHorde(s: GameState, events: GameEvent[]) {
 }
 
 describe('Megamix stages', () => {
-  it('are stages 4, 8 and 11: no boss, a final horde mixing the act and its tall mutant', () => {
+  it('are stages 4, 8 and 11: no boss, a final horde mixing the act and one of its tall mutants', () => {
     expect(STAGES.flatMap((stage) => (stage.finale === 'horde' ? [stage.index] : []))).toEqual(MEGAMIX);
     for (const index of MEGAMIX) {
       const stage = STAGES[index];
@@ -48,7 +48,9 @@ describe('Megamix stages', () => {
       if (end?.kind !== 'lock') continue;
       expect(end.waves).toHaveLength(FINAL_HORDE_WAVES);
       const kinds = new Set(end.waves.flat().map((entry) => entry.kind));
-      for (const kind of [...stage.exclusives, ...stage.tall]) expect(kinds).toContain(kind);
+      for (const kind of stage.exclusives) expect(kinds).toContain(kind);
+      expect(kinds).toContain(stage.tall[0]);
+      expect(tallBeats(stage)[3]).toBe(stage.tall[0]);
       expect(kinds).toContain('piacava');
       expect(kinds).toContain('quatirodo');
       expect(stageMarkers(stage).at(-1)?.kind).toBe('horde');
@@ -83,15 +85,16 @@ describe('Megamix stages', () => {
     crate.hp = 1;
     const kinds = () => s.pickups.filter((p) => p.active).map((p) => p.kind);
     expect(kinds()).not.toContain('overcharge');
-    // The friend's auto-aim shoots it open.
+    // The friend's auto-aim shoots it open (standing on it, they may grab both on the spot).
+    const picked: string[] = [];
     for (let i = 0; i < 60 * 5 && crate.active; i++) {
       s.player.invuln = 1;
       stepGame(s, input());
+      for (const e of drainEvents(s)) if (e.type === 'pickup') picked.push(e.kind);
     }
     expect(crate.active).toBe(false);
-    expect(kinds()).toContain('health');
-    // The brigadeiro may already be in the friend's hands.
-    expect(kinds().includes('overcharge') || s.player.overcharge > 0).toBe(true);
+    expect([...kinds(), ...picked]).toContain('health');
+    expect([...kinds(), ...picked]).toContain('overcharge');
   });
 
   it("an Extended final horde ends on the stage's cage", () => {
@@ -132,17 +135,14 @@ describe('swarmer rotation', () => {
     for (const index of [...MEGAMIX, 11]) expect(swarmers(index)).toHaveLength(6);
   });
 
-  it('a boss stage keeps to 6–7 kinds and reveals its second exclusive and tall mutant in later legs', () => {
+  it('a boss stage keeps to 6–7 kinds and reveals its second exclusive in a later leg', () => {
     for (const stage of STAGES.filter((st) => st.finale === 'boss' && st.id !== 'tower')) {
       expect(stageRoster(stage).filter((foe) => foe !== stage.bossId).length).toBeGreaterThanOrEqual(6);
       expect(stageRoster(stage).filter((foe) => foe !== stage.bossId).length).toBeLessThanOrEqual(7);
       const pushes = stage.segments.flatMap((seg) => (seg.kind === 'push' ? [seg.pool] : []));
       expect(pushes[0]).not.toContain(stage.exclusives[1]);
       expect(pushes[1]).toContain(stage.exclusives[1]);
-      for (const tall of stage.tall) {
-        expect(pushes[1]).not.toContain(tall);
-        expect(pushes[2]).toContain(tall);
-      }
+      for (const tall of stage.tall) for (const pool of pushes) expect(pool).not.toContain(tall);
     }
   });
 });
