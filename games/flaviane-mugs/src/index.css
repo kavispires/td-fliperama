@@ -1,0 +1,87 @@
+@import "tailwindcss" source("./");
+@import "../../../shared/ui/theme.css";
+
+/* Flaviane's infomercial palette: yellow #facc15 on warm brown, so the kit's ink cards turn brown too. */
+@theme {
+  --color-accent: #facc15;
+  --color-accent-bright: #fde047;
+  --color-accent-edge: #fef08a;
+  --color-accent-deep: #a16207;
+  --color-ink: #1f1206;
+  --color-ink-soft: #3b220b;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  color: #fffbeb;
+  background-color: #1f1206;
+  background-image:
+    radial-gradient(ellipse at 15% 0%, #facc1540, transparent 55%),
+    radial-gradient(ellipse at 85% 100%, #78350f66, transparent 60%),
+    repeating-linear-gradient(45deg, #ffffff05 0 18px, transparent 18px 36px);
+  overscroll-behavior: none;
+}
+
+body {
+  min-width: 320px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@keyframes wobble {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes fm-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.fm-ticker-track {
+  animation: fm-ticker 60s linear infinite;
+}
+
+.fm-wobble {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wobble 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fm-ticker-track,
+  .fm-wobble {
+    animation-play-state: paused;
+  }
+}
+
+/* Phone taps: no double-tap zoom, text selection or long-press callout on buttons. */
+button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The play screen keeps clear of notches and home indicators (index.html sets viewport-fit=cover). */
+.stage-safe {
+  --stage-pad: 0.5rem;
+  padding: max(var(--stage-pad), env(safe-area-inset-top)) max(var(--stage-pad), env(safe-area-inset-right))
+    max(var(--stage-pad), env(safe-area-inset-bottom)) max(var(--stage-pad), env(safe-area-inset-left));
+}
+
+@media (min-width: 640px) {
+  .stage-safe {
+    --stage-pad: 1rem;
+  }
+}

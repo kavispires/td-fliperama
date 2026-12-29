@@ -1,8 +1,9 @@
-import type { Localized } from '@shared/i18n';
+import type { Language, Localized } from '@shared/i18n';
 
 export interface GameEntry {
   id: string;
-  title: string;
+  /** A plain name, or one per language when the game is translated (see `gameTitle`). */
+  title: string | Localized<string>;
   inspiredBy: string;
   tagline: Localized<string>;
   tags: Localized<string[]>;
@@ -47,21 +48,6 @@ export const games: GameEntry[] = [
     },
     accent: '#38bdf8',
     poster: 'girls-pop/poster.jpg',
-  },
-  {
-    id: 'hotline-pizza',
-    title: 'Hotline Pizza',
-    inspiredBy: 'Pizza Frenzy',
-    tagline: {
-      en: 'Answer the phones, stack matching orders and race them to the right kitchen across twelve towns.',
-      pt: 'Atenda os telefones, junte pedidos iguais e corra com eles para a cozinha certa em doze cidades.',
-    },
-    tags: {
-      en: ['Arcade', 'Time management', 'Three modes'],
-      pt: ['Arcade', 'Gerenciamento de tempo', 'Três modos'],
-    },
-    accent: '#e8553d',
-    hidden: true,
   },
   {
     id: 'kabum',
@@ -138,8 +124,28 @@ export const games: GameEntry[] = [
     accent: '#14b8a6',
     poster: 'metralhadores/poster.jpg',
   },
+  {
+    id: 'flaviane-mugs',
+    title: { en: 'Flaviane Mugs', pt: 'Xícaras Flaviane' },
+    inspiredBy: 'Pizza Frenzy',
+    tagline: {
+      en: 'Because being hot is not an option. Take the calls, stack the orders and ship luxury empty mugs across a 12-stop campaign to the White House.',
+      pt: 'Porque ser sexy não é opção. Atenda as ligações, junte os pedidos e despache xícaras vazias de luxo numa campanha de 12 paradas rumo à Casa Branca.',
+    },
+    tags: {
+      en: ['Arcade', 'Time management', 'Infomercial'],
+      pt: ['Arcade', 'Gerenciamento de tempo', 'Telecompras'],
+    },
+    accent: '#facc15',
+    hidden: true,
+  },
 ];
 
 export function gameUrl(id: string, base: string = import.meta.env.BASE_URL): string {
   return `${base}games/${id}/`;
+}
+
+/** A game's display name in the given language. */
+export function gameTitle(game: Pick<GameEntry, 'title'>, language: Language): string {
+  return typeof game.title === 'string' ? game.title : game.title[language];
 }

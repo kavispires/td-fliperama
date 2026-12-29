@@ -5,7 +5,7 @@ import { LANGUAGE_STORAGE_KEY } from '@shared/i18n';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import packageJson from '../package.json';
-import { games } from './games';
+import { games, gameTitle } from './games';
 import { Hub } from './Hub';
 
 vi.mock('@shared/hardRefresh', () => ({ hardRefresh: vi.fn(() => Promise.resolve()) }));
@@ -86,16 +86,17 @@ describe('Hub', () => {
 
     render(<Hub />);
     for (const game of games) {
-      const link = screen.queryByRole('link', { name: new RegExp(game.title) });
+      const link = screen.queryByRole('link', { name: new RegExp(gameTitle(game, 'en')) });
       if (game.hidden) expect(link).toBeNull();
       else expect(link).toHaveAttribute('href', `/games/${game.id}/`);
     }
   });
 
-  it('keeps Hotline Pizza off the selection page', () => {
-    render(<Hub />);
-    expect(screen.queryByText('Hotline Pizza')).toBeNull();
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(7);
+  it('names a translated game in each language', () => {
+    const flaviane = games.find((game) => game.id === 'flaviane-mugs');
+    if (!flaviane) throw new Error('flaviane-mugs is not registered');
+    expect(gameTitle(flaviane, 'en')).toBe('Flaviane Mugs');
+    expect(gameTitle(flaviane, 'pt')).toBe('Xícaras Flaviane');
   });
 });
 

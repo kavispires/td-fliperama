@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { applyClear, newSave } from '../games/boss-battles/src/engine/overworld';
 import { campaignProgress as bossBattles } from '../games/boss-battles/src/progress';
 import { STORAGE_KEY as BOSS_BATTLES_KEY } from '../games/boss-battles/src/state/useSaveStore';
+import { campaignProgress as flavianeMugs } from '../games/flaviane-mugs/src/progress';
+import { STORAGE_KEY as FLAVIANE_MUGS_KEY } from '../games/flaviane-mugs/src/state/useSaveStore';
 import { campaignProgress as girlsPop } from '../games/girls-pop/src/progress';
 import { STORAGE_KEY as GIRLS_POP_KEY } from '../games/girls-pop/src/state/useSaveStore';
 import { BOSS_STAGE, STAGE_COUNT as LEAGUE_STAGES } from '../games/josistas/src/engine/stages';
@@ -25,7 +27,10 @@ const fraction = (value: { fraction: number } | null) => value?.fraction;
 describe('hub progress sources', () => {
   it('covers every game on the hub with its real save key', () => {
     const visible = games.filter((game) => !game.hidden).map((game) => game.id);
-    expect(Object.keys(PROGRESS_SOURCES).sort()).toEqual([...visible].sort());
+    const registered = games.map((game) => game.id);
+    // Hidden games may keep a source ready for when they reach the hub.
+    expect(Object.keys(PROGRESS_SOURCES)).toEqual(expect.arrayContaining(visible));
+    for (const id of Object.keys(PROGRESS_SOURCES)) expect(registered).toContain(id);
     expect(
       Object.fromEntries(Object.entries(PROGRESS_SOURCES).map(([id, source]) => [id, source.key])),
     ).toEqual({
@@ -36,6 +41,7 @@ describe('hub progress sources', () => {
       'td-kart': TD_KART_KEY,
       'boss-battles': BOSS_BATTLES_KEY,
       metralhadores: METRALHADORES_KEY,
+      'flaviane-mugs': FLAVIANE_MUGS_KEY,
     });
   });
 
@@ -101,5 +107,11 @@ describe('campaignProgress', () => {
     expect(fraction(metralhadores({ save: { clearedStages: [0, 1, 1, 42] } }))).toBeCloseTo(2 / 12);
     expect(metralhadores({ save: { clearedStages: [8] } })?.complete).toBe(false);
     expect(metralhadores({ save: { clearedStages: [11] } })?.complete).toBe(true);
+  });
+
+  it('Flaviane Mugs counts the twelve campaign stops and finishes on Mars', () => {
+    expect(fraction(flavianeMugs({ clearedCities: [0, 1, 1, 42, -1] }))).toBeCloseTo(2 / 12);
+    expect(flavianeMugs({ clearedCities: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] })?.complete).toBe(false);
+    expect(flavianeMugs({ clearedCities: [11] })?.complete).toBe(true);
   });
 });

@@ -98,8 +98,8 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          name: 'hotline-pizza',
-          include: ['games/hotline-pizza/src/**/*.test.{ts,tsx}'],
+          name: 'flaviane-mugs',
+          include: ['games/flaviane-mugs/src/**/*.test.{ts,tsx}'],
           environment: 'node',
         },
       },

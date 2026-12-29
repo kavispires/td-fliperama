@@ -1,5 +1,6 @@
 import { type CampaignProgress, readPersisted } from '@shared/progress';
 import { campaignProgress as bossBattles } from '../games/boss-battles/src/progress';
+import { campaignProgress as flavianeMugs } from '../games/flaviane-mugs/src/progress';
 import { campaignProgress as girlsPop } from '../games/girls-pop/src/progress';
 import { campaignProgress as josistas } from '../games/josistas/src/progress';
 import { campaignProgress as kabum } from '../games/kabum/src/progress';
@@ -22,6 +23,7 @@ export const PROGRESS_SOURCES: Readonly<Record<string, ProgressSource>> = {
   'td-kart': { key: 'td-kart:v1', campaignProgress: tdKart },
   'boss-battles': { key: 'boss-battles:v1', campaignProgress: bossBattles },
   metralhadores: { key: 'metralhadores:v1', campaignProgress: metralhadores },
+  'flaviane-mugs': { key: 'flaviane-mugs:v1', campaignProgress: flavianeMugs },
 };
 
 /** A game's progress from its save, or null when it has none yet (or reports none). */

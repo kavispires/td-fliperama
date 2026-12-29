@@ -2,7 +2,7 @@ import { setControls } from './controls';
 
 /** Standard-mapping gamepad (Xbox layout) helpers shared by every game. */
 export const PAD_START = 9;
-const STICK_DEADZONE = 0.35;
+export const STICK_DEADZONE = 0.35;
 
 // Buttons down at the last poll, per pad. Null until a pad is first seen.
 let lastPressed: boolean[] | null = null;

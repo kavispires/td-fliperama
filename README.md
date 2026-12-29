@@ -8,12 +8,12 @@ its own page in a single Vite multi-page app. Card and tabletop remakes live in 
 | ------------------------------ | --------------------- | ------------------------------------------------------ |
 | Girls Pop!                     | `games/girls-pop`     | Super Pang                                             |
 | Boss Battles                   | `games/boss-battles`  | Super Mario World                                      |
-| Hotline Pizza                  | `games/hotline-pizza` | Pizza Frenzy                                           |
 | Escravos de Jó National League | `games/josistas`      | Escravos de Jó (Brazilian circle game) & Rhythm Heaven |
 | Kabum!                         | `games/kabum`         | Super Bomberman                                        |
 | Metralhadores                  | `games/metralhadores` | Sunset Riders                                          |
 | TD Fight                       | `games/td-fight`      | Street Fighter II                                      |
 | TD Kart                        | `games/td-kart`       | Super Mario Kart                                       |
+| Flaviane Mugs                  | `games/flaviane-mugs` | Pizza Frenzy                                           |
 
 ## Stack
 
@@ -28,7 +28,7 @@ yarn build                   # typecheck + build every page into dist/
 yarn test                    # all vitest projects (one per game + hub)
 yarn check                   # Biome lint + format check
 yarn deploy                  # build and publish to GitHub Pages (https://fliperama.kavispires.com/)
-yarn balance:hotline-pizza   # headless balance bot (REACTION=1.0 SEEDS=6 MODE=speed)
+yarn balance:flaviane-mugs   # headless balance bot (REACTION=1.0 SEEDS=6 MODE=speed)
 yarn templates:td-fight      # regenerate TD Fight's humanoid_template_4x4.png sprite template
 yarn templates:girls-pop     # regenerate Bia's sprite-sheet template (and the poster placeholder if missing)
 yarn templates:kabum       # regenerate Kabum!'s labeled sprite-sheet templates (and the poster placeholder if missing)
@@ -36,6 +36,7 @@ yarn templates:josistas     # regenerate Escravos de Jó National League's label
 yarn templates:td-kart      # regenerate TD Kart's labeled #FF00FF sprite-sheet templates and course floor guides
 yarn templates:boss-battles # regenerate Boss Battles' labeled #FF00FF hero, boss and item/FX sheet templates
 yarn templates:metralhadores # regenerate Metralhadores' labeled friend, mutant, boss, pickup and gun sheet templates
+yarn templates:flaviane-mugs # regenerate Flaviane Mugs' labeled 5-expression spokesperson-cam sheet template
 yarn midi:td-fight <dir>     # export a game's soundtrack as MIDI files (also midi:girls-pop, midi:kabum, midi:josistas, midi:td-kart, midi:boss-battles, midi:metralhadores)
 ```
 

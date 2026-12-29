@@ -8,7 +8,7 @@ import { useGamepadMenu } from '@shared/useGamepadMenu';
 import clsx from 'clsx';
 import { ArrowRight, Check, Gamepad2, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { type GameEntry, games, gameUrl } from './games';
+import { type GameEntry, games, gameTitle, gameUrl } from './games';
 import { InstallButton } from './InstallButton';
 import { hubText } from './i18n';
 import { readProgress } from './progress';
@@ -77,7 +77,7 @@ function GameCard({ game, language }: { game: GameEntry; language: Language }) {
       )}
       {progress && <ProgressBar progress={progress} language={language} />}
       <div>
-        <h2 className="text-2xl font-semibold tracking-tight">{game.title}</h2>
+        <h2 className="text-2xl font-semibold tracking-tight">{gameTitle(game, language)}</h2>
         <p className="mt-1 text-xs tracking-widest text-white/50 uppercase">
           {t.inspiredBy(game.inspiredBy)}
         </p>
