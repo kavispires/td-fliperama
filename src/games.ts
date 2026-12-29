@@ -125,7 +125,7 @@ export const games: GameEntry[] = [
   },
   {
     id: 'metralhadores',
-    title: 'Metralhadores',
+    title: 'Metralhadores Turbo',
     inspiredBy: 'Sunset Riders',
     tagline: {
       en: 'Run, dash and auto-blast through nine stages of goopy mutant hordes to rescue your friends from Yvolanda.',

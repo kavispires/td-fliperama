@@ -19,7 +19,7 @@ const root = document.getElementById('root');
 if (!root) throw new Error('Application root is missing.');
 createRoot(root).render(
   <StrictMode>
-    <GamePreloader title="Metralhadores" urls={ASSET_URLS}>
+    <GamePreloader title="Metralhadores Turbo" urls={ASSET_URLS}>
       {CREDITS_PREVIEW ? <CreditsPreview /> : <App />}
     </GamePreloader>
   </StrictMode>,

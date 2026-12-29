@@ -130,7 +130,7 @@ export function Title({
     <Screen className="relative isolate justify-end pb-10 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:pb-4">
       {/* The square poster's logo sits mid-image: crop low so it lands above the menu. */}
       <TitleBackdrop src={POSTER_URL} crop="object-[50%_90%] [@media(max-height:520px)]:object-[50%_82%]" />
-      <h1 className="sr-only">Metralhadores</h1>
+      <h1 className="sr-only">Metralhadores Turbo</h1>
       <p className="sr-only">{t.tagline}</p>
       {save.who && (
         <p className="text-sm text-white/85 [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">
