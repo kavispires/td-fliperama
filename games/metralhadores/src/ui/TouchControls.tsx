@@ -49,16 +49,22 @@ function PadButton({
   );
 }
 
-/** Spec §4 phone layout: big ← → bottom-left, a big DASH bottom-right with a smaller BOMB above it. */
+/**
+ * Spec §4 phone layout: big ← → bottom-left, a big DASH bottom-right with a smaller BOMB above it (and a FIRE
+ * button beside them in a hold-to-fire Trophy Room horde).
+ */
 export function TouchControls({
   controller,
   onPress,
   overlay,
+  fire = false,
 }: {
   controller: GameController;
   onPress: () => void;
   /** Landscape phones float the pads over the screen edges instead of stacking them below. */
   overlay: boolean;
+  /** Show a FIRE button (hold-to-fire hordes). */
+  fire?: boolean;
 }) {
   const t = useTranslation(metralhadoresText).touch;
   const arrows = (
@@ -83,7 +89,7 @@ export function TouchControls({
       </PadButton>
     </div>
   );
-  const buttons = (
+  const column = (
     <div className="flex flex-col items-end gap-2">
       <PadButton
         control="bomb"
@@ -104,6 +110,22 @@ export function TouchControls({
         DASH
       </PadButton>
     </div>
+  );
+  const buttons = fire ? (
+    <div className="flex items-end gap-2">
+      <PadButton
+        control="fire"
+        controller={controller}
+        label={t.fire}
+        onPress={onPress}
+        className="size-20 border-amber-300/60 bg-amber-500/30 text-sm active:bg-amber-500/60"
+      >
+        FIRE
+      </PadButton>
+      {column}
+    </div>
+  ) : (
+    column
   );
   if (overlay) {
     return (

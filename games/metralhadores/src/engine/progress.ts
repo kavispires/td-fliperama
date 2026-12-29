@@ -518,7 +518,7 @@ const trophyGroup = (kind: EnemyKind): number =>
   ENEMIES[kind].traits.includes('tall') ? 2 : ENEMIES[kind].tier === 'elite' ? 1 : 0;
 
 /**
- * Every mutant trophy (with the Queijinho puff and the Boi-Boteco's Micadeira), easiest first: normal, elite,
+ * Every mutant trophy (with the Queijinho puff and the Boiteco's Micadeira), easiest first: normal, elite,
  * then tall, each by points and then attack; ties keep the order you meet them in.
  */
 export const TROPHY_MUTANTS: readonly EnemyKind[] = [
@@ -566,7 +566,7 @@ function sanitizeKills(raw: unknown, cleared: readonly number[]): SaveData['kill
     return kills;
   }
   for (const stage of cleared) for (const foe of stageRoster(STAGES[stage])) kills[foe] = 1;
-  // Every Capiqueijo splits into Queijinhos; the Boi-Boteco always calls in Micadeiras.
+  // Every Capiqueijo splits into Queijinhos; the Boiteco always calls in Micadeiras.
   if (kills.capiqueijo) kills.queijinho = 1;
   if (kills.boi_boteco) kills.micadeira = 1;
   return kills;

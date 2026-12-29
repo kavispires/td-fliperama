@@ -1,5 +1,15 @@
 import type { Localized } from '@shared/i18n';
-import type { BossMoveId, EnemyMovement, EnemyRole, EnemyTier, EnemyTrait } from '../engine/types';
+import type {
+  BossMoveId,
+  EnemyMovement,
+  EnemyRole,
+  EnemyTier,
+  EnemyTrait,
+  HordeDensity,
+  HordeFiring,
+  HordeHearts,
+  HordeHero,
+} from '../engine/types';
 
 /**
  * Every player-facing string in Metralhadores' UI. Stage, gun, mutant and boss names and roles live in
@@ -241,10 +251,52 @@ const en = {
     body: 'The city is (sticky but) safe. All nine friends are back together, and the dogs approve.',
     continue: 'Continue',
   },
+  hordeOptions: {
+    heading: 'Horde options',
+    intro: 'Set up the run, then pick your friend.',
+    hero: 'Hero',
+    heroes: { wimpy: 'Wimpy', regular: 'Regular', mighty: 'Mighty' } satisfies Record<HordeHero, string>,
+    heroHints: {
+      wimpy: 'Shoots half as fast',
+      regular: 'Shoots as usual',
+      mighty: 'Shoots twice as fast',
+    } satisfies Record<HordeHero, string>,
+    hearts: 'Hearts',
+    heartsChoices: { one_hit: 'One hit', normal: 'Normal', cant_die: "Can't die" } satisfies Record<
+      HordeHearts,
+      string
+    >,
+    heartsHints: {
+      one_hit: '¼ heart: any hit downs you',
+      normal: 'Your usual hearts',
+      cant_die: 'Hits hurt, but never below ¼ heart',
+    } satisfies Record<HordeHearts, string>,
+    shooting: 'Shooting',
+    firing: { auto: 'Auto', hold: 'Hold to fire' } satisfies Record<HordeFiring, string>,
+    firingHints: {
+      auto: 'Fires at the nearest mutant by itself',
+      hold: 'Hold J · RT · FIRE to shoot (aiming stays automatic)',
+    } satisfies Record<HordeFiring, string>,
+    horde: 'Horde',
+    densities: { one: 'One at a time', normal: 'Normal', swarm: 'Swarm' } satisfies Record<
+      HordeDensity,
+      string
+    >,
+    densityHints: {
+      one: 'A single mutant at once',
+      normal: 'The usual horde',
+      swarm: 'Bigger, faster waves',
+    } satisfies Record<HordeDensity, string>,
+    scenery: 'Scenery',
+    random: 'Random',
+    noKills: "Mighty and Can't die runs are just for fun: their kills don't count.",
+    next: 'Pick a friend',
+    back: 'Back',
+  },
   howTo: {
     title: 'How to play',
     rules: [
-      'You shoot automatically at the nearest mutant in range. Just move, dash and survive.',
+      'You shoot automatically at the nearest mutant in range. Just move, dash and survive. (Trophy Room hordes can switch to hold-to-fire.)',
       'Dodge Dash gives a moment of invincibility: dash through lunges, rolls, waves and shields.',
       'Emergency Bombs clear the screen and hurt bosses. You start with 2.',
       'Shoot crates for Guaraná (+1 ♥), bombs and Turbo (faster fire).',
@@ -262,6 +314,7 @@ const en = {
     moveTouch: '← →',
     dash: 'Dodge Dash',
     bomb: 'Bomb',
+    fire: 'Fire (hold-to-fire only)',
     pause: 'Pause',
     mute: 'Mute',
   },
@@ -281,6 +334,7 @@ const en = {
     right: 'Move right',
     dash: 'Dash',
     bomb: 'Bomb',
+    fire: 'Fire',
   },
   story: {
     next: 'Next',
@@ -636,10 +690,46 @@ const pt: MetralhadoresText = {
     body: 'A cidade está (grudenta, mas) a salvo. Os nove amigos estão juntos de novo, e os cachorros aprovam.',
     continue: 'Continuar',
   },
+  hordeOptions: {
+    heading: 'Opções do bando',
+    intro: 'Ajuste a partida e depois escolha o amigo.',
+    hero: 'Herói',
+    heroes: { wimpy: 'Fracote', regular: 'Normal', mighty: 'Poderoso' },
+    heroHints: {
+      wimpy: 'Atira na metade da velocidade',
+      regular: 'Atira como sempre',
+      mighty: 'Atira duas vezes mais rápido',
+    },
+    hearts: 'Corações',
+    heartsChoices: { one_hit: 'Um golpe', normal: 'Normal', cant_die: 'Imortal' },
+    heartsHints: {
+      one_hit: '¼ de coração: qualquer golpe derruba',
+      normal: 'Seus corações de sempre',
+      cant_die: 'Os golpes doem, mas nunca abaixo de ¼ de coração',
+    },
+    shooting: 'Tiro',
+    firing: { auto: 'Automático', hold: 'Segurar para atirar' },
+    firingHints: {
+      auto: 'Atira sozinho no mutante mais perto',
+      hold: 'Segure J · RT · FIRE para atirar (a mira continua automática)',
+    },
+    horde: 'Bando',
+    densities: { one: 'Um por vez', normal: 'Normal', swarm: 'Enxame' },
+    densityHints: {
+      one: 'Um mutante de cada vez',
+      normal: 'O bando de sempre',
+      swarm: 'Ondas maiores e mais rápidas',
+    },
+    scenery: 'Cenário',
+    random: 'Aleatório',
+    noKills: 'Partidas com Poderoso ou Imortal são só diversão: os mutantes esmagados não contam.',
+    next: 'Escolher amigo',
+    back: 'Voltar',
+  },
   howTo: {
     title: 'Como jogar',
     rules: [
-      'Você atira sozinho no mutante mais perto dentro do alcance. É só andar, esquivar e sobreviver.',
+      'Você atira sozinho no mutante mais perto dentro do alcance. É só andar, esquivar e sobreviver. (Nos bandos da Sala de Troféus dá para segurar para atirar.)',
       'A Esquiva deixa você invencível por um instante: atravesse botes, rolamentos, ondas e escudos.',
       'Bombas de emergência limpam a tela e machucam chefes. Você começa com 2.',
       'Atire nas caixas para ganhar Guaraná (+1 ♥), bombas e Turbo (tiro mais rápido).',
@@ -657,6 +747,7 @@ const pt: MetralhadoresText = {
     moveTouch: '← →',
     dash: 'Esquiva',
     bomb: 'Bomba',
+    fire: 'Atirar (só segurando)',
     pause: 'Pausar',
     mute: 'Mudo',
   },
@@ -676,6 +767,7 @@ const pt: MetralhadoresText = {
     right: 'Andar para a direita',
     dash: 'Esquiva',
     bomb: 'Bomba',
+    fire: 'Atirar',
   },
   story: {
     next: 'Próximo',

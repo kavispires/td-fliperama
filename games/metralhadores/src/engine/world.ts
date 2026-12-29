@@ -4,6 +4,7 @@ import {
   CAGE_HP,
   CRATE_HP,
   FLOOR_Y,
+  JET_GROW,
   LEAP_SETTLE,
   LOCK_MARGIN,
   MAX_BLASTS,
@@ -371,6 +372,19 @@ export function addZone(
     damage,
   });
   return z;
+}
+
+/**
+ * The part of a hazard that is live right now. A water jet stretches out of its nozzle (the end behind its
+ * `facing`) over `JET_GROW`; everything else is its full box.
+ */
+export function zoneSpan(z: Pick<Zone, 'kind' | 'x' | 'w' | 'age' | 'warn' | 'facing'>): {
+  x: number;
+  w: number;
+} {
+  if (z.kind !== 'jet') return { x: z.x, w: z.w };
+  const w = z.w * Math.min(1, Math.max(0, (z.age - z.warn) / JET_GROW));
+  return { x: z.facing === 1 ? z.x : z.x + z.w - w, w };
 }
 
 export function queueBlast(

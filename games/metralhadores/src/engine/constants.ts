@@ -132,3 +132,7 @@ export const DOWN_TIME = 1.6;
 
 /** Seconds Jabutifiltro takes to swing its shell around once a friend gets behind it. */
 export const JABUTI_TURN_DELAY = 1.2;
+/** Seconds the Jabutifiltro's water jet takes to stretch from its nozzle to full length. */
+export const JET_GROW = 0.45;
+/** Seconds a Micadeira the Boiteco just released can't be hurt. */
+export const MICADEIRA_SHIELD = 1;

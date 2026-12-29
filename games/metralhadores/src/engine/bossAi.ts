@@ -1,7 +1,7 @@
 /** Mini-boss and Yvolanda move scripts (spec §7): pace, telegraph, attack, recover, repeat. */
 import { lobAt } from './ai';
 import { BOSSES, bossPhaseFor, YVOLANDA_PHASES } from './bosses';
-import { FLOOR_Y, HEADROOM, LOCK_MARGIN, VIEW_WIDTH } from './constants';
+import { FLOOR_Y, HEADROOM, LOCK_MARGIN, MICADEIRA_SHIELD, VIEW_WIDTH } from './constants';
 import { randomInt } from './prng';
 import type { BossId, BossMoveId, Enemy, GameState } from './types';
 import { addZone, centerY, emit, lockLeft, lockRight, spawnBullet, spawnEnemy } from './world';
@@ -91,6 +91,7 @@ function startMove(s: GameState, e: Enemy, move: BossMoveId): void {
         const chair = spawnEnemy(s, 'micadeira', e.x - e.facing * off);
         chair.entered = true;
         chair.cooldown = 0.8;
+        chair.invuln = MICADEIRA_SHIELD;
       }
       break;
     case 'pressure_cookers':

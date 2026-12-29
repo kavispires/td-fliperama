@@ -17,7 +17,7 @@ export type CharacterId =
 
 /**
  * The 16 regular mutants (7 core + 9 stage-exclusive), plus the cheese puffs a Capiqueijo pops into and the
- * Micadeiras the Boi-Boteco calls in.
+ * Micadeiras the Boiteco calls in.
  */
 export type EnemyKind =
   | 'piacava'
@@ -508,6 +508,8 @@ export type InputState = {
   moveX: number;
   dashPressed: boolean;
   bombPressed: boolean;
+  /** The fire button is held (only read in a Trophy Room horde set to hold-to-fire). */
+  fireHeld?: boolean;
 };
 
 export type SegmentKind = 'push' | 'lock' | 'boss';
@@ -561,6 +563,8 @@ export type StageSpec = {
    * cage, no Yvolanda); it ends when the last segment is cleared.
    */
   horde?: boolean;
+  /** A one-at-a-time horde: each lock wave is a single mutant and the next waits until it's gone. */
+  oneAtATime?: boolean;
 };
 
 /** `boss_intro`: the action holds while a card introduces the boss that just arrived. */
@@ -589,6 +593,24 @@ export type GameConfig = {
   horde?: readonly EnemyKind[];
   /** …then these mini-bosses, one after another. */
   hordeBosses?: readonly HordeBossId[];
+  /** Trophy Room horde: how the friend and the horde play. */
+  hordeOptions?: HordeOptions;
+};
+
+/** A Trophy Room horde's hero: fire rate ×0.5, ×1 or ×2. */
+export type HordeHero = 'wimpy' | 'regular' | 'mighty';
+/** One-hit: ¼ heart, any hit downs you; can't die: hits hurt but never below ¼ heart. */
+export type HordeHearts = 'one_hit' | 'normal' | 'cant_die';
+/** Auto: shoots whenever a foe is in range; hold: only while the fire button is held. */
+export type HordeFiring = 'auto' | 'hold';
+/** One at a time: a single mutant alive; swarm: denser pushes and bigger waves. */
+export type HordeDensity = 'one' | 'normal' | 'swarm';
+
+export type HordeOptions = {
+  hero: HordeHero;
+  hearts: HordeHearts;
+  firing: HordeFiring;
+  density: HordeDensity;
 };
 
 /** Mini-bosses a Trophy Room horde can end on (Yvolanda's fight needs her tower finale). */

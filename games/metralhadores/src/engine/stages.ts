@@ -3,6 +3,7 @@ import type {
   CharacterId,
   EnemyKind,
   HordeBossId,
+  HordeDensity,
   Segment,
   StageFinale,
   StageId,
@@ -425,27 +426,79 @@ export function stageRoster(stage: StageSpec): (EnemyKind | BossId)[] {
   ];
 }
 
+type HordePush = Pick<Extract<Segment, { kind: 'push' }>, 'every' | 'cap' | 'groupSize'>;
+
+/** A Trophy Room horde's two pushes and two locks (waves, mutants per wave) at each density. */
+const HORDE_DENSITY: Record<
+  HordeDensity,
+  {
+    pushes: readonly [HordePush, HordePush];
+    locks: readonly [[number, number], [number, number]];
+  }
+> = {
+  one: {
+    pushes: [
+      { every: 0.6, cap: 1, groupSize: [1, 1] },
+      { every: 0.5, cap: 1, groupSize: [1, 1] },
+    ],
+    locks: [
+      [6, 1],
+      [8, 1],
+    ],
+  },
+  normal: {
+    pushes: [
+      { every: 1.1, cap: 14, groupSize: [3, 5] },
+      { every: 0.9, cap: 18, groupSize: [3, 6] },
+    ],
+    locks: [
+      [3, 7],
+      [4, 9],
+    ],
+  },
+  swarm: {
+    pushes: [
+      { every: 0.7, cap: 22, groupSize: [5, 8] },
+      { every: 0.55, cap: 28, groupSize: [6, 9] },
+    ],
+    locks: [
+      [4, 12],
+      [5, 15],
+    ],
+  },
+};
+
 /**
  * A quick Trophy Room stage on `backdrop`'s scenery: when mutants are picked, two short pushes and two
- * ambush locks of only `kinds` (denser than the campaign); then each picked mini-boss in turn. No cage.
+ * ambush locks of only `kinds` (denser than the campaign, sparser or denser still by `density`); then each
+ * picked mini-boss in turn. No cage.
  */
 export function hordeStage(
   backdrop: number,
   kinds: readonly EnemyKind[],
   bosses: readonly HordeBossId[] = [],
+  density: HordeDensity = 'normal',
 ): StageSpec {
   const base = STAGES[Math.max(0, Math.min(FINAL_STAGE, backdrop))];
   const pool: EnemyKind[] = kinds.length || bosses.length ? [...kinds] : ['piacava'];
-  const wave = (count: number, size: number): WaveEntry[][] =>
+  const one = density === 'one';
+  // One at a time: every wave is a single mutant, taking the picks in turn.
+  const wave = ([count, size]: readonly [number, number]): WaveEntry[][] =>
     Array.from({ length: count }, (_, i) =>
-      pool.map((kind, j) => ({ kind, count: Math.max(1, Math.round(size / pool.length) + ((i + j) % 2)) })),
+      one
+        ? [{ kind: pool[i % pool.length], count: 1 }]
+        : pool.map((kind, j) => ({
+            kind,
+            count: Math.max(1, Math.round(size / pool.length) + ((i + j) % 2)),
+          })),
     );
+  const { pushes, locks } = HORDE_DENSITY[density];
   const mutants: Segment[] = pool.length
     ? [
-        { kind: 'push', length: 1100, every: 1.1, cap: 14, pool, groupSize: [3, 5], crateAt: 0.5 },
-        { kind: 'lock', tag: 1, waves: wave(3, 7), crate: true },
-        { kind: 'push', length: 1100, every: 0.9, cap: 18, pool, groupSize: [3, 6], crateAt: null },
-        { kind: 'lock', tag: 2, waves: wave(4, 9), crate: true },
+        { kind: 'push', length: 1100, ...pushes[0], pool, crateAt: 0.5 },
+        { kind: 'lock', tag: 1, waves: wave(locks[0]), crate: true },
+        { kind: 'push', length: 1100, ...pushes[1], pool, crateAt: null },
+        { kind: 'lock', tag: 2, waves: wave(locks[1]), crate: true },
       ]
     : [];
   const rush: Segment[] = bosses.map((bossId) => ({ kind: 'boss', bossId }));
@@ -454,6 +507,7 @@ export function hordeStage(
     rescues: null,
     finale: 'boss',
     horde: true,
+    ...(one ? { oneAtATime: true } : {}),
     segments: [...mutants, ...rush],
   };
 }

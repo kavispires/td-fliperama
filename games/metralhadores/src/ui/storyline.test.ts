@@ -6,7 +6,7 @@ import { storyAfterStage, storyBeforeStage } from './storyline';
 const t = metralhadoresText.en.story;
 const hero = { id: 'flaviane', name: 'Flaviane' } as const;
 // Kavis, not the stage's built-in Maris: the cage holds whoever the save shuffled there.
-const names = { stage: 'The Street', boss: 'Boi-Boteco', caged: { id: 'kavis', name: 'Kavis' } } as const;
+const names = { stage: 'The Street', boss: 'Boiteco', caged: { id: 'kavis', name: 'Kavis' } } as const;
 
 describe('storyBeforeStage', () => {
   it('opens a fresh save with the prologue, then the stage intro with the caged friend', () => {
@@ -16,7 +16,7 @@ describe('storyBeforeStage', () => {
     expect(story.slides).toHaveLength(4);
     const intro = story.slides[3];
     expect(intro.text).toContain('Kavis');
-    expect(intro.text).toContain('Boi-Boteco');
+    expect(intro.text).toContain('Boiteco');
     expect(intro.portraits).toEqual([
       { art: { kind: 'boss', id: 'boi_boteco' } },
       { art: { kind: 'friend', id: 'kavis', frame: 'caged1' }, caged: true },
@@ -42,14 +42,14 @@ describe('storyBeforeStage', () => {
 describe('storyAfterStage', () => {
   const after = {
     stage: 'The Street',
-    boss: 'Boi-Boteco',
+    boss: 'Boiteco',
     rescued: { id: 'maris', name: 'Maris' },
   } as const;
 
   it('frees the friend with the full line once, then the short one on replays', () => {
     const first = storyAfterStage(t, ['prologue'], 0, after);
     expect(first.keys).toEqual(['after:street']);
-    expect(first.slides[0].text).toBe(t.freed.street('Maris', 'Boi-Boteco'));
+    expect(first.slides[0].text).toBe(t.freed.street('Maris', 'Boiteco'));
     expect(first.slides[0].portraits).toEqual([{ art: { kind: 'friend', id: 'maris', frame: 'portrait' } }]);
     expect(storyAfterStage(t, ['after:street'], 0, after).slides[0].text).toBe(t.freedAgain('Maris'));
   });

@@ -2,7 +2,7 @@ import type { EnemyKind, EnemyMovement, EnemySpec, EnemyTrait } from './types';
 
 /**
  * The 16 regular mutants (spec §6), the expansion's 15 (`expansion_spec.md` §3), plus the Queijinho puffs a
- * Capiqueijo pops into and the Boi-Boteco's Micadeiras. `ENEMY_NAMES` are the Portuguese puns; English names and roles live in `i18n/content.ts`.
+ * Capiqueijo pops into and the Boiteco's Micadeiras. `ENEMY_NAMES` are the Portuguese puns; English names and roles live in `i18n/content.ts`.
  */
 export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   piacava: {
@@ -158,7 +158,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
     gibKinds: ['wheel', 'fur'],
     score: 110,
   },
-  // Boi-Boteco's backup, never in a stage's waves: a plastic bar chair a mico rides and flings bottle caps from.
+  // Boiteco's backup, never in a stage's waves: a plastic bar chair a mico rides and flings bottle caps from.
   micadeira: {
     id: 'micadeira',
     behavior: 'tosser',

@@ -2,6 +2,7 @@ import type { RosterMode } from '@shared/rosterMode';
 import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { DEFAULT_HORDE_OPTIONS, sanitizeHordeOptions } from '../engine/hordeOptions';
 import { freshSeed } from '../engine/prng';
 import {
   addHeroStats,
@@ -20,7 +21,8 @@ import {
   sanitizeSave,
   setTonicDue,
 } from '../engine/progress';
-import type { CharacterId, HeroStats, SaveData } from '../engine/types';
+import { STAGE_COUNT } from '../engine/stages';
+import type { CharacterId, HeroStats, HordeOptions, SaveData } from '../engine/types';
 
 export const STORAGE_KEY = 'metralhadores:v1';
 
@@ -29,6 +31,10 @@ export interface StoredState {
   muted: boolean;
   musicVolume: number;
   effectsVolume: number;
+  /** The last Trophy Room horde options (like sound, they outlive a progress reset). */
+  hordeOptions: HordeOptions;
+  /** The last Trophy Room horde scenery (a stage index), or null for a random unlocked stage. */
+  hordeScenery: number | null;
 }
 
 interface SaveStore extends StoredState {
@@ -56,6 +62,7 @@ interface SaveStore extends StoredState {
   markStorySeen: (keys: readonly string[]) => void;
   toggleMute: () => void;
   setVolume: (channel: VolumeChannel, value: number) => void;
+  setHordeOptions: (options: HordeOptions, scenery: number | null) => void;
   /** Erases progress (back to "Who are you?"); keeps sound settings. */
   resetSave: () => void;
   /**
@@ -70,6 +77,8 @@ export const initialState: StoredState = {
   muted: false,
   musicVolume: 100,
   effectsVolume: 100,
+  hordeOptions: DEFAULT_HORDE_OPTIONS,
+  hordeScenery: null,
 };
 
 function volumePercent(value: unknown): number {
@@ -86,7 +95,15 @@ export function mergeStored(persisted: unknown): StoredState {
     muted: saved.muted === true,
     musicVolume: volumePercent(saved.musicVolume),
     effectsVolume: volumePercent(saved.effectsVolume),
+    hordeOptions: sanitizeHordeOptions(saved.hordeOptions),
+    hordeScenery: sceneryIndex(saved.hordeScenery),
   };
+}
+
+function sceneryIndex(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < STAGE_COUNT
+    ? value
+    : null;
 }
 
 export const useSaveStore = create<SaveStore>()(
@@ -122,6 +139,8 @@ export const useSaveStore = create<SaveStore>()(
       },
       toggleMute: () => set((state) => ({ muted: !state.muted })),
       setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),
+      setHordeOptions: (options, scenery) =>
+        set({ hordeOptions: sanitizeHordeOptions(options), hordeScenery: sceneryIndex(scenery) }),
       resetSave: () => {
         const { muted, musicVolume, effectsVolume } = get();
         set({ save: emptySave(get().save.rosterMode), muted, musicVolume, effectsVolume });
@@ -139,11 +158,13 @@ export const useSaveStore = create<SaveStore>()(
         return (version < 3 ? migrateTwelveStages(quarters) : quarters) as never;
       },
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ save, muted, musicVolume, effectsVolume }) => ({
+      partialize: ({ save, muted, musicVolume, effectsVolume, hordeOptions, hordeScenery }) => ({
         save,
         muted,
         musicVolume,
         effectsVolume,
+        hordeOptions,
+        hordeScenery,
       }),
       merge: (persisted, current) => ({ ...current, ...mergeStored(persisted) }),
     },

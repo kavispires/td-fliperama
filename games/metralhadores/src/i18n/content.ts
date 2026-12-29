@@ -318,7 +318,7 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
     },
     micadeira: {
       combo: 'Cadeira de boteco + mico',
-      role: 'O reforço do Boi-Boteco. Para a meia distância e arremessa tampinhas onde você está.',
+      role: 'O reforço do Boiteco. Para a meia distância e arremessa tampinhas onde você está.',
     },
     ventilobo: {
       combo: 'Ventilador de coluna + lobo-guará',

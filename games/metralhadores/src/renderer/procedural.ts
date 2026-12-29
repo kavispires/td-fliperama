@@ -985,7 +985,7 @@ const MUTANTS: Record<EnemyKind, Painter> = {
 // --- Mini-bosses --------------------------------------------------------------------------------------
 
 const BOSS_PAINTERS: Record<BossId, Painter> = {
-  // Boi-Boteco: a Nelore bull whose torso is a tiled bar counter, draft taps for horns.
+  // Boiteco: a Nelore bull whose torso is a tiled bar counter, draft taps for horns.
   boi_boteco: (ctx, f, hw) => {
     const attack = f === 2;
     const head = attack ? 8 : 0;

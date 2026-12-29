@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { updateEnemy } from './ai';
 import { createAutopilot } from './autopilot';
+import { updateBoss } from './bossAi';
 import {
   damageEnemy,
   hurtPlayer,
@@ -13,8 +14,10 @@ import {
 import {
   FLOOR_Y,
   JABUTI_TURN_DELAY,
+  JET_GROW,
   LOCK_MARGIN,
   MAX_HP,
+  MICADEIRA_SHIELD,
   OVERCHARGE_TIME,
   QUEIJINHO_SHIELD,
   VIEW_WIDTH,
@@ -45,6 +48,7 @@ import {
   spawnBullet,
   spawnCrate,
   spawnEnemy,
+  zoneSpan,
 } from './world';
 
 const events = (s: GameState, type: GameEvent['type']) => drainEvents(s).filter((e) => e.type === type);
@@ -207,6 +211,24 @@ describe('quarter-heart damage', () => {
     expect(Math.max(...Object.values(BOSS_MOVE_DAMAGE).map((d) => d ?? 0))).toBe(QUARTERS);
   });
 
+  it("the Boiteco's fresh Micadeiras can't be hurt for MICADEIRA_SHIELD", () => {
+    const s = playing(makeGame());
+    const boss = spawnBoss(s, 'boi_boteco', s.player.x + 200);
+    boss.entered = true;
+    boss.state = 'telegraph';
+    boss.move = 'summon_micadeiras';
+    boss.timer = 0;
+    updateBoss(s, boss, 1 / 60);
+    const chairs = s.enemies.filter((e) => e.active && e.kind === 'micadeira');
+    expect(chairs).toHaveLength(2);
+    for (const chair of chairs) expect(damageEnemy(s, chair, 999, { fromX: s.player.x })).toBe('blocked');
+    updateBurn(s, MICADEIRA_SHIELD + 0.01);
+    for (const chair of chairs) {
+      damageEnemy(s, chair, 999, { fromX: s.player.x });
+      expect(chair.hp).toBeLessThanOrEqual(0);
+    }
+  });
+
   it('hurts by the attacker: mutant touch, boss bump and body attack', () => {
     const s = playing(makeGame());
     expect(contactDamage(spawnEnemy(s, 'motomelo', s.player.x + 200))).toBe(3);
@@ -283,6 +305,31 @@ describe('weapons', () => {
     expect(shell.facing).toBe(-1);
     expect(waited).toBeGreaterThan(JABUTI_TURN_DELAY);
     expect(waited).toBeLessThan(JABUTI_TURN_DELAY + 0.05);
+  });
+
+  it("the Jabutifiltro's jet stretches out of its nozzle over JET_GROW and only hurts as far as it has reached", () => {
+    const s = playing(makeGame({ characterId: 'kavis' }));
+    const shell = spawnEnemy(s, 'jabutifiltro', s.player.x + 100);
+    shell.facing = -1;
+    shell.state = 'telegraph';
+    shell.timer = 0;
+    updateEnemy(s, shell, 1 / 60);
+    const jet = s.zones.find((z) => z.active && z.kind === 'jet');
+    expect(jet).toBeDefined();
+    if (!jet) return;
+    // Its far end is 110 px past the shell; it grows from the nozzle end, toward the friend.
+    expect(jet.x).toBeCloseTo(shell.x - shell.w / 2 - 110, 5);
+    expect(zoneSpan(jet).w).toBe(0);
+    jet.age = JET_GROW / 2;
+    const half = zoneSpan(jet);
+    expect(half.x + half.w).toBeCloseTo(jet.x + jet.w, 5);
+    expect(half.w).toBeCloseTo(jet.w / 2, 5);
+    jet.age = 0;
+    const hp = s.player.hp;
+    for (let t = 0; t < JET_GROW * 0.5; t += 1 / 60) updateZones(s, 1 / 60);
+    expect(s.player.hp).toBe(hp);
+    for (let t = 0; t < JET_GROW * 0.6; t += 1 / 60) updateZones(s, 1 / 60);
+    expect(s.player.hp).toBeLessThan(hp);
   });
 
   it('splash shots open crates', () => {
@@ -716,7 +763,7 @@ describe('boss moves', () => {
 });
 
 describe('Micadeira', () => {
-  it("is the Boi-Boteco's backup and never shows up in a stage's waves", () => {
+  it("is the Boiteco's backup and never shows up in a stage's waves", () => {
     expect(
       STAGES.some((stage) => stage.exclusives.includes('micadeira') || stage.core.includes('micadeira')),
     ).toBe(false);
@@ -952,6 +999,16 @@ describe('wave caps', () => {
         expect(capped(s, 'chineloquero')).toBe(false);
       }),
     );
+  });
+
+  it('allow one Jabutifiltro alive at a time', () => {
+    const s = playing(makeGame());
+    expect(capped(s, 'jabutifiltro')).toBe(false);
+    const first = spawnEnemy(s, 'jabutifiltro', s.cameraX + 200);
+    expect(capped(s, 'jabutifiltro')).toBe(true);
+    expect(capped(s, 'motomelo')).toBe(false);
+    first.active = false;
+    expect(capped(s, 'jabutifiltro')).toBe(false);
   });
 
   it('hold back a second tall mutant until the first dies, and the lock waits for it', () => {

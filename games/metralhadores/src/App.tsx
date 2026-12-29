@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/soundEngine';
 import type { SongId } from './audio/soundtrack';
 import { CHARACTERS, charactersFor } from './engine/characters';
+import { banksKills } from './engine/hordeOptions';
 import { newestStage } from './engine/overworld';
 import { freshSeed } from './engine/prng';
 import {
@@ -34,6 +35,7 @@ import { metralhadoresText } from './i18n/text';
 import { useSaveStore } from './state/useSaveStore';
 import { GameCanvas } from './ui/GameCanvas';
 import { GameController } from './ui/gameController';
+import { HordeOptionsScreen } from './ui/HordeOptions';
 import { type Banner, BannerCallout, BossIntroCard, HudOverlay } from './ui/Hud';
 import {
   CharacterSelect,
@@ -67,8 +69,11 @@ function useMediaQuery(query: string): boolean {
   return matches;
 }
 
-/** `pick` asks who plays before a campaign stage (`pickFor`) or a Trophy Room horde. */
-type ScreenId = 'title' | 'map' | 'pick' | 'trophies' | 'sprites';
+/**
+ * `pick` asks who plays before a campaign stage (`pickFor`) or a Trophy Room horde; a horde first passes
+ * through `hordeOptions` (Trophy Room → options → friend → fight).
+ */
+type ScreenId = 'title' | 'map' | 'pick' | 'trophies' | 'hordeOptions' | 'sprites';
 type PickFor = { kind: 'stage'; stage: number } | { kind: 'horde' };
 
 /** `demo`: the autopilot plays (nothing is saved). */
@@ -197,9 +202,10 @@ function Metralhadores() {
   // A run ending any way (quit, retry, leaving the page) banks its kills.
   useEffect(() => {
     if (!session) return;
-    pendingHero.current = session.demo
-      ? null
-      : { id: session.config.characterId, kills: 0, damageTaken: 0, campaign: !session.config.horde };
+    pendingHero.current =
+      session.demo || !banksKills(session.config.hordeOptions)
+        ? null
+        : { id: session.config.characterId, kills: 0, damageTaken: 0, campaign: !session.config.horde };
     return flushKills;
   }, [session, flushKills]);
   useEffect(() => {
@@ -317,8 +323,9 @@ function Metralhadores() {
   );
 
   /**
-   * A Trophy Room horde: a quick stage on a random unlocked stage's scenery with only the picked mutants,
-   * then the picked mini-bosses one after another; nothing but kills is saved.
+   * A Trophy Room horde: a quick stage on the chosen (or a random) unlocked stage's scenery with only the
+   * picked mutants, then the picked mini-bosses one after another, played with the horde options; nothing
+   * but kills is saved (and not even those for Mighty or Can't die runs).
    */
   const launchHorde = () => {
     const state = useSaveStore.getState().save;
@@ -326,14 +333,19 @@ function Metralhadores() {
     const bosses = hordeBossChoices(state).filter((id) => hordePick.includes(id));
     if (!kinds.length && !bosses.length) return;
     const characterId = runCharacter(state, false);
+    const { hordeOptions, hordeScenery } = useSaveStore.getState();
     const stages = STAGES.map((_, i) => i).filter((i) => isStageUnlocked(state, i));
-    const stageIndex = stages[Math.floor(Math.random() * stages.length)] ?? 0;
+    const stageIndex =
+      hordeScenery !== null && stages.includes(hordeScenery)
+        ? hordeScenery
+        : (stages[Math.floor(Math.random() * stages.length)] ?? 0);
     begin({
       characterId,
       stageIndex,
       seed: freshSeed(),
       horde: kinds,
       hordeBosses: bosses,
+      hordeOptions,
       rescues: null,
       tonicLevel: tonicLevel(state, characterId),
       tonicBottle: false,
@@ -442,7 +454,8 @@ function Metralhadores() {
             );
           break;
         case 'kill':
-          if (!session.demo) pendingKills.current[e.kind] = (pendingKills.current[e.kind] ?? 0) + 1;
+          if (!session.demo && banksKills(session.config.hordeOptions))
+            pendingKills.current[e.kind] = (pendingKills.current[e.kind] ?? 0) + 1;
           if (pendingHero.current) pendingHero.current.kills += 1;
           break;
         case 'player_hurt':
@@ -647,7 +660,7 @@ function Metralhadores() {
             onFight={() => {
               sound.unlock();
               setPickFor({ kind: 'horde' });
-              setScreen('pick');
+              setScreen('hordeOptions');
             }}
             onBack={() => setScreen('title')}
           />
@@ -655,8 +668,24 @@ function Metralhadores() {
         </>
       );
     }
+    if (screen === 'hordeOptions') {
+      return (
+        <>
+          <HordeOptionsScreen
+            save={save}
+            options={store.hordeOptions}
+            scenery={store.hordeScenery}
+            mutants={hordeChoices(save).some((kind) => hordePick.includes(kind))}
+            onChange={store.setHordeOptions}
+            onNext={() => setScreen('pick')}
+            onBack={() => setScreen('trophies')}
+          />
+          <HubLink />
+        </>
+      );
+    }
     if (screen === 'pick') {
-      const back = () => setScreen(pickFor.kind === 'horde' ? 'trophies' : 'map');
+      const back = () => setScreen(pickFor.kind === 'horde' ? 'hordeOptions' : 'map');
       return (
         <>
           <CharacterSelect
@@ -830,7 +859,12 @@ function Metralhadores() {
         )}
       </GameCanvas>
       {coarsePointer && !runOver && !session.demo && (
-        <TouchControls controller={controller} onPress={() => sound.unlock()} overlay={shortLandscape} />
+        <TouchControls
+          controller={controller}
+          onPress={() => sound.unlock()}
+          overlay={shortLandscape}
+          fire={config.hordeOptions?.firing === 'hold'}
+        />
       )}
       {paused && !showSettings && (
         <PauseOverlay

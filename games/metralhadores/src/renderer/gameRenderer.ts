@@ -33,6 +33,7 @@ import type {
   Zone,
 } from '../engine/types';
 import { WEAPONS } from '../engine/weapons';
+import { zoneSpan } from '../engine/world';
 import { drawBackdrop } from './backgrounds';
 import { fallenY } from './corpseFall';
 import {
@@ -1213,7 +1214,9 @@ export class MetralhadoresRenderer {
     }
   }
 
-  private drawZone(ctx: Ctx2D, z: Zone) {
+  private drawZone(ctx: Ctx2D, zone: Zone) {
+    // A water jet is drawn only as far as it has stretched.
+    const z = zone.kind === 'jet' ? { ...zone, ...zoneSpan(zone) } : zone;
     if (z.age < z.warn) {
       const on = Math.floor(this.clock * 14) % 2 === 0;
       ctx.fillStyle = on ? '#ef444455' : '#fde04733';

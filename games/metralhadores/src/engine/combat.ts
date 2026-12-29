@@ -48,6 +48,7 @@ import {
   spawnBullet,
   spawnEnemy,
   startCage,
+  zoneSpan,
 } from './world';
 
 export type DamageOptions = {
@@ -251,7 +252,9 @@ export function hurtPlayer(s: GameState, quarters: number): boolean {
   if (quarters <= 0) return false;
   if (s.phase !== 'playing' || p.invuln > 0 || p.dashIframes > 0 || p.overcharge > 0 || p.hp <= 0)
     return false;
-  const lost = Math.min(quarters, p.hp);
+  // A can't-die Trophy Room friend still flinches, but never drops below ¼ heart.
+  const floor = s.config.hordeOptions?.hearts === 'cant_die' ? 1 : 0;
+  const lost = Math.max(0, Math.min(quarters, p.hp - floor));
   p.hp -= lost;
   p.invuln = HURT_INVULN;
   s.hitsTaken += 1;
@@ -635,7 +638,8 @@ export function updateZones(s: GameState, dt: number): void {
       continue;
     }
     if (z.age < z.warn || z.spent) continue;
-    const inside = p.x + 6 > z.x && p.x - 6 < z.x + z.w && z.y < FLOOR_Y && z.y + z.h > FLOOR_Y - 34;
+    const span = zoneSpan(z);
+    const inside = p.x + 6 > span.x && p.x - 6 < span.x + span.w && z.y < FLOOR_Y && z.y + z.h > FLOOR_Y - 34;
     if (!inside) {
       z.inside = 0;
       continue;

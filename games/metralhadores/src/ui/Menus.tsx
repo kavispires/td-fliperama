@@ -38,6 +38,9 @@ export const POSTER_URL = `${import.meta.env.BASE_URL}metralhadores/poster.jpg`;
 /** Emergency Bomb: also shown beside the bombs in the run HUD. */
 export const BOMB_BINDING: Binding = { keyboard: ['E', 'K'], xbox: ['X', 'RB'], touch: ['BOMB'] };
 
+/** Fire: only in a Trophy Room horde set to hold-to-fire. */
+export const FIRE_BINDING: Binding = { keyboard: ['J'], xbox: ['RT'], touch: ['FIRE'] };
+
 /** Dash: also skips the boss's introduction card. */
 export const DASH_BINDING: Binding = { keyboard: ['Space', 'Shift'], xbox: ['A', 'B'], touch: ['DASH'] };
 
@@ -45,6 +48,7 @@ export function controlRows(t: MetralhadoresText['controls']): ControlRow[] {
   return [
     { label: t.dash, binding: DASH_BINDING },
     { label: t.bomb, binding: BOMB_BINDING },
+    { label: t.fire, binding: FIRE_BINDING },
     { label: t.pause, binding: { keyboard: ['Esc', 'P'], xbox: ['Menu'], touch: ['II'] } },
     { label: t.mute, binding: { keyboard: ['M'], xbox: [], touch: [] } },
   ];

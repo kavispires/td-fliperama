@@ -45,6 +45,7 @@ import {
 } from './constants';
 import { contactDamage, QUARTERS } from './damage';
 import { ENEMIES, hasTrait, isAirborne } from './enemies';
+import { HERO_FIRE_RATE, ONE_HIT_HP } from './hordeOptions';
 import { pick, random, randomInt, randomRange } from './prng';
 import { FINAL_STAGE, hordeStage, STAGES, stageDistance, swarmersOf, withTallPicks } from './stages';
 import type {
@@ -117,7 +118,12 @@ export function createGame(config: GameConfig): GameState {
   const spec = STAGES[Math.max(0, Math.min(FINAL_STAGE, config.stageIndex))];
   const stage =
     config.horde?.length || config.hordeBosses?.length
-      ? hordeStage(config.stageIndex, config.horde ?? [], config.hordeBosses ?? [])
+      ? hordeStage(
+          config.stageIndex,
+          config.horde ?? [],
+          config.hordeBosses ?? [],
+          config.hordeOptions?.density,
+        )
       : withTallPicks(
           config.rescues === undefined || (spec.rescues === null && spec.finale === 'boss')
             ? spec
@@ -167,6 +173,7 @@ export function createGame(config: GameConfig): GameState {
     nextId: 1,
     events: [],
   };
+  if (config.hordeOptions?.hearts === 'one_hit') s.player.hp = s.player.maxHp = ONE_HIT_HP;
   if (config.checkpoint !== undefined && !stage.horde) resumeAfterLock(s, config.checkpoint);
   nextSegment(s);
   emit(s, { type: 'stage_start', stageIndex: stage.index });
@@ -266,15 +273,23 @@ function spawnOne(s: GameState, kind: EnemyKind, fromLeft: boolean, i: number): 
 /** Seconds between elite chargers of one ambush wave. */
 const CHARGER_STAGGER = 0.8;
 
-/** At most one tall mutant and one support mutant alive at a time (spec §2). */
+/**
+ * At most one tall mutant and one support mutant alive at a time (spec §2), and one Jabutifiltro: its shell
+ * shrugs off front shots, so a pair of them walls the street.
+ */
 export function capped(s: GameState, kind: EnemyKind): boolean {
   const tall = hasTrait(kind, 'tall');
   const support = ENEMIES[kind].role === 'support';
-  if (!tall && !support) return false;
+  const shell = kind === 'jabutifiltro';
+  if (!tall && !support && !shell) return false;
   return s.enemies.some((e) => {
     if (!e.active || e.boss) return false;
     const other = e.kind as EnemyKind;
-    return (tall && hasTrait(other, 'tall')) || (support && ENEMIES[other].role === 'support');
+    return (
+      (tall && hasTrait(other, 'tall')) ||
+      (support && ENEMIES[other].role === 'support') ||
+      (shell && other === 'jabutifiltro')
+    );
   });
 }
 
@@ -327,14 +342,17 @@ function updateTimeline(s: GameState, dt: number): void {
     if (s.player.x >= s.segEndX) nextSegment(s);
   } else if (seg.kind === 'lock') {
     s.waveTimer -= dt;
-    if (s.waveIndex < seg.waves.length && (s.waveTimer <= 0 || aliveMutants(s) <= 2)) {
+    const ready = s.stage.oneAtATime
+      ? aliveMutants(s) === 0 && s.spawnQueue.length === 0
+      : s.waveTimer <= 0 || aliveMutants(s) <= 2;
+    if (s.waveIndex < seg.waves.length && ready) {
       let side = s.waveIndex % 2 === 0;
       let i = 0;
       let chargers = 0;
       for (const entry of seg.waves[s.waveIndex]) {
         const { tier, role } = ENEMIES[entry.kind];
         for (let n = 0; n < entry.count; n++) {
-          // Elite chargers never burst in on the same tick; a second tall or support mutant waits its turn.
+          // Elite chargers never burst in on the same tick; a second tall, support or shell mutant waits its turn.
           const stagger = tier === 'elite' && role === 'charger' ? chargers++ : 0;
           if (stagger > 0 || capped(s, entry.kind))
             s.spawnQueue.push({ kind: entry.kind, fromLeft: side, delay: stagger * CHARGER_STAGGER });
@@ -479,10 +497,12 @@ function fireAt(s: GameState, target: Target): void {
   emit(s, { type: 'shot', shot: w.shot, x: mx, y: my, angle, crit });
 }
 
-function updateFire(s: GameState, dt: number): void {
+function updateFire(s: GameState, input: InputState, dt: number): void {
   const p = s.player;
   const w = playerWeapon(p);
-  const rate = w.fireRate * (p.overcharge > 0 ? OVERCHARGE_RATE : 1);
+  const options = s.config.hordeOptions;
+  const rate =
+    w.fireRate * (p.overcharge > 0 ? OVERCHARGE_RATE : 1) * HERO_FIRE_RATE[options?.hero ?? 'regular'];
   p.fireCooldown = Math.max(0, p.fireCooldown - dt);
   const target = findTarget(s);
   if (!target) {
@@ -496,6 +516,11 @@ function updateFire(s: GameState, dt: number): void {
   const dx = target.x - p.x;
   if (Math.abs(dx) > 2) p.aimDir = dx > 0 ? 1 : -1;
   p.aimAngle = snapAngle((Math.atan2(FLOOR_Y - MUZZLE_HEIGHT - target.y, Math.abs(dx)) * 180) / Math.PI);
+  // Hold-to-fire: the friend keeps aiming, but only shoots (and only finishes a burst) while it's held.
+  if (options?.firing === 'hold' && !input.fireHeld) {
+    p.burstLeft = 0;
+    return;
+  }
   if (p.burstLeft > 0) {
     p.burstTimer -= dt;
     if (p.burstTimer <= 0) {
@@ -544,7 +569,7 @@ function updatePlayer(s: GameState, input: InputState, dt: number): void {
   const right = s.locked ? lockRight(s) : s.cameraX + VIEW_WIDTH - 12;
   p.x = Math.max(left, Math.min(right, p.x));
   p.animTime += dt * (p.moving ? 1 : 0.4);
-  updateFire(s, dt);
+  updateFire(s, input, dt);
 }
 
 // --- Enemies ------------------------------------------------------------------------------------------

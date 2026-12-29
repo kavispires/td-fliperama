@@ -21,6 +21,10 @@ import type { Behavior, Bullet, Enemy, EnemyKind, GameState } from './types';
 import { addZone, centerY, emit, playerCenterY, spawnBullet } from './world';
 
 const GROUND_GRAVITY = 620;
+/** The Jabutifiltro's nozzle, px ahead of its centre (where its sprite's spray leaves the head). */
+const JET_NOZZLE = 8;
+/** How long its jet sprays: it stretches out over `JET_GROW`, then holds. */
+const JET_TIME = 0.9;
 
 function face(s: GameState, e: Enemy): void {
   e.facing = s.player.x >= e.x ? 1 : -1;
@@ -300,10 +304,12 @@ export function updateEnemy(s: GameState, e: Enemy, dt: number): void {
           e.vx = adx > 150 && Math.sign(dx) === e.facing ? e.facing * spec.speed : 0;
           if (adx < 190 && Math.sign(dx) === e.facing && e.cooldown <= 0) telegraph(s, e);
         } else if (e.state === 'telegraph' && e.timer <= 0) {
-          const x0 = e.facing === 1 ? e.x + e.w / 2 : e.x - e.w / 2 - 110;
-          addZone(s, 'jet', x0, 110, FLOOR_Y - 20, 14, 0, 0.6).facing = e.facing;
+          // From the sprite's nozzle (just ahead of its centre, near the floor) to 110 px past its shell.
+          const x0 = e.facing === 1 ? e.x + JET_NOZZLE : e.x - e.w / 2 - 110;
+          const w = e.w / 2 + 110 - JET_NOZZLE;
+          addZone(s, 'jet', x0, w, FLOOR_Y - 16, 16, 0, JET_TIME).facing = e.facing;
           e.state = 'attack';
-          e.timer = 0.6;
+          e.timer = JET_TIME;
         } else if (e.state === 'attack' && e.timer <= 0) recover(e, 0.8, 2.8);
         else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
         break;

@@ -5,9 +5,9 @@ import { FIXED_DT, MAX_FRAME_DT } from '../engine/constants';
 import { cheatWin, createGame, drainEvents, stepGame } from '../engine/simulation';
 import type { GameConfig, GameEvent, GameState, InputState } from '../engine/types';
 
-export type Control = 'left' | 'right' | 'dash' | 'bomb';
+export type Control = 'left' | 'right' | 'dash' | 'bomb' | 'fire';
 
-/** Spec §4: A/D or arrows move, Space/Shift dash, E/K bomb. */
+/** Spec §4: A/D or arrows move, Space/Shift dash, E/K bomb; J fires in a hold-to-fire Trophy Room horde. */
 const KEY_CONTROLS: Record<string, Control> = {
   ArrowLeft: 'left',
   KeyA: 'left',
@@ -18,16 +18,18 @@ const KEY_CONTROLS: Record<string, Control> = {
   ShiftRight: 'dash',
   KeyE: 'bomb',
   KeyK: 'bomb',
+  KeyJ: 'fire',
 };
 const PAUSE_KEYS = new Set(['KeyP', 'Escape', 'Enter']);
 const MUTE_KEY = 'KeyM';
 
-/** Xbox by position: A / B dash, X / RB bomb. */
+/** Xbox by position: A / B dash, X / RB bomb, RT fire (hold-to-fire hordes). */
 const PAD_BUTTONS: [number, Control][] = [
   [0, 'dash'],
   [1, 'dash'],
   [2, 'bomb'],
   [5, 'bomb'],
+  [7, 'fire'],
 ];
 const STICK_DEADZONE = 0.35;
 
@@ -183,6 +185,7 @@ export class GameController {
     input.moveX = digital !== 0 ? digital : this.padX;
     input.dashPressed = this.latched.has('dash');
     input.bombPressed = this.latched.has('bomb');
+    input.fireHeld = this.held('fire');
     return input;
   }
 
