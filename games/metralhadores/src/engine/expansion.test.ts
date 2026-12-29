@@ -61,7 +61,7 @@ describe('expansion mutants', () => {
     expect(isTargetable(e)).toBe(true);
   });
 
-  it('Quati-Rodo slides about 40 px on its squeegee and leaves a soap streak', () => {
+  it('Quatodo slides about 40 px on its squeegee and leaves a soap streak', () => {
     const s = arena();
     const e = spawnEnemy(s, 'quatirodo', s.player.x + 60);
     e.entered = true;
@@ -90,14 +90,14 @@ describe('expansion mutants', () => {
     expect(e.y).toBeLessThan(FLOOR_Y - 40);
   });
 
-  it('Ouriço-Ametista bursts four quills when it dies', () => {
+  it('Amestiço bursts four quills when it dies', () => {
     const s = arena();
     const e = spawnEnemy(s, 'ouricoametista', s.player.x + 100);
     killEnemy(s, e);
     expect(s.bullets.filter((b) => b.active && b.shot === 'quill')).toHaveLength(4);
   });
 
-  it("Torre-Macaco's sparking top takes double damage", () => {
+  it("Macatorre's sparking top takes double damage", () => {
     const s = arena();
     const top = spawnEnemy(s, 'torremacaco', s.player.x + 150);
     damageEnemy(s, top, 10, { fromX: s.player.x, hitY: top.y - top.h * 0.9 });
@@ -122,7 +122,7 @@ describe('expansion hazards', () => {
     expect(s.player.hp).toBe(MAX_HP);
   });
 
-  it("Escorpião-Alicate's stinger hurts and yanks you toward it", () => {
+  it("Escorpicate's stinger hurts and yanks you toward it", () => {
     const s = arena();
     const p = s.player;
     spawnBullet(s, 'enemy', { shot: 'stinger', x: p.x + 4, y: FLOOR_Y - 16, vx: -280, radius: 5, push: 230 });
@@ -161,7 +161,7 @@ describe('expansion hazards', () => {
     expect(p.hp).toBe(MAX_HP);
   });
 
-  it("Coruja-TV's static wave slows you", () => {
+  it("Tevuja's static wave slows you", () => {
     const s = arena();
     const p = s.player;
     spawnBullet(s, 'enemy', { shot: 'static', x: p.x, y: FLOOR_Y - 17, radius: 7 });
@@ -169,7 +169,7 @@ describe('expansion hazards', () => {
     expect(p.slow).toBe(SLOW_TIME);
   });
 
-  it("Ema-Semáforo's green light hastes its neighbours, then red shocks its feet", () => {
+  it("Emáforo's green light hastes its neighbours, then red shocks its feet", () => {
     const s = arena();
     const ema = spawnEnemy(s, 'emasemaforo', s.player.x + 70);
     const buddy = spawnEnemy(s, 'piacava', ema.x + 30);
@@ -185,7 +185,7 @@ describe('expansion hazards', () => {
     expect(s.zones.some((z) => z.active && z.kind === 'shock_ring')).toBe(true);
   });
 
-  it('Tuiuiú-Cano foam bombs bounce once before they burst', () => {
+  it('Canuiuiú foam bombs bounce once before they burst', () => {
     const s = arena();
     const b = spawnBullet(s, 'enemy', {
       shot: 'foam',

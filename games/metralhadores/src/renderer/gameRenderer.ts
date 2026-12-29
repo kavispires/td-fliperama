@@ -879,7 +879,7 @@ export class MetralhadoresRenderer {
 
   // --- Projectiles & hazards --------------------------------------------------------------------------
 
-  /** A lurking Ratoeirão's cracked sewer grate, or the scrap heap an Escorpião-Alicate hides under. */
+  /** A lurking Ratoeirão's cracked sewer grate, or the scrap heap an Escorpicate hides under. */
   private drawLair(ctx: Ctx2D, e: Enemy) {
     const twitch = Math.sin(this.clock * 9 + e.id) > 0.85 ? 1 : 0;
     if (e.kind === 'ratoeirao') {
@@ -903,7 +903,7 @@ export class MetralhadoresRenderer {
     ctx.fillRect(e.x + 3, FLOOR_Y - 4, 4, 2);
   }
 
-  /** Ema-Semáforo's lit lamp follows its cycle: green while walking, yellow on the warning, red on the shock. */
+  /** Emáforo's lit lamp follows its cycle: green while walking, yellow on the warning, red on the shock. */
   private drawTrafficLamp(ctx: Ctx2D, e: Enemy) {
     const unit = e.h / 100;
     const row = e.state === 'attack' ? 9 : e.state === 'telegraph' ? 19 : 29;
@@ -1452,7 +1452,7 @@ export class MetralhadoresRenderer {
     }
   }
 
-  /** A dying Marimbondo-Chaminé's bloat: a swelling, flashing ring where its blast is about to go off. */
+  /** A dying Chamibondo's bloat: a swelling, flashing ring where its blast is about to go off. */
   private drawBloats(ctx: Ctx2D, s: GameState) {
     for (const b of s.blasts) {
       if (!b.active || b.delay <= 0 || b.tatu || b.owner !== 'enemy') continue;

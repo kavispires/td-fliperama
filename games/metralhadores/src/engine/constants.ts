@@ -66,7 +66,7 @@ export const COMBO_WINDOW = 2.2;
 export const CHAIN_DELAY = 0.06;
 export const TATU_BLAST_RADIUS = 46;
 export const TATU_BLAST_DAMAGE = 70;
-/** Marimbondo-Chaminé's death: the hive bloats this long (s), then bursts in a blast this wide (px). */
+/** Chamibondo's death: the hive bloats this long (s), then bursts in a blast this wide (px). */
 export const CHIMNEY_BLOAT = 0.5;
 export const CHIMNEY_BLAST_RADIUS = 48;
 export const BOMB_DAMAGE = 260;
@@ -88,7 +88,7 @@ export const SLOW_MULT = 0.55;
 export const SLOW_TIME = 1.2;
 /** HP a Tintajura paint puddle gives each mutant standing in it, per pulse. */
 export const PAINT_HEAL = 20;
-/** Speed boost from an Ema-Semáforo's green light. */
+/** Speed boost from an Emáforo's green light. */
 export const HASTE_MULT = 1.5;
 /** Kombi-Gambá's stink clouds only hurt once the friend has stood in one this long (stepping out resets it). */
 export const STINK_GRACE = 1;

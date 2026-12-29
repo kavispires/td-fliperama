@@ -124,7 +124,7 @@ describe('tall mutants', () => {
   });
 });
 
-describe('Pinguim-Geladeira', () => {
+describe('Geladeirim', () => {
   it('takes half damage on its shut door, full from behind or with the door open', () => {
     const s = arena();
     const e = planted(s, 'pinguimgeladeira', s.player.x + 140);
@@ -157,7 +157,7 @@ describe('Pinguim-Geladeira', () => {
   });
 });
 
-describe('Louva-Escada', () => {
+describe('Louvacada', () => {
   it(`chops ${CHOP_REACH} px in front after its rung rattle, then sticks in the floor`, () => {
     for (const [gap, hurt] of [
       [CHOP_REACH - 15, true],
@@ -182,7 +182,7 @@ describe('Louva-Escada', () => {
   });
 });
 
-describe('Marimbondo-Chaminé', () => {
+describe('Chamibondo', () => {
   it('lobs three wasp-embers and never moves', () => {
     const s = arena();
     const e = planted(s, 'marimbondochamine', s.player.x + 200);

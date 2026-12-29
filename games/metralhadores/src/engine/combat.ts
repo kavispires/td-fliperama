@@ -76,13 +76,13 @@ function shieldBlocks(e: Enemy, opts: DamageOptions): boolean {
   return Math.sign(opts.fromX - e.x) === e.facing;
 }
 
-/** Pinguim-Geladeira's shut door takes half damage from the front (it swings open while it spits). */
+/** Geladeirim's shut door takes half damage from the front (it swings open while it spits). */
 function fridgeDoorBlocks(e: Enemy, opts: DamageOptions): boolean {
   if (e.kind !== 'pinguimgeladeira' || e.state === 'attack' || opts.armorPiercing) return false;
   return Math.sign(opts.fromX - e.x) === e.facing;
 }
 
-/** A direct shot into the top third of a tall mutant with a weak spot (Torre-Macaco's sparking insulators). */
+/** A direct shot into the top third of a tall mutant with a weak spot (Macatorre's sparking insulators). */
 export function inWeakspot(e: Enemy, hitY: number | undefined): boolean {
   if (e.boss || hitY === undefined) return false;
   const { traits } = ENEMIES[e.kind as EnemyKind];
@@ -410,7 +410,7 @@ function enemyBulletHits(s: GameState, b: Bullet): boolean {
   const half = b.halfH || b.radius;
   if (b.y + half < top || b.y - half > FLOOR_Y) return false;
   if (b.push !== 0) {
-    // Ventilobo's gust shoves instead of hurting; Escorpião-Alicate's stinger hurts and yanks you in. A dash
+    // Ventilobo's gust shoves instead of hurting; Escorpicate's stinger hurts and yanks you in. A dash
     // cuts straight through both.
     if (p.dashIframes > 0) return false;
     p.push = b.push;
@@ -419,7 +419,7 @@ function enemyBulletHits(s: GameState, b: Bullet): boolean {
     return true;
   }
   if (b.shot === 'frost') {
-    // Pinguim-Geladeira's frosty gust only chills you (a dash slips through).
+    // Geladeirim's frosty gust only chills you (a dash slips through).
     if (p.dashIframes > 0) return false;
     p.slow = Math.max(p.slow, SLOW_TIME);
     return true;
@@ -527,7 +527,7 @@ export function updateBullets(s: GameState, dt: number): void {
       }
     }
     b.vy += b.gravity * dt;
-    // Marimbondo-Chaminé's wasp-embers weave as they drift down.
+    // Chamibondo's wasp-embers weave as they drift down.
     if (b.shot === 'wasp') b.vx += Math.cos(b.life * 7 + b.id) * 70 * dt;
     const stepX = b.vx * dt;
     const stepY = b.vy * dt;

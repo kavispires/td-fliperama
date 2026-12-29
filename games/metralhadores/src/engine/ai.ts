@@ -666,7 +666,7 @@ const trapper: Ai = (s, e, dt) => {
   }
 };
 
-/** Ouriço-Ametista: hangs as a crystal, drops curled (half damage) and rolls, then uncurls to bump. */
+/** Amestiço: hangs as a crystal, drops curled (half damage) and rolls, then uncurls to bump. */
 const crystalDrop: Ai = (s, e, dt) => {
   const spec = ENEMIES[e.kind as EnemyKind];
   const adx = Math.abs(s.player.x - e.x);
@@ -711,7 +711,7 @@ const crystalDrop: Ai = (s, e, dt) => {
   }
 };
 
-/** Arara-Pipa: sways high in a sine wave and throws a kite spool that dips to you and whips back up. */
+/** Piparara: sways high in a sine wave and throws a kite spool that dips to you and whips back up. */
 const kite: Ai = (s, e) => {
   const spec = ENEMIES[e.kind as EnemyKind];
   const dx = s.player.x - e.x;
@@ -739,7 +739,7 @@ const kite: Ai = (s, e) => {
   } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
 };
 
-/** Escorpião-Alicate: bursts out of the scrap beside you and snaps a spring stinger that yanks you in. */
+/** Escorpicate: bursts out of the scrap beside you and snaps a spring stinger that yanks you in. */
 const stinger: Ai = (s, e, dt) => {
   if (e.state === 'hidden') lurk(s, e, dt, 140, true);
   else if (e.state === 'telegraph' && e.timer <= 0) {
@@ -790,7 +790,7 @@ const painter: Ai = (s, e) => {
   } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
 };
 
-/** Coruja-TV: flashes static, blinks to the high perch away from you, then fires a slow static wave. */
+/** Tevuja: flashes static, blinks to the high perch away from you, then fires a slow static wave. */
 const staticOwl: Ai = (s, e) => {
   face(s, e);
   e.vx = 0;
@@ -819,7 +819,7 @@ const staticOwl: Ai = (s, e) => {
   } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
 };
 
-/** Ema-Semáforo's light cycle (seconds): green hastes nearby mutants, yellow chimes, red shocks its feet. */
+/** Emáforo's light cycle (seconds): green hastes nearby mutants, yellow chimes, red shocks its feet. */
 const GREEN_TIME = 2.6;
 const YELLOW_TIME = 0.6;
 const RED_TIME = 0.8;
@@ -851,7 +851,7 @@ const trafficLight: Ai = (s, e, dt) => {
   }
 };
 
-/** Tuiuiú-Cano: pumps its pipe neck and lobs 2–3 foam bombs that bounce once across the lane, then burst. */
+/** Canuiuiú: pumps its pipe neck and lobs 2–3 foam bombs that bounce once across the lane, then burst. */
 const pipeMortar: Ai = (s, e) => {
   const spec = ENEMIES[e.kind as EnemyKind];
   const adx = Math.abs(s.player.x - e.x);
@@ -870,7 +870,7 @@ const pipeMortar: Ai = (s, e) => {
   } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
 };
 
-/** Torre-Macaco: alternates lightning onto the floor (with safe gaps between bolts) and the troop's tossed nuts. */
+/** Macatorre: alternates lightning onto the floor (with safe gaps between bolts) and the troop's tossed nuts. */
 const lightningTower: Ai = (s, e) => {
   const spec = ENEMIES[e.kind as EnemyKind];
   const adx = Math.abs(s.player.x - e.x);
@@ -896,7 +896,7 @@ const lightningTower: Ai = (s, e) => {
   } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
 };
 
-/** Quati-Rodo: shuffles in, drops onto its squeegee and slides ~40 px, leaving a slippery soap streak. */
+/** Quatodo: shuffles in, drops onto its squeegee and slides ~40 px, leaving a slippery soap streak. */
 const squeegee: Ai = (s, e) => {
   const spec = ENEMIES[e.kind as EnemyKind];
   if (e.state === 'move') {
@@ -996,11 +996,11 @@ const pegHopper: Ai = (s, e, dt) => {
 
 // --- Tall update (`tall_enemies_spec.md` §2) ---------------------------------------------------------
 
-/** Pinguim-Geladeira's door-open window (s): its front armor is off while it spits. */
+/** Geladeirim's door-open window (s): its front armor is off while it spits. */
 const FRIDGE_OPEN = 0.9;
 
 /**
- * Pinguim-Geladeira: creeps in with its door clamped shut (front armor), rattles, then flings the door open
+ * Geladeirim: creeps in with its door clamped shut (front armor), rattles, then flings the door open
  * to spit three bouncing ice cubes and a low frosty gust that slows you.
  */
 const fridge: Ai = (s, e) => {
@@ -1042,11 +1042,11 @@ const fridge: Ai = (s, e) => {
   else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
 };
 
-/** How far Louva-Escada's telescoping ladder-claw chops in front of it (px). */
+/** How far Louvacada's telescoping ladder-claw chops in front of it (px). */
 export const CHOP_REACH = 150;
 
 /**
- * Louva-Escada: folds back rattling its rungs, then chops its ladder-claw down across `CHOP_REACH` px in
+ * Louvacada: folds back rattling its rungs, then chops its ladder-claw down across `CHOP_REACH` px in
  * front of it; the claw sticks in the floor for a beat (dash through and punish it).
  */
 const ladderChop: Ai = (s, e) => {
@@ -1065,7 +1065,7 @@ const ladderChop: Ai = (s, e) => {
   else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
 };
 
-/** Marimbondo-Chaminé: rooted, puffs its hive and lobs three slow wasp-embers that weave down onto you. */
+/** Chamibondo: rooted, puffs its hive and lobs three slow wasp-embers that weave down onto you. */
 const chimney: Ai = (s, e) => {
   e.vx = 0;
   face(s, e);

@@ -513,17 +513,28 @@ export function drinkTonic(save: SaveData, id: CharacterId, stage: number): Save
 
 export type Foe = EnemyKind | BossId;
 
+/** Trophy Room groups: normal (swarmers and standard), then elite, then tall. */
+const trophyGroup = (kind: EnemyKind): number =>
+  ENEMIES[kind].traits.includes('tall') ? 2 : ENEMIES[kind].tier === 'elite' ? 1 : 0;
+
 /**
- * Every trophy, in the order you meet them: the mutants (the Queijinho puff after its Capiqueijo, the
- * Boi-Boteco's Micadeira beside Stage 1's Motomelo), then the bosses.
+ * Every mutant trophy (with the Queijinho puff and the Boi-Boteco's Micadeira), easiest first: normal, elite,
+ * then tall, each by points and then attack; ties keep the order you meet them in.
  */
-export const TROPHY_MUTANTS: readonly EnemyKind[] = REGULAR_ENEMIES.flatMap((kind) =>
-  kind === 'capiqueijo'
-    ? [kind, 'queijinho' as const]
-    : kind === 'motomelo'
-      ? [kind, 'micadeira' as const]
-      : [kind],
-);
+export const TROPHY_MUTANTS: readonly EnemyKind[] = [
+  ...REGULAR_ENEMIES,
+  'queijinho' as const,
+  'micadeira' as const,
+]
+  .map((kind, met) => ({ kind, met }))
+  .sort(
+    (a, b) =>
+      trophyGroup(a.kind) - trophyGroup(b.kind) ||
+      ENEMIES[a.kind].score - ENEMIES[b.kind].score ||
+      ENEMIES[a.kind].attack - ENEMIES[b.kind].attack ||
+      a.met - b.met,
+  )
+  .map(({ kind }) => kind);
 export const TROPHY_BOSSES: readonly BossId[] = Object.keys(BOSSES) as BossId[];
 
 const isFoe = (value: string): value is Foe => value in ENEMIES || value in BOSSES;

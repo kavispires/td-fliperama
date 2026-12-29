@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CHARACTER_IDS, CHARACTER_IDS } from './characters';
 import { TONIC_GIFT_KILLS } from './constants';
+import { ENEMIES, hasTrait, REGULAR_ENEMIES } from './enemies';
 import {
   addHeroStats,
   addKills,
@@ -247,6 +248,23 @@ describe('debut stage', () => {
 });
 
 describe('trophies', () => {
+  it('lists every mutant once: normal, then elite, then tall, each by points and then attack', () => {
+    expect([...TROPHY_MUTANTS].sort()).toEqual([...REGULAR_ENEMIES, 'queijinho', 'micadeira'].sort());
+    const rank = (kind: (typeof TROPHY_MUTANTS)[number]) => [
+      hasTrait(kind, 'tall') ? 2 : ENEMIES[kind].tier === 'elite' ? 1 : 0,
+      ENEMIES[kind].score,
+      ENEMIES[kind].attack,
+    ];
+    for (let i = 1; i < TROPHY_MUTANTS.length; i++) {
+      const [a, b] = [rank(TROPHY_MUTANTS[i - 1]), rank(TROPHY_MUTANTS[i])];
+      const order = a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+      expect(order, `${TROPHY_MUTANTS[i - 1]} before ${TROPHY_MUTANTS[i]}`).toBeLessThanOrEqual(0);
+    }
+    // Swarmers and standard mutants share the normal group, mixed by points.
+    expect(TROPHY_MUTANTS.indexOf('benjasapo')).toBeLessThan(TROPHY_MUTANTS.indexOf('pomborelhao'));
+    expect(TROPHY_MUTANTS.at(-1)).toBe('marimbondochamine');
+  });
+
   it('counts kills, and an old save gets credit for what its cleared stages threw at it', () => {
     const veteran = sanitizeSave({
       ...emptySave(),

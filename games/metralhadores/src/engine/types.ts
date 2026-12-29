@@ -333,7 +333,7 @@ export type Enemy = {
   /** Boss phase (1-based) and the current move. */
   phase: number;
   move: BossMoveId | null;
-  /** Seconds left of an Ema-Semáforo's green-light speed boost. */
+  /** Seconds left of an Emáforo's green-light speed boost. */
   haste: number;
 };
 
