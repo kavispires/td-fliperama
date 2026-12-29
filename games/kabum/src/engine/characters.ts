@@ -291,6 +291,9 @@ export const CHARACTER_IDS: readonly FriendId[] = [
 export const ALL_CHARACTER_IDS: readonly FriendId[] = [...CHARACTER_IDS, 'alessia', 'liana', 'mateus'];
 
 /** The friends on offer: the classic 9, or all 12 with the hub's Extended Roster on. */
+export const isFriend = (id: CharacterId): id is FriendId =>
+  (ALL_CHARACTER_IDS as readonly string[]).includes(id);
+
 export function rosterIds(mode: RosterMode): readonly FriendId[] {
   return mode === 'extended' ? ALL_CHARACTER_IDS : CHARACTER_IDS;
 }

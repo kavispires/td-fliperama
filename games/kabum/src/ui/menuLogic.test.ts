@@ -7,10 +7,12 @@ import {
   initialCampaign,
   sanitizeCampaign,
   sanitizeSetup,
+  sanitizeStats,
   useSaveStore,
 } from '../state/useSaveStore';
 import { CAMEO_COOLDOWN_MS, DogCameos } from './dogCameos';
 import { buildMatchConfig, fitSetup } from './matchConfig';
+import { playerTally } from './matchStats';
 
 const ALL = campaignUnlocks('kavis', 0, [], true);
 
@@ -128,5 +130,33 @@ describe('roster switch', () => {
     expect(after.setup).toMatchObject({ cpuPicks: [null, null, null], trophiesToWin: 5 });
     expect(after.stats.battleWins).toBe(1);
     expect(after.muted).toBe(true);
+  });
+});
+
+describe('lifetime bombs and K.O.s per friend', () => {
+  it("counts only the player's bombs and rivals they blew up", () => {
+    const bomb = (ownerId: 'p1' | 'cpu1') => ({ type: 'bomb_placed', ownerId }) as unknown as GameEvent;
+    expect(playerTally([bomb('p1'), bomb('cpu1'), bomb('p1'), ko('p1'), ko('p1', 'p1'), ko('cpu1')])).toEqual(
+      {
+        bombs: 2,
+        kills: 1,
+      },
+    );
+  });
+
+  it('adds up per friend and survives a reload, dropping junk', () => {
+    const store = useSaveStore.getState();
+    store.addCharacterTally('drica', 3, 1);
+    store.addCharacterTally('drica', 2, 0);
+    store.addCharacterTally('kavis', 0, 0);
+    const { characters } = useSaveStore.getState().stats;
+    expect(characters.drica).toEqual({ bombs: 5, kills: 1 });
+    expect(characters.kavis).toBeUndefined();
+    expect(
+      sanitizeStats({ characters: { drica: { bombs: 7, kills: -2 }, nobody: { bombs: 9 } } }).characters,
+    ).toEqual({
+      drica: { bombs: 7, kills: 0 },
+    });
+    expect(sanitizeStats({ matchesPlayed: 4 }).characters).toEqual({});
   });
 });

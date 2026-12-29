@@ -28,6 +28,14 @@ export interface SaveStats {
   battleWins: number;
   coinRushWins: number;
   bestCoins: Record<ArenaTheme, number>;
+  /** Lifetime tallies per friend, from the player's own (non-demo) matches. */
+  characters: Partial<Record<FriendId, CharacterTally>>;
+}
+
+export interface CharacterTally {
+  bombs: number;
+  /** Rivals KO'd with your bombs (self-KOs don't count). */
+  kills: number;
 }
 
 /** Campaign progress; free-play unlocks are derived from it (see `engine/campaign.ts`). */
@@ -70,6 +78,7 @@ interface SaveStore extends SaveData {
   setSetup: (setup: MatchSetup) => void;
   /** Records a finished match; returns true when a Coin Rush total is the arena's new best. */
   recordMatch: (result: { mode: GameMode; arena: ArenaTheme; won: boolean; coins: number }) => boolean;
+  addCharacterTally: (id: FriendId, bombs: number, kills: number) => void;
   toggleMute: () => void;
   setVolume: (channel: VolumeChannel, value: number) => void;
   /** Erases campaign progress, stats, picks and setup; keeps sound settings. */
@@ -107,7 +116,7 @@ export const initialSave: SaveData = {
   campaign: initialCampaign,
   preferredCharacter: 'kavis',
   setup: DEFAULT_SETUP,
-  stats: { matchesPlayed: 0, battleWins: 0, coinRushWins: 0, bestCoins: emptyBest() },
+  stats: { matchesPlayed: 0, battleWins: 0, coinRushWins: 0, bestCoins: emptyBest(), characters: {} },
   muted: false,
   musicVolume: 100,
   effectsVolume: 100,
@@ -161,15 +170,25 @@ export function sanitizeCampaign(raw: unknown): CampaignSave {
   };
 }
 
-function sanitizeStats(raw: unknown): SaveStats {
+export function sanitizeStats(raw: unknown): SaveStats {
   const saved = (raw && typeof raw === 'object' ? raw : {}) as Partial<SaveStats>;
   const best = emptyBest();
   for (const id of ARENA_IDS) best[id] = count(saved.bestCoins?.[id]);
+  const characters: Partial<Record<FriendId, CharacterTally>> = {};
+  const rawCharacters = (
+    saved.characters && typeof saved.characters === 'object' ? saved.characters : {}
+  ) as Record<string, Partial<CharacterTally> | undefined>;
+  for (const id of CHARACTER_IDS) {
+    const tally = rawCharacters[id];
+    if (tally && typeof tally === 'object')
+      characters[id] = { bombs: count(tally.bombs), kills: count(tally.kills) };
+  }
   return {
     matchesPlayed: count(saved.matchesPlayed),
     battleWins: count(saved.battleWins),
     coinRushWins: count(saved.coinRushWins),
     bestCoins: best,
+    characters,
   };
 }
 
@@ -214,9 +233,21 @@ export const useSaveStore = create<SaveStore>()(
             battleWins: stats.battleWins + (mode === 'battle' && won ? 1 : 0),
             coinRushWins: stats.coinRushWins + (mode === 'coin_rush' && won ? 1 : 0),
             bestCoins: record ? { ...stats.bestCoins, [arena]: coins } : stats.bestCoins,
+            characters: stats.characters,
           },
         });
         return record;
+      },
+      addCharacterTally: (id, bombs, kills) => {
+        if (bombs <= 0 && kills <= 0) return;
+        const { stats } = get();
+        const was = stats.characters[id] ?? { bombs: 0, kills: 0 };
+        set({
+          stats: {
+            ...stats,
+            characters: { ...stats.characters, [id]: { bombs: was.bombs + bombs, kills: was.kills + kills } },
+          },
+        });
       },
       toggleMute: () => set((state) => ({ muted: !state.muted })),
       setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),

@@ -87,6 +87,9 @@ const en = {
     back: 'Back',
     portrait: (name: string) => `${name} portrait`,
     locked: 'Locked: beat them in the Campaign',
+    lifetime: 'All-time',
+    bombsPlaced: (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'bomb' : 'bombs'}`,
+    kills: (n: number) => `${n.toLocaleString('en')} K.O.`,
   },
   setup: {
     title: 'Match setup',
@@ -301,6 +304,9 @@ export const kabumText: Localized<KabumText> = {
       back: 'Voltar',
       portrait: (name) => `Retrato de ${name}`,
       locked: 'Bloqueado: vença na Campanha',
+      lifetime: 'Desde sempre',
+      bombsPlaced: (n) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'bomba' : 'bombas'}`,
+      kills: (n) => `${n.toLocaleString('pt-BR')} K.O.`,
     },
     setup: {
       title: 'Configurar partida',

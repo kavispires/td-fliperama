@@ -8,6 +8,7 @@ import { CHARACTERS, rosterIds } from '../engine/characters';
 import type { FriendId } from '../engine/types';
 import { perkText, powerUpText } from '../i18n/content';
 import { kabumText } from '../i18n/text';
+import type { CharacterTally } from '../state/useSaveStore';
 import { Portrait, PowerUpIcon, SpriteFrame } from './SpriteFrame';
 
 interface Props {
@@ -16,6 +17,8 @@ interface Props {
   selected: FriendId;
   /** Friends recruited in the Campaign; the rest show as locked. */
   unlocked: readonly FriendId[];
+  /** Lifetime bombs and KOs per friend. */
+  lifetime: Partial<Record<FriendId, CharacterTally>>;
   onSelect: (id: FriendId) => void;
   onNext: () => void;
   onBack: () => void;
@@ -47,7 +50,7 @@ function StatBar({
   );
 }
 
-export function CharacterSelect({ roster, selected, unlocked, onSelect, onNext, onBack }: Props) {
+export function CharacterSelect({ roster, selected, unlocked, lifetime, onSelect, onNext, onBack }: Props) {
   const t = useTranslation(kabumText).select;
   const language = useLanguage();
   const spec = CHARACTERS[selected];
@@ -121,6 +124,11 @@ export function CharacterSelect({ roster, selected, unlocked, onSelect, onNext, 
             </div>
           </div>
           <p className="text-sm text-white/85">{perk.perkSummary}</p>
+          <p className="flex flex-wrap items-center gap-x-3 text-xs text-white/70">
+            <b className="text-white/80">{t.lifetime}:</b>
+            <span>💣 {t.bombsPlaced(lifetime[selected]?.bombs ?? 0)}</span>
+            <span>💥 {t.kills(lifetime[selected]?.kills ?? 0)}</span>
+          </p>
           <p className="text-xs text-white/60">
             <b className="text-white/80">{t.tradeOff}:</b> {perk.tradeOff}
           </p>

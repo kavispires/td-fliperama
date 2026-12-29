@@ -20,6 +20,7 @@ import {
   stageConfig,
   stageDef,
 } from './engine/campaign';
+import { isFriend } from './engine/characters';
 import type { FriendId, GameEvent, GameMode, HudSnapshot, MatchConfig } from './engine/types';
 import { kabumText } from './i18n/text';
 import { type CampaignSave, useSaveStore } from './state/useSaveStore';
@@ -34,7 +35,7 @@ import { GameController, type Session } from './ui/gameController';
 import { MatchSetup } from './ui/MatchSetup';
 import { type CampaignOutcome, HowToPlay, PhaseOverlay, TitleScreen } from './ui/Menus';
 import { buildMatchConfig, fitSetup } from './ui/matchConfig';
-import { emptyStats, type MatchStats, tallyEvents } from './ui/matchStats';
+import { emptyStats, type MatchStats, playerTally, tallyEvents } from './ui/matchStats';
 import { PowerUpCallout, type PowerUpSplash, splashFor } from './ui/PowerUpCallout';
 import { SpriteInspector } from './ui/SpriteInspector';
 import { TouchControls } from './ui/TouchControls';
@@ -266,6 +267,12 @@ function Kabum() {
     (events: GameEvent[]) => {
       if (!controller) return;
       tallyEvents(stats.current, events);
+      if (!session?.demo) {
+        const { bombs, kills } = playerTally(events);
+        const me = controller.state.bombers.find((b) => b.id === 'p1')?.characterId;
+        if (me && isFriend(me) && (bombs || kills))
+          useSaveStore.getState().addCharacterTally(me, bombs, kills);
+      }
       const picked = splashFor(events, getLanguage());
       if (picked) {
         splashCount.current += 1;
@@ -376,6 +383,7 @@ function Kabum() {
           roster={roster.mode}
           selected={freePlayer}
           unlocked={unlocks.characters}
+          lifetime={save.stats.characters}
           onSelect={save.setPreferredCharacter}
           onBack={() => setScreen('title')}
           onNext={() => setScreen('setup')}
