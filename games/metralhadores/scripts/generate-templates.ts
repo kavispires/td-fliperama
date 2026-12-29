@@ -1,6 +1,6 @@
 /**
  * Writes Metralhadores' labeled #FF00FF sprite-sheet templates (one per friend sheet, mutant and mini-boss,
- * since hitboxes differ), one 960×720 guide per stage backdrop, the pickups row, the guns and the campaign map. Run with `yarn templates:metralhadores`.
+ * since hitboxes differ), one 960×720 guide per stage backdrop, the pickups row, the guns, one row per attack effect and the campaign map. Run with `yarn templates:metralhadores`.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -12,11 +12,13 @@ import { ENEMIES } from '../src/engine/enemies';
 import { MAP_NODES } from '../src/engine/overworld';
 import { STAGES } from '../src/engine/stages';
 import type { BossId, EnemyKind } from '../src/engine/types';
+import { EFFECT_IDS, EFFECTS, effectCells } from '../src/renderer/effects';
 import { MAP_SIZE, paintMapScenery } from '../src/renderer/mapScenery';
 import type { Ctx2D } from '../src/renderer/procedural';
 import { paintGunSheet, paintPickupSheet } from '../src/renderer/procedural';
 import { GUN_SHEET, PICKUP_SHEET, type SheetKey, sheetRows, sheetSize } from '../src/renderer/sheets';
 import {
+  paintEffectTemplate,
   paintGhost,
   paintGunTemplate,
   paintPickupTemplate,
@@ -72,6 +74,15 @@ for (const stage of STAGES) {
   const canvas = createCanvas(GUN_SHEET.width, GUN_SHEET.height);
   paintGunTemplate(canvas.getContext('2d') as unknown as Ctx2D, ghost as unknown as CanvasImageSource);
   const out = resolve(here, '../assets/guns/_template/guns.png');
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, canvas.toBuffer('image/png'));
+  console.log(`Wrote ${out}`);
+}
+
+for (const id of EFFECT_IDS) {
+  const canvas = createCanvas(effectCells(EFFECTS[id]) * 128, 128);
+  paintEffectTemplate(canvas.getContext('2d') as unknown as Ctx2D, id);
+  const out = resolve(here, '../assets/effects/_template', `${id}.png`);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, canvas.toBuffer('image/png'));
   console.log(`Wrote ${out}`);

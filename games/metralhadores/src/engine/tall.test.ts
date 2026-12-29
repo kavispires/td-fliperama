@@ -257,7 +257,7 @@ describe('scripted tall beats', () => {
       const lineUp = beatsOf(makeGame({ stageIndex: FINAL_STAGE, seed }).stage).map(
         (entries) => entries[0].kind,
       );
-      lineUp.forEach((kind, act) => expect(acts[act]).toContain(kind));
+      for (const [act, kind] of lineUp.entries()) expect(acts[act]).toContain(kind);
       expect(beatsOf(makeGame({ stageIndex: FINAL_STAGE, seed }).stage).map((e) => e[0].kind)).toEqual(
         lineUp,
       );

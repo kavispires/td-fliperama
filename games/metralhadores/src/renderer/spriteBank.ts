@@ -4,6 +4,7 @@
  */
 import { loadedImage, loadImage } from '@shared/preload';
 import { chromaKey, hasMagentaBackground } from './chroma';
+import { type EffectId, effectPath } from './effects';
 import { dominantColors } from './palette';
 import {
   paintBossSheet,
@@ -189,6 +190,16 @@ export class SpriteBank {
       () => ({ ...GUN_SHEET, fallback: proceduralGuns }),
       (img) => overlayCells(proceduralGuns(), img, GUN_FRAMES.map(gunCell)),
     ).canvas;
+  }
+
+  /**
+   * A mutant or boss attack's drop-in art (`effects.ts`): the keyed strip, its cell size (the image height)
+   * and how many cells it holds, or null so the caller draws the effect in code.
+   */
+  effect(id: EffectId): { canvas: HTMLCanvasElement; cell: number; cells: number } | null {
+    const canvas = this.prop(effectPath(id));
+    if (!canvas) return null;
+    return { canvas, cell: canvas.height, cells: Math.max(1, Math.round(canvas.width / canvas.height)) };
   }
 
   /** An optional drop-in prop image (keyed), or null when there is none so the caller draws its own. */

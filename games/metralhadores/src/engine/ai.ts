@@ -301,7 +301,7 @@ export function updateEnemy(s: GameState, e: Enemy, dt: number): void {
           if (adx < 190 && Math.sign(dx) === e.facing && e.cooldown <= 0) telegraph(s, e);
         } else if (e.state === 'telegraph' && e.timer <= 0) {
           const x0 = e.facing === 1 ? e.x + e.w / 2 : e.x - e.w / 2 - 110;
-          addZone(s, 'jet', x0, 110, FLOOR_Y - 20, 14, 0, 0.6);
+          addZone(s, 'jet', x0, 110, FLOOR_Y - 20, 14, 0, 0.6).facing = e.facing;
           e.state = 'attack';
           e.timer = 0.6;
         } else if (e.state === 'attack' && e.timer <= 0) recover(e, 0.8, 2.8);
@@ -1058,7 +1058,7 @@ const ladderChop: Ai = (s, e) => {
     if (e.cooldown <= 0 && adx < CHOP_REACH && inView(s, e)) telegraph(s, e, 0.7);
   } else if (e.state === 'telegraph' && e.timer <= 0) {
     const x0 = e.facing > 0 ? e.x : e.x - CHOP_REACH;
-    addZone(s, 'chop', x0, CHOP_REACH, FLOOR_Y - 60, 60, 0, 0.15);
+    addZone(s, 'chop', x0, CHOP_REACH, FLOOR_Y - 60, 60, 0, 0.15).facing = e.facing;
     e.state = 'attack';
     e.timer = 0.5;
   } else if (e.state === 'attack' && e.timer <= 0) recover(e, 0.3, randomRange(s, 1.6, 2.2));

@@ -38,6 +38,7 @@
 > - **Bomb glyph:** while you hold a bomb, the HUD shows the bomb button (keyboard `E`, Xbox `X`) beside the bombs; touch has its own BOMB button.
 > - **Hero records:** each friend's lifetime kills and hearts lost, in quarters (`heroStats` in the save, demo runs excluded) show on the friend select.
 > - **Guns have their own sheet** (`assets/guns/guns.png`, 4×3): the nine guns in roster order, held at a marked hand point and rotated to the aim, plus three muzzle flashes (regular, sonic for Kavis, flame for Drica).
+> - **Attack effects can have art** (`assets/effects/<id>.png`, see its README): 28 enemy shots and 16 hazards, each an optional row of cells (shot frames, a floor or melee patch, or a start / middle / end strip for long hazards like the water jet or Laddertis's ladder). Any effect without a file keeps its code drawing; the debug Sprites screen lists which have art.
 > - **Pickups have their own sheet** (`assets/pickups/pickups.png`, 4×1): heart (health), bomb, brigadeiro (TURBO) and the new **Biotônico Fontoura**: one bottle per stage per friend in the first push, at most once per run, except the stage of that friend's first campaign run (their debut, saved as `debuts`; older saves count anyone who already played as debuted); a drunk bottle only counts once the stage is cleared with that friend (die or quit and it's back next time). Each kept bottle permanently gives that friend +1 heart plus their own upgrade (see the balance note), up to 3 (saved as `tonicsTaken`). Grabbing any item pops a comic-burst splash (like Bia Pop's) with its icon, name and what it just did, on the side of the screen away from the friend.
 > - **Mutant and mini-boss sheets are 4×2** (8 cells): walk ×2, a three-beat attack (wind-up during the warning, strike, recover), a death burst, remains left on the floor (longer with Exaggerated goo) and a trophy portrait for the story slides. Monsters are drawn facing left (friends face right).
 > - **Friend sheets are 4×4** (16 cells): idle, run, dash, a four-frame jump (rise, peak, fall, land; the freed friend uses it, the player has no jump yet), bomb throw, hurt, down, cheer, two crying caged frames, and a portrait bust plus a crying one for menus and story slides.
@@ -114,6 +115,8 @@ games/metralhadores/
 │   │   └── <id>.png                    # 16 regular mutants + 8 mini-bosses (64x64 / 128x128)
 │   ├── bosses/
 │   │   └── yvolanda.png                # Yvolanda boss sheet (reusing/adapting TD Fight design)
+│   ├── effects/
+│   │   └── <id>.png                    # Optional art per mutant/boss attack (shots, hazards); see its README
 │   └── fx/
 │       └── gibs_4x4.png                # Eyeballs, bones, prongs, shards, leaves, flames
 ├── scripts/

@@ -390,7 +390,14 @@ const en = {
       },
     ],
   },
-  inspector: { heading: 'Sprites', custom: 'drop-in', procedural: 'procedural', close: 'Close' },
+  inspector: {
+    heading: 'Sprites',
+    custom: 'drop-in',
+    procedural: 'procedural',
+    effects: 'Attack effects',
+    codeDrawn: 'code-drawn',
+    close: 'Close',
+  },
 };
 
 export type MetralhadoresText = typeof en;
@@ -776,7 +783,14 @@ const pt: MetralhadoresText = {
       },
     ],
   },
-  inspector: { heading: 'Sprites', custom: 'arquivo', procedural: 'procedural', close: 'Fechar' },
+  inspector: {
+    heading: 'Sprites',
+    custom: 'arquivo',
+    procedural: 'procedural',
+    effects: 'Efeitos de ataque',
+    codeDrawn: 'desenhado em código',
+    close: 'Fechar',
+  },
 };
 
 export const metralhadoresText: Localized<MetralhadoresText> = { en, pt };

@@ -35,6 +35,17 @@ import type {
 import { WEAPONS } from '../engine/weapons';
 import { drawBackdrop } from './backgrounds';
 import { fallenY } from './corpseFall';
+import {
+  type EffectLayout,
+  patchBand,
+  patchRect,
+  SHOT_EFFECTS,
+  shotEffect,
+  shotSize,
+  stripPieces,
+  ZONE_EFFECT_ID,
+  ZONE_EFFECTS,
+} from './effects';
 import { GooSystem } from './goo';
 import type { Ctx2D } from './procedural';
 import {
@@ -909,7 +920,28 @@ export class MetralhadoresRenderer {
     ctx.fill();
   }
 
+  /** A mutant or boss shot's drop-in sprite (`effects.ts`); false when it has none, so the code drawing runs. */
+  private drawShotSprite(ctx: Ctx2D, b: Bullet): boolean {
+    if (b.owner !== 'enemy') return false;
+    const id = shotEffect(b.shot);
+    const art = id && this.bank.effect(id);
+    if (!id || !art) return false;
+    const spec = SHOT_EFFECTS[id];
+    const frames = Math.min(art.cells, spec.frames);
+    const frame = frames > 1 ? Math.floor(this.clock * 10 + b.id) % frames : 0;
+    const size = shotSize(b, spec);
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    if (spec.turn === 'aim') ctx.rotate(Math.atan2(b.vy, b.vx));
+    else if (spec.turn === 'spin') ctx.rotate(this.clock * 10 + b.id);
+    else if (spec.turn === 'face' && b.vx < 0) ctx.scale(-1, 1);
+    ctx.drawImage(art.canvas, frame * art.cell, 0, art.cell, art.cell, -size / 2, -size / 2, size, size);
+    ctx.restore();
+    return true;
+  }
+
   private drawBullet(ctx: Ctx2D, b: Bullet) {
+    if (this.drawShotSprite(ctx, b)) return;
     const round = (r: number, fill: string, stroke?: string) => {
       ctx.fillStyle = fill;
       ctx.beginPath();
@@ -1188,6 +1220,7 @@ export class MetralhadoresRenderer {
       }
       return;
     }
+    if (this.drawZoneSprite(ctx, z)) return;
     if (this.drawExpansionZone(ctx, z)) return;
     const colors: Record<string, string> = {
       fire_ring: '#f97316',
@@ -1235,6 +1268,77 @@ export class MetralhadoresRenderer {
     ctx.globalAlpha = 1;
   }
 
+  /** A live hazard's drop-in sprite (`effects.ts`); false when it has none, so the code drawing runs. */
+  private drawZoneSprite(ctx: Ctx2D, z: Zone): boolean {
+    const id = ZONE_EFFECT_ID[z.kind];
+    const art = this.bank.effect(id);
+    if (!art) return false;
+    const spec = ZONE_EFFECTS[id];
+    const t = z.ttl > 0 ? Math.min(1, Math.max(0, (z.age - z.warn) / z.ttl)) : 0;
+    ctx.save();
+    if (z.kind === 'shock_ring') ctx.globalAlpha = 0.85 * (1 - t);
+    else if (z.kind === 'soap') ctx.globalAlpha = Math.min(1, (z.warn + z.ttl - z.age) / 0.5);
+    else if (z.kind === 'chop') ctx.globalAlpha = 1 - t * 0.5;
+    else if (z.kind === 'lightning') ctx.globalAlpha = Math.floor(this.clock * 30) % 2 ? 1 : 0.75;
+    if (spec.kind === 'patch') {
+      const frames = Math.min(art.cells, spec.frames);
+      // The mousetrap shows open, then shut once it has snapped on someone.
+      const frame =
+        z.kind === 'snap_trap'
+          ? z.spent
+            ? frames - 1
+            : 0
+          : frames > 1
+            ? Math.floor(this.clock * 6 + z.id) % frames
+            : 0;
+      const band = patchBand(art.cell, spec.aspect, spec.anchor);
+      const r = patchRect(z, spec.aspect, spec.anchor, z.kind === 'shock_ring' ? 0.5 + t * 0.5 : 1);
+      ctx.drawImage(art.canvas, frame * art.cell + band.x, band.y, band.w, band.h, r.x, r.y, r.w, r.h);
+    } else if (spec.kind === 'strip') this.drawStrip(ctx, art, spec, z);
+    ctx.restore();
+    if (z.kind === 'paint') this.drawHealRing(ctx, z);
+    return true;
+  }
+
+  /** A three-piece hazard: start cap, tiled middle, end cap; `x` strips flip with the hazard's facing. */
+  private drawStrip(
+    ctx: Ctx2D,
+    art: { canvas: HTMLCanvasElement; cell: number; cells: number },
+    spec: Extract<EffectLayout, { kind: 'strip' }>,
+    z: Zone,
+  ) {
+    const source = (i: number) => Math.min(i, art.cells - 1) * art.cell;
+    if (spec.axis === 'x') {
+      const thick = spec.thick ?? z.h;
+      const y = spec.anchor === 'floor' ? FLOOR_Y - thick : z.y + z.h / 2 - thick / 2;
+      if (z.facing < 0) {
+        ctx.translate(z.x * 2 + z.w, 0);
+        ctx.scale(-1, 1);
+      }
+      for (const p of stripPieces(z.x, z.w, thick))
+        ctx.drawImage(art.canvas, source(p.cell), 0, art.cell * p.part, art.cell, p.at, y, p.len, thick);
+      return;
+    }
+    const thick = spec.thick ?? z.w;
+    const x = z.x + z.w / 2 - thick / 2;
+    // Hazards reaching above the view start at its top edge, so the top cap shows.
+    const top = Math.max(z.y, -HEADROOM);
+    for (const p of stripPieces(top, z.y + z.h - top, thick))
+      ctx.drawImage(art.canvas, source(p.cell), 0, art.cell, art.cell * p.part, x, p.at, thick, p.len);
+  }
+
+  /** A paint puddle's heal pulse: a ring rising off it every second. */
+  private drawHealRing(ctx: Ctx2D, z: Zone) {
+    const t = z.age % 1;
+    ctx.globalAlpha = 0.6 * (1 - t);
+    ctx.strokeStyle = '#f9a8d4';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(z.x + z.w / 2, FLOOR_Y - 2 - t * 18, (z.w / 2) * (0.6 + t * 0.4), 2.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
   /** The expansion's floor hazards; false for everything else. */
   private drawExpansionZone(ctx: Ctx2D, z: Zone): boolean {
     const cx = z.x + z.w / 2;
@@ -1274,15 +1378,7 @@ export class MetralhadoresRenderer {
         ctx.beginPath();
         ctx.ellipse(cx, FLOOR_Y - 1, (z.w / 2) * pulse, 3.5, 0, 0, Math.PI * 2);
         ctx.fill();
-        // The heal pulse: a ring rising off the puddle every second.
-        const t = z.age % 1;
-        ctx.globalAlpha = 0.6 * (1 - t);
-        ctx.strokeStyle = '#f9a8d4';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.ellipse(cx, FLOOR_Y - 2 - t * 18, (z.w / 2) * (0.6 + t * 0.4), 2.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
+        this.drawHealRing(ctx, z);
         return true;
       }
       case 'shock_ring': {

@@ -128,6 +128,7 @@ function blankZone(): Zone {
     ttl: 0,
     age: 0,
     spent: false,
+    facing: 1,
     inside: 0,
     damage: 0,
   };
@@ -365,6 +366,7 @@ export function addZone(
     ttl,
     age: 0,
     spent: false,
+    facing: 1,
     inside: 0,
     damage,
   });

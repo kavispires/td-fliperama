@@ -418,6 +418,8 @@ export type Zone = {
   inside: number;
   /** Damage to the player in quarter hearts. */
   damage: number;
+  /** Which way a one-sided hazard points (the jet's spray, the ladder's claw); 1 = right. */
+  facing: 1 | -1;
 };
 
 export type Blast = {
