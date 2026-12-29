@@ -68,7 +68,7 @@ import {
   type SheetKey,
   sheetRows,
 } from './sheets';
-import { SpriteBank } from './spriteBank';
+import { type EffectArt, SpriteBank } from './spriteBank';
 
 const BIRDCAGE_PATH = 'fx/birdcage.png';
 
@@ -935,7 +935,17 @@ export class MetralhadoresRenderer {
     if (spec.turn === 'aim') ctx.rotate(Math.atan2(b.vy, b.vx));
     else if (spec.turn === 'spin') ctx.rotate(this.clock * 10 + b.id);
     else if (spec.turn === 'face' && b.vx < 0) ctx.scale(-1, 1);
-    ctx.drawImage(art.canvas, frame * art.cell, 0, art.cell, art.cell, -size / 2, -size / 2, size, size);
+    ctx.drawImage(
+      art.canvas,
+      art.x + frame * art.cell,
+      art.y,
+      art.cell,
+      art.cell,
+      -size / 2,
+      -size / 2,
+      size,
+      size,
+    );
     ctx.restore();
     return true;
   }
@@ -1293,7 +1303,17 @@ export class MetralhadoresRenderer {
             : 0;
       const band = patchBand(art.cell, spec.aspect, spec.anchor);
       const r = patchRect(z, spec.aspect, spec.anchor, z.kind === 'shock_ring' ? 0.5 + t * 0.5 : 1);
-      ctx.drawImage(art.canvas, frame * art.cell + band.x, band.y, band.w, band.h, r.x, r.y, r.w, r.h);
+      ctx.drawImage(
+        art.canvas,
+        art.x + frame * art.cell + band.x,
+        art.y + band.y,
+        band.w,
+        band.h,
+        r.x,
+        r.y,
+        r.w,
+        r.h,
+      );
     } else if (spec.kind === 'strip') this.drawStrip(ctx, art, spec, z);
     ctx.restore();
     if (z.kind === 'paint') this.drawHealRing(ctx, z);
@@ -1301,13 +1321,8 @@ export class MetralhadoresRenderer {
   }
 
   /** A three-piece hazard: start cap, tiled middle, end cap; `x` strips flip with the hazard's facing. */
-  private drawStrip(
-    ctx: Ctx2D,
-    art: { canvas: HTMLCanvasElement; cell: number; cells: number },
-    spec: Extract<EffectLayout, { kind: 'strip' }>,
-    z: Zone,
-  ) {
-    const source = (i: number) => Math.min(i, art.cells - 1) * art.cell;
+  private drawStrip(ctx: Ctx2D, art: EffectArt, spec: Extract<EffectLayout, { kind: 'strip' }>, z: Zone) {
+    const source = (i: number) => art.x + Math.min(i, art.cells - 1) * art.cell;
     if (spec.axis === 'x') {
       const thick = spec.thick ?? z.h;
       const y = spec.anchor === 'floor' ? FLOOR_Y - thick : z.y + z.h / 2 - thick / 2;
@@ -1316,7 +1331,7 @@ export class MetralhadoresRenderer {
         ctx.scale(-1, 1);
       }
       for (const p of stripPieces(z.x, z.w, thick))
-        ctx.drawImage(art.canvas, source(p.cell), 0, art.cell * p.part, art.cell, p.at, y, p.len, thick);
+        ctx.drawImage(art.canvas, source(p.cell), art.y, art.cell * p.part, art.cell, p.at, y, p.len, thick);
       return;
     }
     const thick = spec.thick ?? z.w;
@@ -1324,7 +1339,7 @@ export class MetralhadoresRenderer {
     // Hazards reaching above the view start at its top edge, so the top cap shows.
     const top = Math.max(z.y, -HEADROOM);
     for (const p of stripPieces(top, z.y + z.h - top, thick))
-      ctx.drawImage(art.canvas, source(p.cell), 0, art.cell, art.cell * p.part, x, p.at, thick, p.len);
+      ctx.drawImage(art.canvas, source(p.cell), art.y, art.cell, art.cell * p.part, x, p.at, thick, p.len);
   }
 
   /** A paint puddle's heal pulse: a ring rising off it every second. */

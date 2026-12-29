@@ -4,7 +4,14 @@
  */
 import { loadedImage, loadImage } from '@shared/preload';
 import { chromaKey, hasMagentaBackground } from './chroma';
-import { type EffectId, effectPath } from './effects';
+import {
+  EFFECT_COLUMNS,
+  type EffectId,
+  type EffectSheet,
+  effectSheetPath,
+  effectSlot,
+  effectSlots,
+} from './effects';
 import { dominantColors } from './palette';
 import {
   paintBossSheet,
@@ -45,6 +52,32 @@ export function customAssetUrl(path: string): string | undefined {
 }
 
 export type LoadedSheet = { canvas: HTMLCanvasElement; custom: boolean };
+
+/** An attack effect's cells on its drop-in sheet (`SpriteBank.effect`). */
+export type EffectArt = { canvas: HTMLCanvasElement; x: number; y: number; cell: number; cells: number };
+
+/** How many cells of each effect on a keyed effects sheet are painted, counting from its first cell. */
+function paintedEffectCells(canvas: HTMLCanvasElement, sheet: EffectSheet): Map<EffectId, number> {
+  const read = canvas.getContext('2d', { willReadFrequently: true });
+  const cell = canvas.width / EFFECT_COLUMNS;
+  const size = Math.floor(cell);
+  const result = new Map<EffectId, number>();
+  for (const slot of effectSlots(sheet)) {
+    let count = 0;
+    for (let i = 0; i < slot.cells; i++) {
+      const x = Math.floor((slot.column + i) * cell);
+      const y = Math.floor(slot.row * cell);
+      if (!read || x + size > canvas.width || y + size > canvas.height) break;
+      const pixels = read.getImageData(x, y, size, size).data;
+      let painted = false;
+      for (let j = 3; j < pixels.length && !painted; j += 4) painted = pixels[j] > 0;
+      if (!painted) break;
+      count++;
+    }
+    result.set(slot.id, count);
+  }
+  return result;
+}
 
 function makeCanvas(width: number, height: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -142,6 +175,7 @@ export class SpriteBank {
   private sheets = new Map<string, LoadedSheet>();
   private loading = new Set<string>();
   private palettes = new WeakMap<HTMLCanvasElement, string[]>();
+  private effectCells = new WeakMap<HTMLCanvasElement, Map<EffectId, number>>();
 
   /** The main colors of a sheet's first (idle/move) frame, recomputed when the sheet is swapped. */
   palette(key: SheetKey): string[] {
@@ -193,13 +227,22 @@ export class SpriteBank {
   }
 
   /**
-   * A mutant or boss attack's drop-in art (`effects.ts`): the keyed strip, its cell size (the image height)
-   * and how many cells it holds, or null so the caller draws the effect in code.
+   * A mutant or boss attack's drop-in art (`effects.ts`): its sheet, where its first cell starts, the cell size
+   * and how many of its cells are painted (from the first), or null so the caller draws the effect in code.
    */
-  effect(id: EffectId): { canvas: HTMLCanvasElement; cell: number; cells: number } | null {
-    const canvas = this.prop(effectPath(id));
+  effect(id: EffectId): EffectArt | null {
+    const slot = effectSlot(id);
+    const canvas = this.prop(effectSheetPath(slot.sheet));
     if (!canvas) return null;
-    return { canvas, cell: canvas.height, cells: Math.max(1, Math.round(canvas.width / canvas.height)) };
+    let painted = this.effectCells.get(canvas);
+    if (!painted) {
+      painted = paintedEffectCells(canvas, slot.sheet);
+      this.effectCells.set(canvas, painted);
+    }
+    const cells = painted.get(id) ?? 0;
+    if (!cells) return null;
+    const cell = canvas.width / EFFECT_COLUMNS;
+    return { canvas, x: slot.column * cell, y: slot.row * cell, cell, cells };
   }
 
   /** An optional drop-in prop image (keyed), or null when there is none so the caller draws its own. */

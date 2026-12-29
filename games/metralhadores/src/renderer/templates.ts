@@ -7,7 +7,15 @@ import { FLOOR_Y, HEADROOM, PLAYER_HEIGHT, PLAYER_WIDTH, VIEW_HEIGHT, VIEW_WIDTH
 import { ENEMIES } from '../engine/enemies';
 import type { StageId } from '../engine/types';
 import { BACKDROP_LAYERS, paintProceduralLayer } from './backdropArt';
-import { EFFECTS, type EffectId, effectCells, patchBand } from './effects';
+import {
+  EFFECTS,
+  type EffectId,
+  type EffectSheet,
+  type EffectSpec,
+  effectSheetSize,
+  effectSlots,
+  patchBand,
+} from './effects';
 import { type Ctx2D, paintBossSheet, paintEnemySheet, paintPlayerSheet } from './procedural';
 import {
   CELL,
@@ -219,70 +227,101 @@ export function effectCellNames(id: EffectId): string[] {
 }
 
 /**
- * An attack effect's guide (a row of 128×128 cells): shots mark the hitbox (dashed cyan) and which way the art
- * points; floor and melee patches mark the band the game uses; strips label start, middle and end.
+ * An effects sheet's guide (4 columns of 128×128 cells): each effect's cells are labeled with its name. Shots
+ * mark the hitbox (dashed cyan) and which way the art points; floor and melee patches mark the band the game
+ * uses; strips label start, middle and end. Unused cells are crossed out.
  */
-export function paintEffectTemplate(ctx: Ctx2D, id: EffectId) {
-  const spec = EFFECTS[id];
-  const names = effectCellNames(id);
-  const width = effectCells(spec) * CELL;
+export function paintEffectSheetTemplate(ctx: Ctx2D, sheet: EffectSheet) {
+  const { columns, rows } = effectSheetSize(sheet);
   ctx.fillStyle = '#FF00FF';
-  ctx.fillRect(0, 0, width, CELL);
-  const arrow = (x0: number, y: number, down = false) => {
+  ctx.fillRect(0, 0, columns * CELL, rows * CELL);
+  const taken = new Set<string>();
+  for (const slot of effectSlots(sheet)) {
+    const spec = EFFECTS[slot.id];
+    const names = effectCellNames(slot.id);
+    for (let i = 0; i < slot.cells; i++) {
+      taken.add(`${slot.column + i},${slot.row}`);
+      paintEffectCell(ctx, (slot.column + i) * CELL, slot.row * CELL, slot.id, spec, names[i], i === 0);
+    }
+  }
+  // Cells no effect uses yet.
+  for (let row = 0; row < rows; row++)
+    for (let column = 0; column < columns; column++) {
+      if (taken.has(`${column},${row}`)) continue;
+      const x0 = column * CELL;
+      const y0 = row * CELL;
+      ctx.strokeStyle = '#a000a0';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0 + 0.5, y0 + 0.5, CELL - 1, CELL - 1);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x0 + CELL, y0 + CELL);
+      ctx.moveTo(x0 + CELL, y0);
+      ctx.lineTo(x0, y0 + CELL);
+      ctx.stroke();
+    }
+}
+
+function paintEffectCell(
+  ctx: Ctx2D,
+  x0: number,
+  y0: number,
+  id: EffectId,
+  spec: EffectSpec,
+  name: string,
+  first: boolean,
+) {
+  const arrow = (x: number, y: number, down = false) => {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
     ctx.beginPath();
     if (down) {
-      ctx.moveTo(x0, y - 14);
-      ctx.lineTo(x0, y + 14);
-      ctx.moveTo(x0 - 5, y + 8);
-      ctx.lineTo(x0, y + 14);
-      ctx.lineTo(x0 + 5, y + 8);
+      ctx.moveTo(x, y - 14);
+      ctx.lineTo(x, y + 14);
+      ctx.moveTo(x - 5, y + 8);
+      ctx.lineTo(x, y + 14);
+      ctx.lineTo(x + 5, y + 8);
     } else {
-      ctx.moveTo(x0 - 14, y);
-      ctx.lineTo(x0 + 14, y);
-      ctx.moveTo(x0 + 8, y - 5);
-      ctx.lineTo(x0 + 14, y);
-      ctx.lineTo(x0 + 8, y + 5);
+      ctx.moveTo(x - 14, y);
+      ctx.lineTo(x + 14, y);
+      ctx.moveTo(x + 8, y - 5);
+      ctx.lineTo(x + 14, y);
+      ctx.lineTo(x + 8, y + 5);
     }
     ctx.stroke();
   };
-  names.forEach((name, i) => {
-    const x0 = i * CELL;
-    ctx.strokeStyle = '#a000a0';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x0 + 0.5, 0.5, CELL - 1, CELL - 1);
-    ctx.strokeStyle = '#00e5ff';
-    ctx.setLineDash([3, 3]);
-    if (spec.kind === 'shot') {
-      // The hitbox's larger side spans 1/scale of the cell.
-      const r = CELL / (spec.scale ?? 1.6) / 2;
-      ctx.beginPath();
-      ctx.arc(x0 + CELL / 2, CELL / 2, r, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (spec.kind === 'patch') {
-      const band = patchBand(CELL, spec.aspect, spec.anchor);
-      ctx.strokeRect(x0 + band.x + 0.5, band.y + 0.5, band.w - 1, band.h - 1);
-    }
-    ctx.setLineDash([]);
-    const floor = spec.kind !== 'shot' && spec.anchor === 'floor';
-    if (floor) {
-      ctx.strokeStyle = '#ff2020';
-      ctx.beginPath();
-      ctx.moveTo(x0, CELL - 1.5);
-      ctx.lineTo(x0 + CELL, CELL - 1.5);
-      ctx.stroke();
-    }
-    if (spec.kind === 'shot' && (spec.turn === 'aim' || spec.turn === 'face'))
-      arrow(x0 + CELL - 22, CELL - 14);
-    if (spec.kind === 'strip') {
-      if (spec.axis === 'x') arrow(x0 + CELL - 22, 26);
-      else arrow(x0 + CELL - 16, CELL / 2, true);
-    }
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.fillText(i === 0 ? `${id}` : name, x0 + 4, 13);
-    if (i === 0 && names.length > 1) ctx.fillText(name, x0 + 4, 26);
-    if (spec.kind === 'shot' && spec.turn === 'spin') ctx.fillText('spins', x0 + 4, CELL - 6);
-  });
+  ctx.strokeStyle = first ? '#ffffff' : '#a000a0';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x0 + 0.5, y0 + 0.5, CELL - 1, CELL - 1);
+  ctx.strokeStyle = '#00e5ff';
+  ctx.setLineDash([3, 3]);
+  if (spec.kind === 'shot') {
+    // The hitbox's larger side spans 1/scale of the cell.
+    const r = CELL / (spec.scale ?? 1.6) / 2;
+    ctx.beginPath();
+    ctx.arc(x0 + CELL / 2, y0 + CELL / 2, r, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (spec.kind === 'patch') {
+    const band = patchBand(CELL, spec.aspect, spec.anchor);
+    ctx.strokeRect(x0 + band.x + 0.5, y0 + band.y + 0.5, band.w - 1, band.h - 1);
+  }
+  ctx.setLineDash([]);
+  if (spec.kind !== 'shot' && spec.anchor === 'floor') {
+    ctx.strokeStyle = '#ff2020';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + CELL - 1.5);
+    ctx.lineTo(x0 + CELL, y0 + CELL - 1.5);
+    ctx.stroke();
+  }
+  if (spec.kind === 'shot' && (spec.turn === 'aim' || spec.turn === 'face'))
+    arrow(x0 + CELL - 22, y0 + CELL - 14);
+  if (spec.kind === 'strip') {
+    if (spec.axis === 'x') arrow(x0 + CELL - 22, y0 + 40);
+    else arrow(x0 + CELL - 16, y0 + CELL / 2, true);
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillText(id, x0 + 4, y0 + 13);
+  if (name !== id) ctx.fillText(name, x0 + 4, y0 + 26);
+  if (spec.kind === 'shot' && spec.turn === 'spin') ctx.fillText('spins', x0 + 4, y0 + CELL - 6);
 }

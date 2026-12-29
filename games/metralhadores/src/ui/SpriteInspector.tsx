@@ -6,7 +6,7 @@ import { ALL_CHARACTER_IDS } from '../engine/characters';
 import { ENEMIES } from '../engine/enemies';
 import type { BossId, EnemyKind } from '../engine/types';
 import { metralhadoresText } from '../i18n/text';
-import { EFFECT_IDS, type EffectId, effectPath } from '../renderer/effects';
+import { EFFECT_SHEET_IDS, EFFECT_SHEETS, type EffectSheet, effectSheetPath } from '../renderer/effects';
 import { type SheetKey, sheetPath } from '../renderer/sheets';
 import { SpriteBank } from '../renderer/spriteBank';
 
@@ -33,23 +33,25 @@ function Sheet({ sheetKey, label }: { sheetKey: SheetKey; label: string }) {
   );
 }
 
-/** An attack effect's drop-in strip, or a note that the game draws it in code. */
-function Effect({ id }: { id: EffectId }) {
+/** An attack-effects sheet (if dropped in) and which of its effects have art. */
+function EffectSheetCard({ sheet }: { sheet: EffectSheet }) {
   const t = useTranslation(metralhadoresText).inspector;
   const ref = useRef<HTMLCanvasElement>(null);
-  const art = bank.effect(id);
+  const canvas = bank.prop(effectSheetPath(sheet));
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
-    if (!ctx || !ref.current || !art) return;
-    ref.current.width = art.canvas.width;
-    ref.current.height = art.canvas.height;
-    ctx.drawImage(art.canvas, 0, 0);
-  }, [art]);
+    if (!ctx || !ref.current || !canvas) return;
+    ref.current.width = canvas.width;
+    ref.current.height = canvas.height;
+    ctx.drawImage(canvas, 0, 0);
+  }, [canvas]);
+  const drawn = EFFECT_SHEETS[sheet].filter((id) => bank.effect(id));
   return (
-    <figure className="rounded-lg border border-white/10 bg-[repeating-conic-gradient(#ffffff10_0_25%,transparent_0_50%)] bg-[length:16px_16px] p-1">
-      {art ? <canvas ref={ref} className="h-10 w-auto" role="img" aria-label={id} /> : null}
+    <figure className="max-w-64 rounded-lg border border-white/10 bg-[repeating-conic-gradient(#ffffff10_0_25%,transparent_0_50%)] bg-[length:16px_16px] p-1">
+      {canvas ? <canvas ref={ref} className="h-32 w-auto" role="img" aria-label={sheet} /> : null}
       <figcaption className="text-[0.625rem] text-white/70">
-        {effectPath(id)} · {art ? t.custom : t.codeDrawn}
+        {effectSheetPath(sheet)} · {canvas ? t.custom : t.codeDrawn}
+        {canvas ? ` · ${drawn.length}/${EFFECT_SHEETS[sheet].length}: ${drawn.join(', ')}` : ''}
       </figcaption>
     </figure>
   );
@@ -74,8 +76,8 @@ export function SpriteInspector({ onClose }: { onClose: () => void }) {
       </div>
       <h3 className="font-display text-xl font-black text-accent-bright">{t.effects}</h3>
       <div className="flex flex-wrap justify-center gap-2">
-        {EFFECT_IDS.map((id) => (
-          <Effect key={id} id={id} />
+        {EFFECT_SHEET_IDS.map((sheet) => (
+          <EffectSheetCard key={sheet} sheet={sheet} />
         ))}
       </div>
       <MenuButton primary autoFocus back onClick={onClose} icon="close">

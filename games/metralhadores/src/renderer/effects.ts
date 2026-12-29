@@ -1,7 +1,8 @@
 /**
- * Drop-in sprites for mutant and boss attacks: one optional PNG per effect at `assets/effects/<id>.png`, a
- * row of square cells (128 px each on the template) on transparent or #FF00FF. A missing file keeps the
- * code-drawn effect, so art can arrive one effect at a time.
+ * Drop-in sprites for mutant and boss attacks, on three sheets by who uses them (`EFFECT_SHEETS`): normal
+ * mutants, elite mutants and bosses, each `assets/effects/<sheet>.png`, a 4-column grid of 128 px cells on
+ * transparent or #FF00FF. Each effect owns 1–3 cells in one row (`effectSlots`); a missing sheet or an empty
+ * cell keeps the code-drawn effect, so art can arrive one effect at a time.
  *
  * Three layouts:
  * - **shot**: a flying projectile, its cells cycled as frames, centred on the shot and sized from its hitbox.
@@ -296,8 +297,100 @@ export type EffectId = ShotEffectId | ZoneEffectId;
 export const EFFECTS: Record<EffectId, EffectSpec> = { ...SHOT_EFFECTS, ...ZONE_EFFECTS };
 export const EFFECT_IDS = Object.keys(EFFECTS) as EffectId[];
 
-export function effectPath(id: EffectId): string {
-  return `effects/${id}.png`;
+export type EffectSheet = 'normal' | 'elite' | 'boss';
+
+/**
+ * Which sheet holds each effect, in placement order: long strips first, then two-frame effects, then single
+ * cells. Effects shared across tiers sit with their first user (spark: Toadapter; fire ring: Stoveguar; beer
+ * puddle: Brewbat). Append new effects at the end of a list so the cells already drawn keep their spots.
+ */
+export const EFFECT_SHEETS = {
+  normal: [
+    'whip',
+    'soap',
+    'snap_trap_set',
+    'spark',
+    'arc_spark',
+    'gust',
+    'zap',
+    'beer',
+    'bottlecap',
+    'token',
+    'snap_trap',
+    'quill',
+    'spool',
+    'stinger',
+    'paint',
+    'splinter',
+    'beer_puddle',
+    'bite',
+    'swipe',
+    'paint_puddle',
+  ],
+  elite: [
+    'jet',
+    'lightning',
+    'chop',
+    'fire_ring',
+    'flood',
+    'static',
+    'frost',
+    'wasp',
+    'shock_ring',
+    'foam',
+    'nut',
+    'ice',
+  ],
+  boss: [
+    'saw',
+    'pillar',
+    'stink',
+    'ember',
+    'sawdust',
+    'energy_wave',
+    'sludge',
+    'hubcap',
+    'pressure_cooker',
+    'goo',
+    'capsule',
+    'rock',
+  ],
+} as const satisfies Record<EffectSheet, readonly EffectId[]>;
+
+export const EFFECT_SHEET_IDS = Object.keys(EFFECT_SHEETS) as EffectSheet[];
+export const EFFECT_COLUMNS = 4;
+
+export function effectSheetPath(sheet: EffectSheet): string {
+  return `effects/${sheet}.png`;
+}
+
+/** An effect's spot on its sheet: its first cell (column, row) and how many cells run right from it. */
+export type EffectSlot = { id: EffectId; sheet: EffectSheet; column: number; row: number; cells: number };
+
+/** Each effect in the first row with room for all its cells, so no effect wraps. */
+export function effectSlots(sheet: EffectSheet): EffectSlot[] {
+  const used: number[] = [];
+  return EFFECT_SHEETS[sheet].map((id) => {
+    const cells = effectCells(EFFECTS[id]);
+    let row = used.findIndex((n) => n + cells <= EFFECT_COLUMNS);
+    if (row < 0) row = used.push(0) - 1;
+    const slot = { id, sheet, column: used[row], row, cells };
+    used[row] += cells;
+    return slot;
+  });
+}
+
+const SLOTS = new Map(EFFECT_SHEET_IDS.flatMap((sheet) => effectSlots(sheet).map((slot) => [slot.id, slot])));
+
+export function effectSlot(id: EffectId): EffectSlot {
+  const slot = SLOTS.get(id);
+  if (!slot) throw new Error(`No sheet holds effect ${id}`);
+  return slot;
+}
+
+/** A sheet's size in 128 px cells. */
+export function effectSheetSize(sheet: EffectSheet): { columns: number; rows: number } {
+  return { columns: EFFECT_COLUMNS, rows: Math.max(...effectSlots(sheet).map((slot) => slot.row)) + 1 };
 }
 
 /** How many cells a finished effect has on its template. */

@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { FLOOR_Y } from '../engine/constants';
-import { patchBand, patchRect, shotSize, stripPieces } from './effects';
+import {
+  EFFECT_COLUMNS,
+  EFFECT_IDS,
+  EFFECT_SHEET_IDS,
+  EFFECTS,
+  effectCells,
+  effectSlots,
+  patchBand,
+  patchRect,
+  shotSize,
+  stripPieces,
+} from './effects';
 
 describe('effect strips', () => {
   it('cover the hazard exactly: start cap, tiled middle with the last tile cropped, end cap', () => {
@@ -47,4 +58,25 @@ describe('effect patches', () => {
 it("sizes a shot's cell from its hitbox's larger side", () => {
   expect(shotSize({ radius: 5, halfH: 0 }, {})).toBe(16);
   expect(shotSize({ radius: 10, halfH: 18 }, { scale: 1.3 })).toBeCloseTo(46.8);
+});
+
+describe('effect sheets', () => {
+  it('hold every effect exactly once, each in one row without overlapping another', () => {
+    const seen = new Set<string>();
+    for (const sheet of EFFECT_SHEET_IDS) {
+      const taken = new Set<string>();
+      for (const slot of effectSlots(sheet)) {
+        expect(seen.has(slot.id), slot.id).toBe(false);
+        seen.add(slot.id);
+        expect(slot.cells).toBe(effectCells(EFFECTS[slot.id]));
+        expect(slot.column + slot.cells).toBeLessThanOrEqual(EFFECT_COLUMNS);
+        for (let i = 0; i < slot.cells; i++) {
+          const cell = `${slot.column + i},${slot.row}`;
+          expect(taken.has(cell), `${sheet} ${cell}`).toBe(false);
+          taken.add(cell);
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual([...EFFECT_IDS].sort());
+  });
 });
