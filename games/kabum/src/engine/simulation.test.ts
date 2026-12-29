@@ -436,6 +436,12 @@ describe('characters', () => {
       state.coins.push({ id: 1, kind: 'silver', value: 5, tx: 6, ty: 1, x: 6.5, y: 1.5, grace: 0 });
       run(state, 1);
       expect(bomber(state, 'p1').coins).toBe(expected);
+      if (expected) {
+        // The event keeps where the coin was so the renderer can fly it to the collector.
+        expect(eventsOf(state, 'coin_collected')).toEqual([
+          expect.objectContaining({ fromX: 6.5, fromY: 1.5 }),
+        ]);
+      }
     }
   });
 

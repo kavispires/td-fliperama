@@ -414,7 +414,17 @@ export type GameEvent =
       y: number;
     }
   | { type: 'coin_spawned'; coinId: number; kind: CoinKind; value: number; x: number; y: number }
-  | { type: 'coin_collected'; bomberId: BomberId; kind: CoinKind; value: number; x: number; y: number }
+  | {
+      type: 'coin_collected';
+      bomberId: BomberId;
+      kind: CoinKind;
+      value: number;
+      x: number;
+      y: number;
+      /** Tile-space center the coin was picked up from (differs from the bomber's on a magnet catch). */
+      fromX: number;
+      fromY: number;
+    }
   | { type: 'coins_dropped'; bomberId: BomberId; amount: number; x: number; y: number }
   | { type: 'parachute_incoming'; parachuteId: number; kind: CoinKind; x: number; y: number }
   | { type: 'parachute_landed'; parachuteId: number; coinId: number; x: number; y: number }

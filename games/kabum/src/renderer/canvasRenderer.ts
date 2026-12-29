@@ -66,6 +66,20 @@ interface Fx {
   color?: string;
 }
 
+/** A magnet-caught coin gliding to its collector (purely visual; the engine already banked it). */
+interface FlyingCoin {
+  kind: CoinKind;
+  value: number;
+  bomberId: BomberId;
+  fromX: number;
+  fromY: number;
+  t: number;
+  life: number;
+}
+
+/** Farther than this (tiles) from the collector, a caught coin flies over instead of popping in place. */
+const COIN_FLY_MIN_DIST = 0.6;
+
 interface Callout {
   text: string;
   sub?: string;
@@ -121,6 +135,7 @@ export class CanvasRenderer {
   private width = STAGE_WIDTH;
   private dpr = 1;
   private fx: Fx[] = [];
+  private flyingCoins: FlyingCoin[] = [];
   private callouts: Callout[] = [];
   private shake = 0;
   private time = 0;
@@ -196,9 +211,24 @@ export class CanvasRenderer {
           this.addFx('spark', e.x, e.y, 0.4);
           break;
         }
-        case 'coin_collected':
-          this.addFx('text', e.x, e.y, 0.8, `+${e.value}`, '#fde047');
+        case 'coin_collected': {
+          const b = state.bombers.find((x) => x.id === e.bomberId);
+          const dist = b ? Math.hypot(e.fromX - b.x, e.fromY - b.y) : 0;
+          if (b && dist > COIN_FLY_MIN_DIST) {
+            this.flyingCoins.push({
+              kind: e.kind,
+              value: e.value,
+              bomberId: e.bomberId,
+              fromX: e.fromX,
+              fromY: e.fromY,
+              t: 0,
+              life: 0.22 + dist * 0.1,
+            });
+          } else {
+            this.addFx('text', e.x, e.y, 0.8, `+${e.value}`, '#fde047');
+          }
           break;
+        }
         case 'coins_dropped':
           this.addFx('text', e.x, e.y, 0.9, `-${e.amount}`, '#fca5a5');
           break;
@@ -248,6 +278,7 @@ export class CanvasRenderer {
     if (paused) return;
     this.time += dt;
     for (const f of this.fx) f.t += dt;
+    for (const c of this.flyingCoins) c.t += dt;
     this.fx = this.fx.filter((f) => f.t < f.life);
     for (const c of this.callouts) c.t += dt;
     this.callouts = this.callouts.filter((c) => c.t < c.life);
@@ -281,6 +312,7 @@ export class CanvasRenderer {
     this.drawFlames(ctx, state);
     this.drawBombers(ctx, state, alpha);
     this.drawParachutes(ctx, state);
+    this.drawFlyingCoins(ctx, state, alpha);
     this.drawFx(ctx);
     if (state.arena === 'cave') this.drawDarkness(ctx, state, alpha);
     ctx.restore();
@@ -519,6 +551,62 @@ export class CanvasRenderer {
       this.coin(ctx, coin.kind, 0, 0, size);
       ctx.restore();
     }
+  }
+
+  /** Magnet catches: the coin arcs into the collector, then pops a sparkle and the "+N". */
+  private drawFlyingCoins(ctx: Ctx2D, state: GameState, alpha: number): void {
+    if (this.flyingCoins.length === 0) return;
+    const kept: FlyingCoin[] = [];
+    for (const c of this.flyingCoins) {
+      const b = state.bombers.find((x) => x.id === c.bomberId);
+      if (!b) continue;
+      const wrapped = Math.abs(b.x - b.prevX) > 1 || Math.abs(b.y - b.prevY) > 1;
+      const bx = wrapped ? b.x : b.prevX + (b.x - b.prevX) * alpha;
+      const by = wrapped ? b.y : b.prevY + (b.y - b.prevY) * alpha;
+      if (c.t >= c.life) {
+        this.fx.push({ kind: 'ring', x: b.x, y: b.y, t: 0, life: 0.3, color: '#fde047' });
+        this.fx.push({
+          kind: 'text',
+          x: b.x,
+          y: b.y,
+          t: 0,
+          life: 0.8,
+          text: `+${c.value}`,
+          color: '#fde047',
+        });
+        continue;
+      }
+      kept.push(c);
+      const k = c.t / c.life;
+      const e = k * k * (3 - 2 * k);
+      const from = toStage(c.fromX, c.fromY);
+      const to = toStage(bx, by);
+      const lift = Math.sin(Math.PI * k) * 14;
+      const x = from.x + (to.x - from.x) * e;
+      const y = from.y + (to.y - from.y) * e - lift;
+      const size = (c.kind === 'bag' ? 26 : c.kind === 'gold' ? 22 : 19) * (1 - 0.35 * e);
+      // Short glittering trail behind the coin.
+      for (let i = 1; i <= 3; i++) {
+        const tk = Math.max(0, k - i * 0.07);
+        const te = tk * tk * (3 - 2 * tk);
+        ctx.fillStyle = rgba('#fde047', 0.35 - i * 0.09);
+        ctx.beginPath();
+        ctx.arc(
+          from.x + (to.x - from.x) * te,
+          from.y + (to.y - from.y) * te - Math.sin(Math.PI * tk) * 14,
+          size * (0.28 - i * 0.05),
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
+      ctx.save();
+      ctx.translate(x, y);
+      if (c.kind !== 'bag') ctx.scale(0.35 + Math.abs(Math.cos(this.time * 14)) * 0.65, 1);
+      this.coin(ctx, c.kind, 0, 0, size);
+      ctx.restore();
+    }
+    this.flyingCoins = kept;
   }
 
   private drawParachuteShadows(ctx: Ctx2D, state: GameState): void {

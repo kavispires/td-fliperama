@@ -1543,6 +1543,8 @@ function stepPickupsAndCoins(state: GameState, b: Bomber): void {
         value: coin.value,
         x: coin.tx,
         y: coin.ty,
+        fromX: coin.x,
+        fromY: coin.y,
       });
     } else {
       kept.push(coin);
