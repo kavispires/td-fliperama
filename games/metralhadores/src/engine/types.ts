@@ -52,7 +52,10 @@ export type EnemyKind =
   | 'torremacaco'
   | 'quatirodo'
   | 'beijapeteca'
-  | 'pregafanhoto';
+  | 'pregafanhoto'
+  | 'pinguimgeladeira'
+  | 'louvaescada'
+  | 'marimbondochamine';
 
 export type BossId =
   | 'boi_boteco'
@@ -118,7 +121,10 @@ export type Behavior =
   | 'lightning_tower'
   | 'squeegee'
   | 'shuttle_dive'
-  | 'peg_hopper';
+  | 'peg_hopper'
+  | 'fridge'
+  | 'ladder_chop'
+  | 'chimney';
 
 export type WeaponSpec = {
   id: CharacterId;
@@ -199,7 +205,10 @@ export type EnemyShotKind =
   | 'static'
   | 'foam'
   | 'nut'
-  | 'splinter';
+  | 'splinter'
+  | 'ice'
+  | 'frost'
+  | 'wasp';
 
 export type EnemySpec = {
   id: EnemyKind;
@@ -219,6 +228,8 @@ export type EnemySpec = {
   pool: EnemyPool;
   /** Sprite cells are this many 128 px squares tall (tall mutants); default 1. */
   cellRows?: 1 | 2 | 3;
+  /** Tall mutants: how far from the player (px, min–max) their leap-in lands. */
+  landingOffset?: readonly [number, number];
   gooColor: string;
   gibKinds: readonly string[];
   score: number;
@@ -280,7 +291,8 @@ export type BossMoveId =
   | 'pillars'
   | 'grates';
 
-export type EnemyState = 'move' | 'telegraph' | 'attack' | 'recover' | 'hidden';
+/** `leap_in`: a tall mutant's entrance (`tall_enemies_spec.md` §4): warning, the jump, then a short settle. */
+export type EnemyState = 'move' | 'telegraph' | 'attack' | 'recover' | 'hidden' | 'leap_in';
 
 /** One slot of the enemy pool; mini-bosses and Yvolanda live here too (`boss` set). */
 export type Enemy = {
@@ -383,7 +395,8 @@ export type ZoneKind =
   | 'soap'
   | 'paint'
   | 'shock_ring'
-  | 'lightning';
+  | 'lightning'
+  | 'chop';
 
 /** A floor hazard or a short melee hitbox; harmless while `age < warn` (the telegraph). */
 export type Zone = {
@@ -602,6 +615,8 @@ export type GameEvent =
     }
   | { type: 'explosion'; x: number; y: number; radius: number; chain: boolean }
   | { type: 'telegraph'; x: number; y: number }
+  /** A tall mutant touched down from its leap-in. */
+  | { type: 'tall_land'; x: number; size: number }
   | { type: 'player_hurt'; hp: number; lost: number }
   | { type: 'dash' }
   | { type: 'bomb'; x: number }

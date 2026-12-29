@@ -2,7 +2,7 @@
  * The Metralhadores simulation: a pure, seeded, fixed-step run-and-gun (spec §3). The UI feeds it one
  * `InputState` per tick and drains its typed events; nothing here touches React, the DOM or a canvas.
  */
-import { updateEnemy } from './ai';
+import { startLeap, updateEnemy } from './ai';
 import { updateBoss } from './bossAi';
 import {
   damageEnemy,
@@ -256,6 +256,7 @@ function spawnOne(s: GameState, kind: EnemyKind, fromLeft: boolean, i: number): 
   const e = spawnEnemy(s, kind, spawnX(s, kind, fromLeft, i));
   e.facing = e.x < s.player.x ? 1 : -1;
   if (kind === 'cervejego') e.facing = fromLeft ? 1 : -1;
+  if (hasTrait(kind, 'tall')) startLeap(s, e);
   return e;
 }
 
@@ -553,6 +554,8 @@ function updateEnemies(s: GameState, dt: number): void {
     if (e.boss) updateBoss(s, e, dt);
     else updateEnemy(s, e, dt);
     if (!e.active) continue;
+    // A leaping tall mutant flies its own arc (no bounds, no culling) and touches no one until it settles.
+    if (e.state === 'leap_in') continue;
     const half = e.w / 2;
     if (s.locked) {
       // Spec §11.3: stragglers walk in, then everyone stays inside the lock bounds.

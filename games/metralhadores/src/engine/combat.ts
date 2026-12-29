@@ -8,6 +8,8 @@ import {
   CAGE_TOP,
   CAGE_WIDTH,
   CHAIN_DELAY,
+  CHIMNEY_BLAST_RADIUS,
+  CHIMNEY_BLOAT,
   COMBO_WINDOW,
   ELITE_HEART_DROP,
   FLOOR_Y,
@@ -74,6 +76,12 @@ function shieldBlocks(e: Enemy, opts: DamageOptions): boolean {
   return Math.sign(opts.fromX - e.x) === e.facing;
 }
 
+/** Pinguim-Geladeira's shut door takes half damage from the front (it swings open while it spits). */
+function fridgeDoorBlocks(e: Enemy, opts: DamageOptions): boolean {
+  if (e.kind !== 'pinguimgeladeira' || e.state === 'attack' || opts.armorPiercing) return false;
+  return Math.sign(opts.fromX - e.x) === e.facing;
+}
+
 /** A direct shot into the top third of a tall mutant with a weak spot (Torre-Macaco's sparking insulators). */
 export function inWeakspot(e: Enemy, hitY: number | undefined): boolean {
   if (e.boss || hitY === undefined) return false;
@@ -88,7 +96,7 @@ export function damageEnemy(s: GameState, e: Enemy, amount: number, opts: Damage
     return 'blocked';
   }
   let dmg = amount;
-  if (e.armored && !opts.armorPiercing) dmg *= 0.5;
+  if ((e.armored && !opts.armorPiercing) || fridgeDoorBlocks(e, opts)) dmg *= 0.5;
   // Jacaré-Caixa's open mouth is its weak spot (spec §6B); a tall mutant's is the top third of its body.
   if (e.kind === 'jacarecaixa' && (e.state === 'telegraph' || e.state === 'attack')) dmg *= 2;
   else if (inWeakspot(e, opts.hitY)) dmg *= WEAKSPOT_MULT;
@@ -191,6 +199,19 @@ export function killEnemy(s: GameState, e: Enemy, byTatu = false, silent = false
         life: 3,
       });
     }
+  } else if (e.kind === 'marimbondochamine') {
+    // The hive bloats for a beat, then the chimney bursts in a soot-and-ember blast at its base.
+    queueBlast(
+      s,
+      e.x,
+      FLOOR_Y - 12,
+      CHIMNEY_BLAST_RADIUS,
+      0,
+      CHIMNEY_BLOAT,
+      false,
+      'enemy',
+      ENEMIES.marimbondochamine.attack,
+    );
   } else if (e.kind === 'capiqueijo') {
     for (const dir of [-1, 1] as const) {
       const puff = spawnEnemy(s, 'queijinho', e.x + dir * 8, dir);
@@ -252,7 +273,7 @@ function explodeBullet(s: GameState, b: Bullet): void {
 }
 
 /** Enemy shots that are only air: player shots pass straight through them. */
-const UNSHOOTABLE: ReadonlySet<Bullet['shot']> = new Set<Bullet['shot']>(['gust']);
+const UNSHOOTABLE: ReadonlySet<Bullet['shot']> = new Set<Bullet['shot']>(['gust', 'frost']);
 
 /**
  * Pops the first enemy projectile `b` touches: every one but a gust can be shot down, and it is dismissed
@@ -397,6 +418,12 @@ function enemyBulletHits(s: GameState, b: Bullet): boolean {
     hurtPlayer(s, b.damage);
     return true;
   }
+  if (b.shot === 'frost') {
+    // Pinguim-Geladeira's frosty gust only chills you (a dash slips through).
+    if (p.dashIframes > 0) return false;
+    p.slow = Math.max(p.slow, SLOW_TIME);
+    return true;
+  }
   if (!hurtPlayer(s, b.damage)) return false;
   if (b.shot === 'static') p.slow = Math.max(p.slow, SLOW_TIME);
   return !b.pierce;
@@ -431,10 +458,11 @@ function landEnemyShot(s: GameState, b: Bullet): void {
       return;
     case 'hubcap':
     case 'token':
+    case 'ice':
       if (b.bounces > 0) {
         b.bounces -= 1;
         b.y = FLOOR_Y - b.radius;
-        b.vy = -Math.abs(b.vy) * (b.shot === 'token' ? 0.78 : 0.72);
+        b.vy = -Math.abs(b.vy) * (b.shot === 'hubcap' ? 0.72 : b.shot === 'ice' ? 0.6 : 0.78);
       } else b.active = false;
       return;
     case 'foam':
@@ -499,6 +527,8 @@ export function updateBullets(s: GameState, dt: number): void {
       }
     }
     b.vy += b.gravity * dt;
+    // Marimbondo-Chaminé's wasp-embers weave as they drift down.
+    if (b.shot === 'wasp') b.vx += Math.cos(b.life * 7 + b.id) * 70 * dt;
     const stepX = b.vx * dt;
     const stepY = b.vy * dt;
     b.x += stepX;

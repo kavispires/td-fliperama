@@ -2,7 +2,19 @@
  * The mutant behaviours (spec §6, `expansion_spec.md` §3). Every lunge, roll and sweeping shot telegraphs
  * first (0.5 s unless the spec says otherwise).
  */
-import { FLOOR_Y, HASTE_MULT, JABUTI_TURN_DELAY, LOCK_MARGIN, TELEGRAPH, VIEW_WIDTH } from './constants';
+import {
+  FLOOR_Y,
+  HASTE_MULT,
+  JABUTI_TURN_DELAY,
+  LEAP_AIR,
+  LEAP_MARGIN,
+  LEAP_PEAK,
+  LEAP_TIME,
+  LEAP_WARN,
+  LOCK_MARGIN,
+  TELEGRAPH,
+  VIEW_WIDTH,
+} from './constants';
 import { ENEMIES } from './enemies';
 import { random, randomRange } from './prng';
 import type { Behavior, Bullet, Enemy, EnemyKind, GameState } from './types';
@@ -52,7 +64,8 @@ export function lobAt(
     | 'snap_trap'
     | 'paint'
     | 'foam'
-    | 'nut',
+    | 'nut'
+    | 'wasp',
   fromX: number,
   fromY: number,
   x: number,
@@ -78,6 +91,59 @@ function steer(e: Enemy, x: number, speed: number, gain = 2): void {
   e.vx = Math.max(-speed, Math.min(speed, (x - e.x) * gain));
 }
 
+// --- Leap-in (`tall_enemies_spec.md` §4) ---------------------------------------------------------------
+
+/**
+ * Where a tall mutant lands: `landingOffset` px from the player toward the roomier side, at least
+ * `LEAP_MARGIN` inside the view; the far edge when neither side has room for the minimum.
+ */
+export function leapTarget(s: GameState, kind: EnemyKind): number {
+  const [min, max] = ENEMIES[kind].landingOffset ?? [140, 200];
+  const lo = s.cameraX + LEAP_MARGIN;
+  const hi = s.cameraX + VIEW_WIDTH - LEAP_MARGIN;
+  const px = s.player.x;
+  const roomier = hi - px >= px - lo ? 1 : -1;
+  const want = randomRange(s, min, max);
+  for (const side of [roomier, -roomier]) {
+    const x = Math.max(lo, Math.min(hi, px + side * want));
+    if (Math.abs(x - px) >= min) return x;
+  }
+  return roomier > 0 ? hi : lo;
+}
+
+/** Sends a fresh tall mutant on its leap-in: it waits just off the edge on its landing side, then jumps. */
+export function startLeap(s: GameState, e: Enemy): void {
+  const x = leapTarget(s, e.kind as EnemyKind);
+  e.tx = x;
+  e.ty = x >= s.player.x ? s.cameraX + VIEW_WIDTH + 40 : s.cameraX - 40;
+  e.x = e.ty;
+  e.y = FLOOR_Y;
+  e.vx = 0;
+  e.vy = 0;
+  e.state = 'leap_in';
+  e.timer = LEAP_TIME;
+  face(s, e);
+}
+
+/** Leap-in: the warning beat off-screen, the parabola onto `tx` (a thud on touchdown), then the settle. */
+function leap(s: GameState, e: Enemy, dt: number): void {
+  face(s, e);
+  const t = LEAP_TIME - e.timer;
+  const k = Math.max(0, Math.min(1, (t - LEAP_WARN) / LEAP_AIR));
+  e.x = e.ty + (e.tx - e.ty) * k;
+  e.y = FLOOR_Y - LEAP_PEAK * 4 * k * (1 - k);
+  if (t >= LEAP_WARN + LEAP_AIR && t - dt < LEAP_WARN + LEAP_AIR)
+    emit(s, { type: 'tall_land', x: e.x, size: e.h });
+  if (e.timer > 0) return;
+  e.state = 'move';
+  e.timer = 0;
+  e.tx = 0;
+  e.ty = 0;
+  e.b = 0;
+  e.entered = true;
+  e.cooldown = Math.max(e.cooldown, 0.4);
+}
+
 /** Seconds a burrower lurks on screen before it surfaces anyway. */
 const LURK_LIMIT = 2.5;
 
@@ -89,6 +155,10 @@ export function updateEnemy(s: GameState, e: Enemy, dt: number): void {
   e.timer -= dt;
   e.cooldown -= dt;
   e.haste = Math.max(0, e.haste - dt);
+  if (e.state === 'leap_in') {
+    leap(s, e, dt);
+    return;
+  }
   // No attacking from off-screen: a mutant has to come into view first.
   if (!e.entered) e.cooldown = Math.max(e.cooldown, OFFSCREEN_HOLD);
   const expansion = EXPANSION_AI[spec.behavior];
@@ -757,8 +827,9 @@ const RED_TIME = 0.8;
 const trafficLight: Ai = (s, e, dt) => {
   const spec = ENEMIES[e.kind as EnemyKind];
   const adx = Math.abs(s.player.x - e.x);
+  // Rooted: it turns to watch you through every light.
+  face(s, e);
   if (e.state === 'move') {
-    face(s, e);
     e.vx = adx > 80 ? e.facing * spec.speed : 0;
     if (e.cooldown <= 0) {
       // Green: every half second, a speed boost to the mutants around it.
@@ -923,6 +994,92 @@ const pegHopper: Ai = (s, e, dt) => {
   }
 };
 
+// --- Tall update (`tall_enemies_spec.md` §2) ---------------------------------------------------------
+
+/** Pinguim-Geladeira's door-open window (s): its front armor is off while it spits. */
+const FRIDGE_OPEN = 0.9;
+
+/**
+ * Pinguim-Geladeira: creeps in with its door clamped shut (front armor), rattles, then flings the door open
+ * to spit three bouncing ice cubes and a low frosty gust that slows you.
+ */
+const fridge: Ai = (s, e) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  const adx = Math.abs(s.player.x - e.x);
+  if (e.state === 'move') {
+    face(s, e);
+    e.vx = adx > 120 ? e.facing * spec.speed : 0;
+    if (e.cooldown <= 0 && adx < 340 && inView(s, e)) telegraph(s, e, 0.6);
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    e.state = 'attack';
+    e.timer = FRIDGE_OPEN;
+    for (const [vx, vy] of [
+      [80, -210],
+      [115, -160],
+      [150, -110],
+    ])
+      spawnBullet(s, 'enemy', {
+        shot: 'ice',
+        x: e.x + e.facing * 10,
+        y: e.y - e.h * 0.45,
+        vx: e.facing * vx,
+        vy,
+        gravity: 420,
+        radius: 4,
+        bounces: 2,
+        life: 4,
+      });
+    spawnBullet(s, 'enemy', {
+      shot: 'frost',
+      x: e.x + e.facing * 14,
+      y: FLOOR_Y - 8,
+      vx: e.facing * 120,
+      radius: 6,
+      halfH: 8,
+      life: 2.2,
+    });
+  } else if (e.state === 'attack' && e.timer <= 0) recover(e, 0.5, randomRange(s, 2.6, 3.2));
+  else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+};
+
+/** How far Louva-Escada's telescoping ladder-claw chops in front of it (px). */
+export const CHOP_REACH = 150;
+
+/**
+ * Louva-Escada: folds back rattling its rungs, then chops its ladder-claw down across `CHOP_REACH` px in
+ * front of it; the claw sticks in the floor for a beat (dash through and punish it).
+ */
+const ladderChop: Ai = (s, e) => {
+  const spec = ENEMIES[e.kind as EnemyKind];
+  const adx = Math.abs(s.player.x - e.x);
+  if (e.state === 'move') {
+    face(s, e);
+    e.vx = adx > CHOP_REACH - 30 ? e.facing * spec.speed : 0;
+    if (e.cooldown <= 0 && adx < CHOP_REACH && inView(s, e)) telegraph(s, e, 0.7);
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    const x0 = e.facing > 0 ? e.x : e.x - CHOP_REACH;
+    addZone(s, 'chop', x0, CHOP_REACH, FLOOR_Y - 60, 60, 0, 0.15);
+    e.state = 'attack';
+    e.timer = 0.5;
+  } else if (e.state === 'attack' && e.timer <= 0) recover(e, 0.3, randomRange(s, 1.6, 2.2));
+  else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+};
+
+/** Marimbondo-Chaminé: rooted, puffs its hive and lobs three slow wasp-embers that weave down onto you. */
+const chimney: Ai = (s, e) => {
+  e.vx = 0;
+  face(s, e);
+  if (e.state === 'move') {
+    if (e.cooldown <= 0 && Math.abs(s.player.x - e.x) < 420 && inView(s, e)) telegraph(s, e, 0.6);
+  } else if (e.state === 'telegraph' && e.timer <= 0) {
+    [-30, 0, 30].forEach((off, i) => {
+      const b = lobAt(s, 'wasp', e.x, e.y - e.h * 0.85, s.player.x + off, 1.6 + i * 0.2, 160);
+      b.radius = 4;
+    });
+    recover(e, 0.6, randomRange(s, 3, 3.6));
+  } else if (e.state === 'recover' && e.timer <= 0) e.state = 'move';
+};
+
 const EXPANSION_AI: Partial<Record<Behavior, Ai>> = {
   token_perch: tokenPerch,
   zapper,
@@ -939,4 +1096,7 @@ const EXPANSION_AI: Partial<Record<Behavior, Ai>> = {
   squeegee,
   shuttle_dive: shuttleDive,
   peg_hopper: pegHopper,
+  fridge,
+  ladder_chop: ladderChop,
+  chimney,
 };

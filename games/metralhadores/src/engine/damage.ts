@@ -69,6 +69,9 @@ export const SHOT_DAMAGE: Record<EnemyShotKind, number> = {
   foam: attackOf('tuiuiucano'),
   nut: 1,
   splinter: attackOf('pregafanhoto'),
+  ice: attackOf('pinguimgeladeira'),
+  frost: 0,
+  wasp: attackOf('marimbondochamine'),
 };
 
 /** A hazard's default damage, from whoever leaves it (spawners may override, e.g. a boss's sludge puddle). */
@@ -88,6 +91,7 @@ export const ZONE_DAMAGE: Record<ZoneKind, number> = {
   paint: 0,
   shock_ring: attackOf('emasemaforo'),
   lightning: attackOf('torremacaco'),
+  chop: attackOf('louvaescada'),
 };
 
 /** Touching an enemy: a mutant's attack, or a boss's body attack while it plays (else a light bump). */

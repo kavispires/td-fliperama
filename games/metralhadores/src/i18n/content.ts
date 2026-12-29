@@ -230,6 +230,18 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
       combo: 'Clothespin + grasshopper',
       role: 'Swarm. Takes a high hop and pinches two splinters down at you from the top.',
     },
+    pinguimgeladeira: {
+      combo: 'Retro fridge + Magellanic penguin',
+      role: 'Tall elite. Leaps in and creeps forward with its door shut (half damage from the front), then flings it open to spit bouncing ice cubes and a chilly gust that slows you.',
+    },
+    louvaescada: {
+      combo: 'Extension ladder + praying mantis',
+      role: 'Tall elite. Rattles its rungs, then chops its ladder-claw down across a long reach; the claw sticks in the floor for a beat, so dash through and punish it.',
+    },
+    marimbondochamine: {
+      combo: 'Factory chimney + paper wasp',
+      role: 'Tall elite. Rooted where it lands, lobbing slow weaving wasp-embers. Its glowing hive takes double damage, and it bursts in a soot blast when it falls.',
+    },
     boi_boteco: {
       combo: 'Bar counter + Nelore bull',
       role: 'Tiled counter torso with draft-tap horns. Stampedes across the lane and shakes loose Chairmosets as backup.',
@@ -400,6 +412,18 @@ const FOES: Record<Language, Record<Foe, FoeInfo>> = {
       combo: 'Pregador de roupa + gafanhoto',
       role: 'Enxame. Dá um pulo alto e belisca duas lascas para baixo lá do topo.',
     },
+    pinguimgeladeira: {
+      combo: 'Geladeira antiga + pinguim',
+      role: 'Elite alta. Chega pulando e avança com a porta fechada (metade do dano pela frente), depois escancara a porta e cospe cubos de gelo que quicam e um vento gelado que te deixa lento.',
+    },
+    louvaescada: {
+      combo: 'Escada de alumínio + louva-a-deus',
+      role: 'Elite alta. Chacoalha os degraus e desce a garra-escada num golpe de longo alcance; a garra fica presa no chão um instante, então passe no dash e castigue.',
+    },
+    marimbondochamine: {
+      combo: 'Chaminé de fábrica + marimbondo',
+      role: 'Elite alta. Fica plantada onde cai, jogando brasas-vespa lentas que serpenteiam. A colmeia acesa leva dano dobrado, e ela explode em fuligem quando cai.',
+    },
     boi_boteco: {
       combo: 'Balcão de boteco + boi nelore',
       role: 'Tronco de balcão azulejado e chopeiras no lugar dos chifres. Dispara pela pista e solta Micadeiras de reforço.',
@@ -481,6 +505,9 @@ const FOE_NAMES_EN: Record<Foe, string> = {
   quatirodo: 'Squeegoati',
   beijapeteca: 'Shuttlehum',
   pregafanhoto: 'Pegshopper',
+  pinguimgeladeira: 'Fridguin',
+  louvaescada: 'Laddertis',
+  marimbondochamine: 'Chimnwasp',
   boi_boteco: 'Pub-Bull',
   mega_carrinhao: 'Mega-Carthog',
   kombi_gamba: 'Vanpossum',

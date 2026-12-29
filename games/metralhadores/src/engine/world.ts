@@ -4,6 +4,7 @@ import {
   CAGE_HP,
   CRATE_HP,
   FLOOR_Y,
+  LEAP_SETTLE,
   LOCK_MARGIN,
   MAX_BLASTS,
   MAX_BULLETS,
@@ -227,8 +228,13 @@ export function submerged(e: Enemy): boolean {
   return !e.boss && e.state === 'telegraph' && ENEMIES[e.kind as EnemyKind].traits.includes('stealth');
 }
 
+/** A tall mutant mid leap-in (before it settles): no touching, no aiming at it, no hurting it. */
+export function airborneLeap(e: Enemy): boolean {
+  return e.state === 'leap_in' && e.timer > LEAP_SETTLE;
+}
+
 export function isTargetable(e: Enemy): boolean {
-  return e.active && e.hp > 0 && e.invuln <= 0 && !submerged(e);
+  return e.active && e.hp > 0 && e.invuln <= 0 && !submerged(e) && !airborneLeap(e);
 }
 
 // --- Spawners -----------------------------------------------------------------------------------------

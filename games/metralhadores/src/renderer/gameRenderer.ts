@@ -11,8 +11,12 @@ import {
   CAGE_HP,
   CAGE_TOP,
   CAGE_WIDTH,
+  CHIMNEY_BLOAT,
   FLOOR_Y,
   HEADROOM,
+  LEAP_AIR,
+  LEAP_TIME,
+  LEAP_WARN,
   VIEW_HEIGHT,
   VIEW_WIDTH,
 } from '../engine/constants';
@@ -101,6 +105,8 @@ const BURST_TIME = 0.14;
 /** How long remains lie on the floor (they fade over the last second); Exaggerated goo keeps them longer. */
 const REMAINS_TIME = { standard: 3, exaggerated: 25 };
 const MAX_CORPSES = 40;
+/** Seconds a leap-in's landing dust lingers. */
+const DUST_TIME = 0.45;
 
 const pool = <T>(n: number, make: () => T): T[] => Array.from({ length: n }, make);
 
@@ -156,6 +162,13 @@ export class MetralhadoresRenderer {
   private corpseCursor = 0;
   private booms: Boom[] = pool(24, () => ({ active: false, x: 0, y: 0, r: 0, life: 0, chain: false }));
   private marks: Mark[] = pool(16, () => ({ active: false, x: 0, y: 0, life: 0 }));
+  /** Dust kicked up where a tall mutant lands from its leap-in. */
+  private dusts: { active: boolean; x: number; size: number; life: number }[] = pool(6, () => ({
+    active: false,
+    x: 0,
+    size: 0,
+    life: 0,
+  }));
   private muzzle = { life: 0, x: 0, y: 0, angle: 0 };
   private clock = 0;
   /** Scratch cell for the rampage's gold-washed friend. */
@@ -301,6 +314,10 @@ export class MetralhadoresRenderer {
             land: 0,
           });
           break;
+        case 'tall_land':
+          Object.assign(claimFree(this.dusts), { active: true, x: ev.x, size: ev.size, life: DUST_TIME });
+          this.kick(4, reducedMotion);
+          break;
         case 'finale':
           for (let i = 0; i < 4; i++)
             this.goo.burst(ev.x + (i - 1.5) * 20, ev.y, '#a855f7', ['shard', 'eyeball', 'hair'], 4);
@@ -355,7 +372,9 @@ export class MetralhadoresRenderer {
     this.drawFreed(ctx, s);
     this.drawPlayer(ctx, s);
     for (const b of s.bullets) if (b.active) this.drawBullet(ctx, b);
+    this.drawBloats(ctx, s);
     this.drawBooms(ctx, dt);
+    this.drawDust(ctx, dt);
     this.drawMarks(ctx, dt);
     ctx.restore();
 
@@ -419,14 +438,15 @@ export class MetralhadoresRenderer {
       return;
     }
     const cell = enemyCell(e.w, e.h, e.boss, rows);
+    if (e.state === 'leap_in' && this.drawLeap(ctx, e)) return;
     if (e.state === 'telegraph') {
       ctx.fillStyle = Math.floor(this.clock * 16) % 2 ? '#ef444466' : '#fde04766';
       ctx.beginPath();
       ctx.ellipse(e.x, e.y - e.h / 2, e.w * 0.9, e.h * 0.75, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Ground shadow for anything airborne.
-    if (e.y < FLOOR_Y - 4) {
+    // Ground shadow for anything airborne (a leaping tall mutant's is drawn at its landing spot).
+    if (e.y < FLOOR_Y - 4 && e.state !== 'leap_in') {
       ctx.fillStyle = '#00000044';
       ctx.beginPath();
       ctx.ellipse(e.x, FLOOR_Y, e.w * 0.5, 2.5, 0, 0, Math.PI * 2);
@@ -485,6 +505,37 @@ export class MetralhadoresRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
     }
+  }
+
+  /**
+   * A tall mutant's leap-in: while it waits off-screen, a chevron at that edge; until it lands, a growing
+   * shadow on its landing spot. True while there is nothing of the mutant itself to draw yet.
+   */
+  private drawLeap(ctx: Ctx2D, e: Enemy): boolean {
+    const t = LEAP_TIME - e.timer;
+    const k = Math.min(1, t / (LEAP_WARN + LEAP_AIR));
+    if (k < 1) {
+      ctx.fillStyle = `rgba(0,0,0,${0.15 + 0.35 * k})`;
+      ctx.beginPath();
+      ctx.ellipse(e.tx, FLOOR_Y, e.w * (0.3 + 0.5 * k), 2 + 2.5 * k, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (t >= LEAP_WARN) return false;
+    const dir = e.ty > e.tx ? 1 : -1;
+    const x = e.ty - dir * 62;
+    const y = FLOOR_Y - e.h / 2;
+    ctx.globalAlpha = Math.floor(this.clock * 14) % 2 ? 1 : 0.45;
+    ctx.fillStyle = '#ef4444';
+    for (const off of [0, 9]) {
+      ctx.beginPath();
+      ctx.moveTo(x + dir * (off + 7), y);
+      ctx.lineTo(x + dir * off, y - 8);
+      ctx.lineTo(x + dir * off, y + 8);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    return true;
   }
 
   private addCorpse(ev: Extract<GameEvent, { type: 'kill' }>) {
@@ -1079,6 +1130,38 @@ export class MetralhadoresRenderer {
       case 'splinter':
         streak(6, '#b45309', 2.2);
         break;
+      case 'ice':
+        ctx.fillStyle = '#e0f2fe';
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 1;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(this.clock * 8 + b.id);
+        ctx.fillRect(-b.radius, -b.radius, b.radius * 2, b.radius * 2);
+        ctx.strokeRect(-b.radius, -b.radius, b.radius * 2, b.radius * 2);
+        ctx.restore();
+        break;
+      case 'frost':
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath();
+        ctx.ellipse(b.x, b.y, b.radius * 2, b.halfH, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.arc(b.x + Math.sin(this.clock * 9 + i * 2) * 8, b.y - 3 + i * 3, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        break;
+      case 'wasp':
+        round(b.radius + 2, Math.floor(this.clock * 12 + b.id) % 2 ? '#f9731655' : '#fde04755');
+        round(b.radius, '#f59e0b', '#451a03');
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(b.x - 1.5, b.y - b.radius, 1.2, b.radius * 2);
+        ctx.fillRect(b.x + 1, b.y - b.radius, 1.2, b.radius * 2);
+        break;
       default:
         round(
           b.radius,
@@ -1213,6 +1296,30 @@ export class MetralhadoresRenderer {
         ctx.globalAlpha = 1;
         return true;
       }
+      case 'chop': {
+        // The telescoping ladder-claw slammed along the floor.
+        const t = (z.age - z.warn) / z.ttl;
+        ctx.globalAlpha = 1 - t * 0.5;
+        ctx.fillStyle = '#d9f99d55';
+        ctx.fillRect(z.x, FLOOR_Y - 10, z.w, 10);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(z.x, FLOOR_Y - 7);
+        ctx.lineTo(z.x + z.w, FLOOR_Y - 7);
+        ctx.moveTo(z.x, FLOOR_Y - 2);
+        ctx.lineTo(z.x + z.w, FLOOR_Y - 2);
+        ctx.stroke();
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let x = z.x + 6; x < z.x + z.w; x += 10) {
+          ctx.moveTo(x, FLOOR_Y - 7);
+          ctx.lineTo(x, FLOOR_Y - 2);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        return true;
+      }
       case 'lightning': {
         ctx.strokeStyle = Math.floor(this.clock * 30) % 2 ? '#fef08a' : '#fff';
         ctx.lineWidth = 3;
@@ -1231,6 +1338,44 @@ export class MetralhadoresRenderer {
       }
       default:
         return false;
+    }
+  }
+
+  /** A dying Marimbondo-Chaminé's bloat: a swelling, flashing ring where its blast is about to go off. */
+  private drawBloats(ctx: Ctx2D, s: GameState) {
+    for (const b of s.blasts) {
+      if (!b.active || b.delay <= 0 || b.tatu || b.owner !== 'enemy') continue;
+      const t = 1 - b.delay / CHIMNEY_BLOAT;
+      ctx.globalAlpha = 0.25 + 0.35 * t;
+      ctx.fillStyle = Math.floor(this.clock * 16) % 2 ? '#f97316' : '#451a03';
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y, b.radius * (0.3 + 0.7 * t), b.radius * (0.2 + 0.4 * t), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /** Dust puffs rolling out both ways from a tall mutant's landing. */
+  private drawDust(ctx: Ctx2D, dt: number) {
+    for (const d of this.dusts) {
+      if (!d.active) continue;
+      d.life -= dt;
+      if (d.life <= 0) {
+        d.active = false;
+        continue;
+      }
+      const t = 1 - d.life / DUST_TIME;
+      ctx.globalAlpha = 0.7 * (1 - t);
+      ctx.fillStyle = '#d6d3d1';
+      for (const dir of [-1, 1])
+        for (let i = 0; i < 3; i++) {
+          const x = d.x + dir * (8 + t * (20 + i * 14) + i * 6);
+          const r = (3 + i * 1.5) * (0.6 + t) * (d.size / 80);
+          ctx.beginPath();
+          ctx.arc(x, FLOOR_Y - r * 0.6, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      ctx.globalAlpha = 1;
     }
   }
 

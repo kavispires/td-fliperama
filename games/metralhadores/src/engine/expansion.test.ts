@@ -20,7 +20,7 @@ function tick(s: GameState, e: Enemy, seconds: number): void {
 }
 
 describe('expansion mutants', () => {
-  it('all 15 run their behaviour for a while without breaking', () => {
+  it('every one runs its behaviour for a while without breaking', () => {
     for (const kind of EXPANSION_ENEMIES) {
       const s = arena();
       const e = spawnEnemy(s, kind, s.cameraX + 260);

@@ -881,6 +881,87 @@ const MUTANTS: Record<EnemyKind, Painter> = {
     eyes(ctx, 50 + hw * 0.35, 46, 3.5, 7, dive);
     ctx.restore();
   },
+  // Retro fridge + penguin: a rounded cream fridge, the penguin bursting out of the freezer on top.
+  pinguimgeladeira: (ctx, f, hw) => {
+    const open = f === 2;
+    const rattle = f === 1 ? 1.5 : 0;
+    ellipse(ctx, 50 - hw * 0.4, 97, 7, 3, '#f97316');
+    ellipse(ctx, 50 + hw * 0.4, 97, 7, 3, '#f97316');
+    box(ctx, 50 - hw + rattle, 34, hw * 2, 62, '#fef3c7', 8);
+    line(ctx, 50 - hw + rattle, 50, 50 + hw + rattle, 50, '#d6d3d1', 2);
+    if (open) {
+      box(ctx, 50 + hw - 2, 50, hw * 0.7, 44, '#fde68a', 4);
+      box(ctx, 50 - hw * 0.8, 54, hw * 1.6, 38, '#bae6fd', 4);
+      for (const [dx, dy] of [
+        [-0.4, 64],
+        [0.2, 72],
+        [-0.1, 82],
+      ])
+        box(ctx, 50 + hw * dx, dy, 7, 7, '#e0f2fe', 1.5);
+    } else {
+      line(ctx, 50 + hw * 0.7 + rattle, 58, 50 + hw * 0.7 + rattle, 78, '#94a3b8', 3);
+      ellipse(ctx, 50 - hw * 0.3, 80, 4, 3, '#a16207', '');
+    }
+    wings(ctx, 50, 30, hw * 1.15, f, '#111827');
+    ellipse(ctx, 50, 26, hw * 0.75, 16, '#111827');
+    ellipse(ctx, 50 + hw * 0.1, 30, hw * 0.45, 11, '#f8fafc');
+    poly(ctx, [50 + hw * 0.55, 22, 50 + hw * 1.05, 26, 50 + hw * 0.55, 30], '#f59e0b');
+    eyes(ctx, 50 + hw * 0.3, 20, 3.2, 7, open);
+  },
+  // Extension ladder + praying mantis: a thin green body, ladder-segment scythe arms raised high.
+  louvaescada: (ctx, f, hw) => {
+    const chop = f === 2;
+    line(ctx, 50 - 4, 64, 50 - hw * 0.7, 98, '#65a30d', 2.5);
+    line(ctx, 50 + 4, 64, 50 + hw * 0.6, 98, '#65a30d', 2.5);
+    box(ctx, 50 - hw * 0.7 - 3, 96, 6, 3, '#111827', 1);
+    box(ctx, 50 + hw * 0.6 - 3, 96, 6, 3, '#111827', 1);
+    ellipse(ctx, 50 - hw * 0.2, 70, 6, 16, '#84cc16');
+    line(ctx, 50, 56, 50 + hw * 0.15, 22, '#65a30d', 4);
+    const tipX = chop ? 50 + hw * 2.2 : 50 + hw * 0.9;
+    const tipY = chop ? 92 : 4;
+    for (const off of [-2.5, 2.5]) line(ctx, 50 + hw * 0.15 + off, 34, tipX + off, tipY, '#cbd5e1', 2);
+    for (let i = 1; i < 6; i++) {
+      const t = i / 6;
+      const x = 50 + hw * 0.15 + (tipX - 50 - hw * 0.15) * t;
+      const y = 34 + (tipY - 34) * t;
+      line(ctx, x - 3, y, x + 3, y, '#94a3b8', 1.4);
+    }
+    poly(ctx, [50 + hw * 0.15 - 9, 18, 50 + hw * 0.15 + 9, 18, 50 + hw * 0.15 + 2, 30], '#a3e635');
+    line(ctx, 50 + hw * 0.1, 18, 50 - hw * 0.3, 2, '#3f6212', 1.4);
+    line(ctx, 50 + hw * 0.2, 18, 50 + hw * 0.6, 2, '#3f6212', 1.4);
+    eyes(ctx, 50 + hw * 0.15, 20, 3, 7, chop);
+  },
+  // Factory chimney + paper wasp: a brick stack, its top crowned by a glowing papery hive.
+  marimbondochamine: (ctx, f, hw) => {
+    const puff = f === 2;
+    box(ctx, 50 - hw * 0.75, 30, hw * 1.5, 68, '#9a3412', 3);
+    for (let i = 0; i < 6; i++) {
+      const y = 36 + i * 10;
+      line(ctx, 50 - hw * 0.75, y, 50 + hw * 0.75, y, '#7c2d12', 1.2);
+      line(
+        ctx,
+        50 + (i % 2 ? -hw * 0.2 : hw * 0.25),
+        y,
+        50 + (i % 2 ? -hw * 0.2 : hw * 0.25),
+        y + 10,
+        '#7c2d12',
+        1.2,
+      );
+    }
+    box(ctx, 50 - hw * 0.85, 44, hw * 1.7, 4, '#374151', 1);
+    box(ctx, 50 - hw * 0.85, 74, hw * 1.7, 4, '#374151', 1);
+    ellipse(ctx, 50, 18, hw * (puff ? 1.05 : 0.9), puff ? 17 : 15, '#d6d3d1');
+    for (let i = 0; i < 3; i++)
+      line(ctx, 50 - hw * 0.8, 12 + i * 6, 50 + hw * 0.8, 12 + i * 6, '#a8a29e', 1.2);
+    for (const dx of [-0.35, 0.05, 0.45])
+      ellipse(ctx, 50 + hw * dx, 20, 3.5, 3.5, puff ? '#fde047' : '#f59e0b', '');
+    wings(ctx, 50 + hw * 0.55, 10, hw * 0.5, f, '#fef3c7');
+    ellipse(ctx, 50 + hw * 0.6, 12, 6, 4, '#facc15');
+    line(ctx, 50 + hw * 0.6 - 3, 12, 50 + hw * 0.6 + 3, 12, '#111827', 1.5);
+    eyes(ctx, 50 + hw * 0.7, 10, 2.2, 5, puff);
+    if (puff)
+      for (let i = 0; i < 3; i++) ellipse(ctx, 50 - hw * 0.4 + i * 8, -2 - i * 4, 4, 3, '#6b7280', '');
+  },
   // Clothespin + grasshopper: two wooden peg halves for a body, springy legs.
   pregafanhoto: (ctx, f, hw) => {
     const crouch = f === 1 ? 6 : 0;

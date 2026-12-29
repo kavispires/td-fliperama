@@ -206,6 +206,10 @@ export class SoundEngine {
         case 'telegraph':
           this.tone(880, 880, 0.06, 'square', 0.04);
           break;
+        case 'tall_land':
+          this.tone(110, 38, 0.3, 'sine', 0.22);
+          this.hiss(0.18, 0.1, 500, 0, 'lowpass');
+          break;
         case 'player_hurt':
           this.tone(600, 150, 0.28, 'square', 0.14);
           break;

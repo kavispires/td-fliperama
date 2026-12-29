@@ -51,11 +51,24 @@ export const FULL_HEAL_SCORE = 500;
 // --- Combat ------------------------------------------------------------------------------------------
 /** Every lunge, roll and sweeping shot flashes this long first so it can be dashed (spec §6). */
 export const TELEGRAPH = 0.5;
+
+/** A tall mutant's leap-in (`tall_enemies_spec.md` §4): warning, airtime, settle (s), and its landing rules. */
+export const LEAP_WARN = 0.25;
+export const LEAP_AIR = 0.45;
+export const LEAP_SETTLE = 0.35;
+export const LEAP_TIME = LEAP_WARN + LEAP_AIR + LEAP_SETTLE;
+/** Landings stay this far inside the view's edges (px). */
+export const LEAP_MARGIN = 48;
+/** Height of the leap's arc (px). */
+export const LEAP_PEAK = 70;
 export const COMBO_WINDOW = 2.2;
 /** A chained Tatu-Botijão blast waits this long after the one that killed it (spec §11.4). */
 export const CHAIN_DELAY = 0.06;
 export const TATU_BLAST_RADIUS = 46;
 export const TATU_BLAST_DAMAGE = 70;
+/** Marimbondo-Chaminé's death: the hive bloats this long (s), then bursts in a blast this wide (px). */
+export const CHIMNEY_BLOAT = 0.5;
+export const CHIMNEY_BLAST_RADIUS = 48;
 export const BOMB_DAMAGE = 260;
 /** Bosses take this share of their max HP from an Emergency Bomb. */
 export const BOMB_BOSS_SHARE = 0.08;
