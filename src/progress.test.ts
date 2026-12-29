@@ -97,8 +97,9 @@ describe('campaignProgress', () => {
     expect(bossBattles({ save: { ...save, bossDefeated: true } })?.complete).toBe(true);
   });
 
-  it('Metralhadores counts the nine stages and finishes on the last', () => {
-    expect(fraction(metralhadores({ save: { clearedStages: [0, 1, 1, 42] } }))).toBeCloseTo(2 / 9);
-    expect(metralhadores({ save: { clearedStages: [8] } })?.complete).toBe(true);
+  it('Metralhadores counts the twelve stages and finishes on the last', () => {
+    expect(fraction(metralhadores({ save: { clearedStages: [0, 1, 1, 42] } }))).toBeCloseTo(2 / 12);
+    expect(metralhadores({ save: { clearedStages: [8] } })?.complete).toBe(false);
+    expect(metralhadores({ save: { clearedStages: [11] } })?.complete).toBe(true);
   });
 });

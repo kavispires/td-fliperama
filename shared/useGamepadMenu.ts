@@ -33,6 +33,18 @@ function nearestControl(controls: HTMLElement[], current: HTMLElement, direction
  */
 export const PAD_BACK_EVENT = 'padback';
 
+/**
+ * Moves a select one enabled option up or down and tells React about it. React's `onChange` for a select
+ * listens to `change`, so that is the event to fire. Returns whether the value moved.
+ */
+export function stepSelect(select: HTMLSelectElement, step: number): boolean {
+  const index = select.selectedIndex + step;
+  if (index < 0 || index >= select.options.length || select.options[index].disabled) return false;
+  select.selectedIndex = index;
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
+}
+
 /** `onNavigate` fires when the pad moves the highlight or changes a select/slider value. */
 export function useGamepadMenu(enabled: boolean, onNavigate?: () => void) {
   const active = useRef(enabled);
@@ -107,12 +119,7 @@ export function useGamepadMenu(enabled: boolean, onNavigate?: () => void) {
         } else if (direction) {
           const step = direction === 'up' || direction === 'left' ? -1 : 1;
           if (editing instanceof HTMLSelectElement) {
-            const index = editing.selectedIndex + step;
-            if (index >= 0 && index < editing.options.length && !editing.options[index].disabled) {
-              editing.selectedIndex = index;
-              editing.dispatchEvent(new Event('input', { bubbles: true }));
-              navigated.current?.();
-            }
+            if (stepSelect(editing, step)) navigated.current?.();
           } else {
             if (step < 0) editing.stepDown();
             else editing.stepUp();

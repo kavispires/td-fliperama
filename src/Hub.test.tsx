@@ -105,7 +105,7 @@ describe('campaign progress', () => {
 
   it('shows a progress bar only for games with progress, and a check once beaten', () => {
     persist('kabum:v1', { campaign: { cleared: 5 } });
-    persist('metralhadores:v1', { save: { clearedStages: [8] } });
+    persist('metralhadores:v1', { save: { clearedStages: [11] } });
     render(<Hub />);
     const bars = screen.getAllByRole('progressbar');
     expect(bars).toHaveLength(2);

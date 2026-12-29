@@ -128,8 +128,8 @@ export const games: GameEntry[] = [
     title: 'Metralhadores Turbo',
     inspiredBy: 'Sunset Riders',
     tagline: {
-      en: 'Run, dash and auto-blast through nine stages of goopy mutant hordes to rescue your friends from Yvolanda.',
-      pt: 'Corra, esquive e metralhe hordas de mutantes gosmentos em nove fases para resgatar seus amigos da Yvolanda.',
+      en: 'Run, dash and auto-blast through twelve stages of goopy mutant hordes to rescue your friends from Yvolanda.',
+      pt: 'Corra, esquive e metralhe hordas de mutantes gosmentos em doze fases para resgatar seus amigos da Yvolanda.',
     },
     tags: {
       en: ['Run and gun', 'Action', 'Single player'],

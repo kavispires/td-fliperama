@@ -96,7 +96,14 @@ export const useSaveStore = create<SaveStore>()(
         });
       },
       resetForRoster: (rosterMode) =>
-        set({ rosterMode, playerId: null, unlockedIds: [], unlockAllPartyMode: false }),
+        set({
+          rosterMode,
+          playerId: null,
+          unlockedIds: [],
+          unlockAllPartyMode: false,
+          bossDefeated: false,
+          arcadeClears: 0,
+        }),
     }),
     {
       name: STORAGE_KEY,
