@@ -1425,6 +1425,38 @@ export const THEME_PALETTES: Record<ArenaTheme, ThemePalette> = {
     border: '#7c4a1e',
     accent: '#2dd4bf',
   },
+  swamp: {
+    floorA: '#5f8a3e',
+    floorB: '#577f39',
+    hard: '#6f7f5c',
+    soft: '#8a5a2b',
+    border: '#2e3f22',
+    accent: '#a3e635',
+  },
+  castle: {
+    floorA: '#a8a29e',
+    floorB: '#9f9994',
+    hard: '#78716c',
+    soft: '#b7791f',
+    border: '#44403c',
+    accent: '#ef4444',
+  },
+  cave: {
+    floorA: '#5b5e6b',
+    floorB: '#545764',
+    hard: '#71717a',
+    soft: '#8b6f47',
+    border: '#22252f',
+    accent: '#facc15',
+  },
+  volcano: {
+    floorA: '#4a3330',
+    floorB: '#432e2b',
+    hard: '#5b4740',
+    soft: '#7c4a2a',
+    border: '#1f1414',
+    accent: '#f97316',
+  },
 };
 
 function bevelBlock(ctx: Ctx2D, base: string, inset = 8): void {
@@ -1519,6 +1551,47 @@ function floor(ctx: Ctx2D, theme: ArenaTheme, alt: boolean): void {
       ctx.lineTo(alt ? 88 : 40, 126);
       ctx.stroke();
       break;
+    case 'swamp':
+      speckles(ctx, darken(base, 0.2), 18, alt ? 13 : 9, 6);
+      speckles(ctx, lighten(base, 0.18), 10, alt ? 17 : 21, 4);
+      ctx.fillStyle = rgba('#1e3a2a', 0.35);
+      ellipse(ctx, alt ? 84 : 40, alt ? 36 : 88, 20, 9);
+      ctx.fill();
+      break;
+    case 'castle':
+      // Cobblestones in offset rows.
+      ctx.fillStyle = darken(base, 0.25);
+      ctx.fillRect(0, 0, CELL, CELL);
+      for (let row = 0; row < 4; row++) {
+        const off = (row + (alt ? 1 : 0)) % 2 === 0 ? 0 : -16;
+        for (let x = off; x < CELL; x += 32) {
+          ctx.fillStyle = (row + x) % 3 === 0 ? lighten(base, 0.06) : base;
+          roundRectPath(ctx, x + 2, row * 32 + 2, 28, 28, 8);
+          ctx.fill();
+        }
+      }
+      break;
+    case 'cave':
+      speckles(ctx, darken(base, 0.25), 22, alt ? 31 : 27, 6);
+      speckles(ctx, lighten(base, 0.15), 8, alt ? 37 : 41, 4);
+      ctx.strokeStyle = darken(base, 0.35);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(alt ? 14 : 90, 20);
+      ctx.lineTo(alt ? 38 : 74, 48);
+      ctx.lineTo(alt ? 30 : 84, 70);
+      ctx.stroke();
+      break;
+    case 'volcano':
+      speckles(ctx, darken(base, 0.3), 20, alt ? 43 : 47, 6);
+      ctx.strokeStyle = rgba('#f97316', 0.55);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(alt ? 10 : 118, alt ? 96 : 30);
+      ctx.lineTo(alt ? 42 : 86, alt ? 80 : 52);
+      ctx.lineTo(alt ? 56 : 76, alt ? 100 : 40);
+      ctx.stroke();
+      break;
   }
 }
 
@@ -1551,6 +1624,71 @@ function hardWall(ctx: Ctx2D, theme: ArenaTheme): void {
     ctx.strokeRect(30, 30, 68, 56);
     ctx.beginPath();
     ctx.arc(64, 58, 12, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (theme === 'swamp') {
+    // Mossy stone: moss on top, dripping down the sides.
+    ctx.fillStyle = '#4d7c0f';
+    roundRectPath(ctx, 3, 3, CELL - 6, 22, 10);
+    ctx.fill();
+    for (const [x, h] of [
+      [18, 26],
+      [46, 14],
+      [80, 32],
+      [106, 18],
+    ]) {
+      roundRectPath(ctx, x - 6, 14, 12, h, 6);
+      ctx.fill();
+    }
+    speckles(ctx, '#84cc16', 6, 5, 5);
+  } else if (theme === 'castle') {
+    // Dressed masonry.
+    ctx.strokeStyle = darken(p.hard, 0.4);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (const y of [40, 72]) {
+      ctx.moveTo(6, y);
+      ctx.lineTo(122, y);
+    }
+    for (const [x, y0, y1] of [
+      [44, 8, 40],
+      [84, 8, 40],
+      [28, 40, 72],
+      [64, 40, 72],
+      [100, 40, 72],
+      [44, 72, 104],
+      [84, 72, 104],
+    ]) {
+      ctx.moveTo(x, y0);
+      ctx.lineTo(x, y1);
+    }
+    ctx.stroke();
+  } else if (theme === 'cave') {
+    // Rough boulder.
+    ctx.fillStyle = darken(p.hard, 0.25);
+    for (const [x, y, r] of [
+      [36, 52, 12],
+      [84, 40, 9],
+      [70, 82, 14],
+    ]) {
+      circle(ctx, x, y, r);
+      ctx.fill();
+    }
+  } else if (theme === 'volcano') {
+    // Obsidian with a molten seam.
+    ctx.fillStyle = rgba('#000000', 0.25);
+    ctx.beginPath();
+    ctx.moveTo(10, 10);
+    ctx.lineTo(64, 40);
+    ctx.lineTo(118, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(30, 96);
+    ctx.lineTo(54, 70);
+    ctx.lineTo(70, 82);
+    ctx.lineTo(96, 56);
     ctx.stroke();
   } else {
     ctx.strokeStyle = darken(p.hard, 0.3);
@@ -1626,6 +1764,93 @@ function softBlock(ctx: Ctx2D, theme: ArenaTheme): void {
     ctx.stroke();
     return;
   }
+  if (theme === 'swamp') {
+    // Bundle of reeds tied with vine.
+    ctx.fillStyle = THEME_PALETTES.swamp.floorB;
+    ctx.fillRect(0, 0, CELL, CELL);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ellipse(ctx, 64, 112, 48, 10);
+    ctx.fill();
+    for (let x = 16; x <= 112; x += 12) {
+      ctx.fillStyle = x % 24 === 4 ? p.soft : lighten(p.soft, 0.18);
+      roundRectPath(ctx, x - 5, 14 + ((x * 7) % 10), 10, 98 - ((x * 7) % 10), 5);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#3f6212';
+    ctx.fillRect(10, 56, CELL - 20, 10);
+    return;
+  }
+  if (theme === 'castle') {
+    // Wooden barrel.
+    ctx.fillStyle = THEME_PALETTES.castle.floorB;
+    ctx.fillRect(0, 0, CELL, CELL);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ellipse(ctx, 64, 114, 44, 9);
+    ctx.fill();
+    ctx.fillStyle = p.soft;
+    ctx.strokeStyle = darken(p.soft, 0.5);
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(30, 12);
+    ctx.lineTo(98, 12);
+    ctx.quadraticCurveTo(116, 62, 98, 112);
+    ctx.lineTo(30, 112);
+    ctx.quadraticCurveTo(12, 62, 30, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#57534e';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    for (const y of [34, 90]) {
+      ctx.moveTo(22, y);
+      ctx.lineTo(106, y);
+    }
+    ctx.stroke();
+    return;
+  }
+  if (theme === 'cave') {
+    // Pile of loose rocks.
+    ctx.fillStyle = THEME_PALETTES.cave.floorB;
+    ctx.fillRect(0, 0, CELL, CELL);
+    for (const [x, y, r, c] of [
+      [40, 84, 30, p.soft],
+      [88, 86, 28, darken(p.soft, 0.15)],
+      [64, 46, 30, lighten(p.soft, 0.1)],
+    ] as const) {
+      ctx.fillStyle = c;
+      ctx.strokeStyle = darken(p.soft, 0.5);
+      ctx.lineWidth = 4;
+      circle(ctx, x, y, r);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = rgba('#ffffff', 0.2);
+    circle(ctx, 54, 36, 8);
+    ctx.fill();
+    return;
+  }
+  if (theme === 'volcano') {
+    // Cooled lava rock, still glowing inside.
+    ctx.fillStyle = THEME_PALETTES.volcano.floorB;
+    ctx.fillRect(0, 0, CELL, CELL);
+    ctx.fillStyle = p.soft;
+    ctx.strokeStyle = darken(p.soft, 0.55);
+    ctx.lineWidth = 5;
+    roundRectPath(ctx, 8, 10, CELL - 16, CELL - 22, 26);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#fdba74';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(26, 40);
+    ctx.lineTo(56, 60);
+    ctx.lineTo(48, 92);
+    ctx.moveTo(56, 60);
+    ctx.lineTo(96, 50);
+    ctx.stroke();
+    return;
+  }
   // Courtyard bricks.
   ctx.fillStyle = p.soft;
   ctx.strokeStyle = darken(p.soft, 0.5);
@@ -1674,6 +1899,65 @@ function borderWall(ctx: Ctx2D, theme: ArenaTheme): void {
     ctx.fillStyle = '#f8fafc';
     for (let x = 10; x < CELL; x += 24) {
       circle(ctx, x, 14, 14);
+      ctx.fill();
+    }
+  } else if (theme === 'swamp') {
+    // Hanging vines.
+    ctx.strokeStyle = '#4d7c0f';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const [x, h] of [
+      [20, 70],
+      [52, 46],
+      [86, 84],
+      [112, 56],
+    ]) {
+      ctx.moveTo(x, 8);
+      ctx.quadraticCurveTo(x + 10, 8 + h / 2, x, 8 + h);
+    }
+    ctx.stroke();
+  } else if (theme === 'castle') {
+    // Crenellated battlement.
+    ctx.fillStyle = darken(p.border, 0.5);
+    for (const x of [14, 78]) ctx.fillRect(x, 0, 36, 26);
+    ctx.strokeStyle = darken(p.border, 0.4);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(10, 66);
+    ctx.lineTo(118, 66);
+    ctx.moveTo(64, 30);
+    ctx.lineTo(64, 66);
+    ctx.stroke();
+  } else if (theme === 'cave') {
+    // Stalactites.
+    ctx.fillStyle = darken(p.border, 0.5);
+    for (const [x, h] of [
+      [24, 60],
+      [60, 40],
+      [98, 70],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(x - 14, 8);
+      ctx.lineTo(x + 14, 8);
+      ctx.lineTo(x, 8 + h);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (theme === 'volcano') {
+    // Lava trickling over black rock.
+    ctx.fillStyle = '#ea580c';
+    for (const [x, h] of [
+      [30, 50],
+      [74, 70],
+      [104, 36],
+    ]) {
+      roundRectPath(ctx, x - 6, 8, 12, h, 6);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fdba74';
+    for (const x of [30, 74, 104]) {
+      circle(ctx, x, 14, 4);
       ctx.fill();
     }
   } else {
@@ -1791,6 +2075,155 @@ function iceTile(ctx: Ctx2D): void {
   ctx.strokeRect(2, 2, CELL - 4, CELL - 4);
 }
 
+function mudTile(ctx: Ctx2D): void {
+  ctx.fillStyle = '#5b3a1e';
+  ctx.fillRect(0, 0, CELL, CELL);
+  ctx.fillStyle = '#6f4825';
+  roundRectPath(ctx, 6, 6, CELL - 12, CELL - 12, 30);
+  ctx.fill();
+  speckles(ctx, '#4a2e16', 16, 19, 6);
+  ctx.strokeStyle = '#8b5e34';
+  ctx.lineWidth = 4;
+  for (const [x, y, r] of [
+    [38, 40, 10],
+    [86, 70, 13],
+    [48, 94, 7],
+  ]) {
+    circle(ctx, x, y, r);
+    ctx.stroke();
+  }
+  ctx.fillStyle = rgba('#ffffff', 0.25);
+  circle(ctx, 84, 66, 4);
+  ctx.fill();
+}
+
+function lilyPad(ctx: Ctx2D): void {
+  floor(ctx, 'swamp', false);
+  ctx.fillStyle = '#1e5a5a';
+  ellipse(ctx, 64, 66, 50, 38);
+  ctx.fill();
+  ctx.fillStyle = '#4ade80';
+  ctx.beginPath();
+  ctx.moveTo(64, 64);
+  ctx.arc(64, 64, 28, 0.35, Math.PI * 2 - 0.15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#f9a8d4';
+  circle(ctx, 54, 56, 8);
+  ctx.fill();
+  ctx.fillStyle = '#fde047';
+  circle(ctx, 54, 56, 3);
+  ctx.fill();
+}
+
+/** A catapult pad pointing right (rotated in code); `sprung` shows the arm thrown forward. */
+function catapultPad(ctx: Ctx2D, sprung: boolean): void {
+  floor(ctx, 'castle', false);
+  ctx.fillStyle = '#78350f';
+  roundRectPath(ctx, 12, 20, CELL - 24, CELL - 40, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#451a03';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = '#ef4444';
+  ctx.strokeStyle = '#7f1d1d';
+  ctx.lineWidth = 3;
+  for (const ax of [28, 64]) {
+    ctx.beginPath();
+    ctx.moveTo(ax, 44);
+    ctx.lineTo(ax + 22, 64);
+    ctx.lineTo(ax, 84);
+    ctx.lineTo(ax + 10, 64);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  // Throwing arm with its cup.
+  ctx.strokeStyle = '#a16207';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(40, 64);
+  ctx.lineTo(sprung ? 104 : 84, sprung ? 30 : 64);
+  ctx.stroke();
+  ctx.fillStyle = '#57534e';
+  circle(ctx, sprung ? 104 : 88, sprung ? 30 : 64, 10);
+  ctx.fill();
+}
+
+function lantern(ctx: Ctx2D): void {
+  floor(ctx, 'cave', false);
+  const g = ctx.createRadialGradient(64, 60, 4, 64, 60, 60);
+  g.addColorStop(0, rgba('#fde68a', 0.9));
+  g.addColorStop(1, rgba('#fde68a', 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, CELL, CELL);
+  ctx.fillStyle = '#292524';
+  roundRectPath(ctx, 40, 92, 48, 14, 4);
+  ctx.fill();
+  roundRectPath(ctx, 44, 26, 40, 12, 4);
+  ctx.fill();
+  ctx.fillStyle = '#fbbf24';
+  roundRectPath(ctx, 46, 38, 36, 54, 8);
+  ctx.fill();
+  ctx.fillStyle = '#fff7ed';
+  ellipse(ctx, 64, 66, 8, 14);
+  ctx.fill();
+  ctx.strokeStyle = '#292524';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(64, 38);
+  ctx.lineTo(64, 92);
+  ctx.moveTo(54, 26);
+  ctx.arc(64, 22, 10, Math.PI, 0);
+  ctx.stroke();
+}
+
+function crystals(ctx: Ctx2D): void {
+  floor(ctx, 'cave', true);
+  for (const [x, h, w, c] of [
+    [46, 56, 14, '#a78bfa'],
+    [68, 74, 16, '#c4b5fd'],
+    [88, 44, 12, '#8b5cf6'],
+  ] as const) {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.moveTo(x - w, 104);
+    ctx.lineTo(x - w * 0.6, 104 - h);
+    ctx.lineTo(x, 104 - h - 12);
+    ctx.lineTo(x + w * 0.6, 104 - h);
+    ctx.lineTo(x + w, 104);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = rgba('#ffffff', 0.4);
+    ctx.fillRect(x - 3, 104 - h, 4, h - 6);
+  }
+}
+
+/** A volcano grate; `hot` is the glowing about-to-erupt look. */
+function ventGrate(ctx: Ctx2D, hot: boolean): void {
+  floor(ctx, 'volcano', false);
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 54);
+  g.addColorStop(0, hot ? '#fef08a' : '#7c2d12');
+  g.addColorStop(0.55, hot ? '#f97316' : '#431407');
+  g.addColorStop(1, hot ? '#b91c1c' : '#1c0a05');
+  ctx.fillStyle = g;
+  roundRectPath(ctx, 14, 14, CELL - 28, CELL - 28, 16);
+  ctx.fill();
+  ctx.strokeStyle = '#18181b';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  for (const k of [36, 56, 76, 96]) {
+    ctx.moveTo(k - 4, 16);
+    ctx.lineTo(k - 4, CELL - 16);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = hot ? '#fde68a' : '#3f3f46';
+  ctx.lineWidth = 5;
+  roundRectPath(ctx, 14, 14, CELL - 28, CELL - 28, 16);
+  ctx.stroke();
+}
+
 export function drawTileFrame(ctx: Ctx2D, theme: ArenaTheme, frame: TileFrame): void {
   ctx.save();
   ctx.beginPath();
@@ -1819,6 +2252,10 @@ export function drawTileFrame(ctx: Ctx2D, theme: ArenaTheme, frame: TileFrame): 
       if (theme === 'factory') conveyor(ctx);
       else if (theme === 'frost') iceTile(ctx);
       else if (theme === 'temple') warpPad(ctx, '#2dd4bf');
+      else if (theme === 'swamp') mudTile(ctx);
+      else if (theme === 'castle') catapultPad(ctx, false);
+      else if (theme === 'cave') lantern(ctx);
+      else if (theme === 'volcano') ventGrate(ctx, false);
       else {
         floor(ctx, theme, false);
         for (const [x, y, c] of [
@@ -1840,6 +2277,10 @@ export function drawTileFrame(ctx: Ctx2D, theme: ArenaTheme, frame: TileFrame): 
       break;
     case 'special_tile_2':
       if (theme === 'temple') warpPad(ctx, '#e879f9');
+      else if (theme === 'swamp') lilyPad(ctx);
+      else if (theme === 'castle') catapultPad(ctx, true);
+      else if (theme === 'cave') crystals(ctx);
+      else if (theme === 'volcano') ventGrate(ctx, true);
       else if (theme === 'factory') {
         ctx.fillStyle = '#1f2937';
         ctx.fillRect(0, 0, CELL, CELL);

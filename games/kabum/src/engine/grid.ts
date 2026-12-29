@@ -1,5 +1,6 @@
 /** Grid helpers shared by the simulation, power-ups and AI. Pure functions over `GameState`. */
 import {
+  CATAPULT_DISTANCE,
   COLS,
   INTERIOR_COLS,
   INTERIOR_MAX_X,
@@ -79,9 +80,10 @@ export function flameAt(state: GameState, x: number, y: number) {
 export const bomberTileX = (b: Bomber) => Math.floor(b.x);
 export const bomberTileY = (b: Bomber) => Math.floor(b.y);
 
+/** A grounded bomber standing on (x, y); bombers vaulting off a catapult occupy no tile. */
 export function bomberAtTile(state: GameState, x: number, y: number, exceptId?: string): Bomber | undefined {
   return state.bombers.find(
-    (b) => b.alive && b.id !== exceptId && bomberTileX(b) === x && bomberTileY(b) === y,
+    (b) => b.alive && b.id !== exceptId && !b.catapultFlight && bomberTileX(b) === x && bomberTileY(b) === y,
   );
 }
 
@@ -113,6 +115,50 @@ export function conveyorDir(kind: FloorKind): Direction | null {
     default:
       return null;
   }
+}
+
+export function catapultDir(kind: FloorKind): Direction | null {
+  switch (kind) {
+    case 'catapult_up':
+      return 'up';
+    case 'catapult_down':
+      return 'down';
+    case 'catapult_left':
+      return 'left';
+    case 'catapult_right':
+      return 'right';
+    default:
+      return null;
+  }
+}
+
+/** Whether something vaulting off a catapult can come down on (x, y): open floor without a bomb. */
+export function canLandOn(state: GameState, x: number, y: number): boolean {
+  return inInterior(x, y) && tileAt(state, x, y) === 'floor' && !bombAt(state, x, y);
+}
+
+/**
+ * Where a catapult at (x, y) throws something right now: `CATAPULT_DISTANCE` tiles in `dir`, then one tile
+ * further at a time (wrapping around the interior) past walls, boxes and bombs. `distance` is unwrapped.
+ */
+export function catapultLanding(
+  state: GameState,
+  x: number,
+  y: number,
+  dir: Direction,
+): { x: number; y: number; distance: number } {
+  const [dx, dy] = DIR_VEC[dir];
+  const lap = dx !== 0 ? INTERIOR_COLS : INTERIOR_ROWS;
+  for (let k = CATAPULT_DISTANCE; k < CATAPULT_DISTANCE + lap; k++) {
+    const lx = wrapX(x + dx * k);
+    const ly = wrapY(y + dy * k);
+    if (canLandOn(state, lx, ly)) return { x: lx, y: ly, distance: k };
+  }
+  return {
+    x: wrapX(x + dx * CATAPULT_DISTANCE),
+    y: wrapY(y + dy * CATAPULT_DISTANCE),
+    distance: CATAPULT_DISTANCE,
+  };
 }
 
 /** The other pad of a warp pair, or null. */

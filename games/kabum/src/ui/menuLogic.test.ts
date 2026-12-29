@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { campaignUnlocks } from '../engine/campaign';
+import { campaignUnlocks, stageStatus } from '../engine/campaign';
 import { CHARACTER_IDS } from '../engine/characters';
 import type { GameEvent } from '../engine/types';
-import { DEFAULT_SETUP, initialCampaign, sanitizeCampaign, useSaveStore } from '../state/useSaveStore';
+import {
+  DEFAULT_SETUP,
+  initialCampaign,
+  sanitizeCampaign,
+  sanitizeSetup,
+  useSaveStore,
+} from '../state/useSaveStore';
 import { CAMEO_COOLDOWN_MS, DogCameos } from './dogCameos';
 import { buildMatchConfig, fitSetup } from './matchConfig';
 
@@ -83,7 +89,7 @@ describe('campaign save', () => {
     ).toEqual({
       playerId: null,
       fighter: null,
-      cleared: 16,
+      cleared: 20,
       playedArenas: ['courtyard', 'frost'],
       unlockAll: false,
       recruitSeed: '',
@@ -92,6 +98,18 @@ describe('campaign save', () => {
       playerId: 'maris',
       cleared: 4,
     });
+  });
+
+  it('a save that beat the old 16-stage boss resumes at Stage 17 of 20, no longer complete', () => {
+    const save = sanitizeCampaign({ playerId: 'maris', cleared: 16, playedArenas: ['temple'] });
+    expect(save.cleared).toBe(16);
+    expect(stageStatus(17, save.cleared)).toBe('next');
+    expect(campaignUnlocks('maris', save.cleared, save.playedArenas).complete).toBe(false);
+  });
+
+  it('keeps a saved Four Rooms layout and drops unknown ones', () => {
+    expect(sanitizeSetup({ ...DEFAULT_SETUP, layout: 'four_rooms' }).layout).toBe('four_rooms');
+    expect(sanitizeSetup({ ...DEFAULT_SETUP, layout: 'maze' }).layout).toBe('classic');
   });
 });
 

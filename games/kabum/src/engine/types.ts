@@ -4,7 +4,8 @@ export type GameMode = 'battle' | 'coin_rush';
 export type CpuDifficulty = 'easy' | 'normal' | 'hard';
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export type BombKind = 'standard' | 'pierce' | 'remote';
-export type ArenaTheme = 'courtyard' | 'factory' | 'frost' | 'temple';
+export type ArenaTheme =
+  'courtyard' | 'factory' | 'frost' | 'temple' | 'swamp' | 'castle' | 'cave' | 'volcano';
 
 export type FriendId =
   | 'kavis'
@@ -22,8 +23,11 @@ export type FriendId =
 /** The 9 playable friends plus the campaign boss, Kafladidristemarmaris (a fusion of all of them). */
 export type CharacterId = FriendId | 'kafladidristemarmaris';
 
-/** `classic`: pillars on even coordinates plus random boxes. `boxes`: no pillars, every interior tile is a box. */
-export type ArenaLayoutKind = 'classic' | 'boxes';
+/**
+ * `classic`: pillars on even coordinates plus random boxes. `boxes`: no pillars, every interior tile is a box.
+ * `four_rooms`: a hard-wall cross splits the board into four rooms joined by box-plugged doorways.
+ */
+export type ArenaLayoutKind = 'classic' | 'boxes' | 'four_rooms';
 
 export type PowerUpType =
   | 'bomb_up'
@@ -160,6 +164,8 @@ export type Bomber = {
   /** Ice coasting. */
   iceDir: Direction | null;
   iceSpeed: number;
+  /** Castle: airborne after a catapult pad launched this bomber (no collisions until touchdown). */
+  catapultFlight: CatapultFlight | null;
   /** Seconds left on the action pose (drop/throw/punch). */
   actionTimer: number;
   carryingBombId: number | null;
@@ -203,8 +209,27 @@ export type BombMotion =
       arcHeight: number;
       bounces: number;
       throwerId: BomberId;
-      kind: 'throw' | 'punch' | 'bounce';
+      kind: 'throw' | 'punch' | 'bounce' | 'catapult';
     };
+
+/** A bomber vaulting from a catapult pad: `distance` tiles in `dir`, wrapping around the interior. */
+export type CatapultFlight = {
+  dir: Direction;
+  /** Center of the launch tile. */
+  fromX: number;
+  fromY: number;
+  /** Center of the tile it will land on (wrapped). */
+  toX: number;
+  toY: number;
+  distance: number;
+  elapsed: number;
+  duration: number;
+  /** Extra one-tile hops taken because the landing tile was blocked. */
+  bounces: number;
+};
+
+/** A Magma Volcano grate. It erupts every `VENT_CYCLE_SEC`, shifted by `phaseOffset` seconds. */
+export type FlameVent = { x: number; y: number; phaseOffset: number };
 
 export type Bomb = {
   id: number;
@@ -248,13 +273,15 @@ export type Flame = {
   dir: Direction | null;
   timer: number;
   duration: number;
-  creditId: BomberId;
+  /** Null for a volcano vent's eruption. */
+  creditId: BomberId | null;
+  /** -1 for a volcano vent's eruption. */
   bombId: number;
-  /** Owner's character, for tinted flames. */
-  characterId: CharacterId;
+  /** Owner's character, for tinted flames (null: the neutral orange of a vent). */
+  characterId: CharacterId | null;
 };
 
-export type Crumble = { x: number; y: number; timer: number; creditId: BomberId };
+export type Crumble = { x: number; y: number; timer: number; creditId: BomberId | null };
 
 export type Pickup = { id: number; type: PowerUpType; x: number; y: number; age: number };
 
@@ -283,11 +310,18 @@ export type FloorKind =
   | 'conveyor_right'
   | 'ice'
   | 'warp_a'
-  | 'warp_b';
+  | 'warp_b'
+  | 'mud'
+  | 'catapult_up'
+  | 'catapult_down'
+  | 'catapult_left'
+  | 'catapult_right'
+  | 'lantern'
+  | 'flame_vent';
 
 export interface SuddenDeathState {
   active: boolean;
-  /** Interior tile indices in clockwise-inward spiral order (pillars excluded). */
+  /** Interior tile indices in clockwise-inward spiral order (hard walls excluded). */
   order: number[];
   /** Next entry of `order` to drop. */
   index: number;
@@ -397,7 +431,17 @@ export type GameEvent =
       y: number;
       bombs: number;
     }
-  | { type: 'boss_hit'; bomberId: BomberId; hp: number };
+  | { type: 'boss_hit'; bomberId: BomberId; hp: number }
+  | {
+      type: 'catapult';
+      entity: 'bomber' | 'bomb';
+      id: BomberId | number;
+      x: number;
+      y: number;
+      dir: Direction;
+    }
+  | { type: 'catapult_landed'; bomberId: BomberId; x: number; y: number }
+  | { type: 'vent_erupted'; x: number; y: number };
 
 export interface GameState {
   config: MatchConfig;
@@ -425,6 +469,10 @@ export interface GameState {
   /** `COLS × ROWS`, row-major (`index = y * COLS + x`). */
   tiles: TileKind[];
   floors: FloorKind[];
+  /** Magma Volcano grates (empty elsewhere and in the sealed boss arena). */
+  vents: FlameVent[];
+  /** Seconds left on the last explosion's flash (lights up the Dark Cave). */
+  flashTimer: number;
   crumbles: Crumble[];
   bombers: Bomber[];
   bombs: Bomb[];

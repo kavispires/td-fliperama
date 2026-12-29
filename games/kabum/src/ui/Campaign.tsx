@@ -22,8 +22,8 @@ import type { CurseType, FriendId, MatchConfig } from '../engine/types';
 import {
   arenaLabel,
   arenaText,
-  boxesText,
   curseText,
+  layoutText,
   modeText,
   perkText,
   powerUpText,
@@ -90,7 +90,7 @@ interface MapProps {
   onBack: () => void;
 }
 
-/** The 16 stages: arena, mode, rival count and status (next / cleared ★); locked ones show only their number and a ?. */
+/** The 20 stages: arena, mode, rival count and status (next / cleared ★); locked ones show only their number and a ?. */
 export function CampaignMap({ player, cleared, unlockAll, onPlay, onBack }: MapProps) {
   const t = useTranslation(kabumText).campaign;
   const language = useLanguage();
@@ -122,7 +122,7 @@ export function CampaignMap({ player, cleared, unlockAll, onPlay, onBack }: MapP
                     : `${t.stage(def.id)}: ${
                         def.boss
                           ? CHARACTERS.kafladidristemarmaris.name
-                          : arenaLabel(def.arena, def.layout === 'boxes', language)
+                          : arenaLabel(def.arena, def.layout, language)
                       }, ${def.boss ? t.boss : modeText(def.mode, language).name}, ${t.versus(def.rivals)}, ${t[status]}`
                 }
                 className={clsx(
@@ -172,9 +172,14 @@ export function CampaignMap({ player, cleared, unlockAll, onPlay, onBack }: MapP
                           : arenaText(def.arena, language).name}
                       </span>
                     </span>
-                    {def.layout === 'boxes' && (
-                      <span className="self-start rounded bg-amber-700/60 px-1 text-[0.625rem] font-black tracking-wide uppercase">
-                        {boxesText(language).name}
+                    {def.layout !== 'classic' && (
+                      <span
+                        className={clsx(
+                          'self-start rounded px-1 text-[0.625rem] font-black tracking-wide uppercase',
+                          def.layout === 'boxes' ? 'bg-amber-700/60' : 'bg-sky-700/60',
+                        )}
+                      >
+                        {layoutText(def.layout, language)?.name}
                       </span>
                     )}
                     <span className="mt-auto flex items-center gap-1 text-[0.6875rem] text-white/70">
@@ -289,6 +294,7 @@ export function StageIntro({
   const newcomer = firstTime ? stageNewcomer(stage, player, roster) : null;
   const curses = curseIntro(def);
   const showTrick = !def.boss && def.arena !== 'courtyard' && firstArenaStage(def.arena) === stage;
+  const layout = layoutText(def.layout, language);
   const section = 'flex flex-col gap-1.5 rounded-xl bg-black/25 p-2.5';
   const label = 'text-xs tracking-widest text-white/55 uppercase';
   return (
@@ -323,9 +329,7 @@ export function StageIntro({
                 def.boss ? 'text-fuchsia-300' : 'text-accent-bright',
               )}
             >
-              {def.boss
-                ? CHARACTERS.kafladidristemarmaris.name
-                : arenaLabel(def.arena, def.layout === 'boxes', language)}
+              {def.boss ? CHARACTERS.kafladidristemarmaris.name : arenaLabel(def.arena, def.layout, language)}
             </h2>
           </div>
         </header>
@@ -419,9 +423,10 @@ export function StageIntro({
             <b className="text-white">{t.arenaTrick}:</b> {arenaText(def.arena, language).summary}
           </p>
         )}
-        {def.layout === 'boxes' && (
+        {layout && (
           <p className="text-sm text-white/85">
-            <b className="text-amber-300">{boxesText(language).name}:</b> {boxesText(language).summary}
+            <b className={def.layout === 'boxes' ? 'text-amber-300' : 'text-sky-300'}>{layout.name}:</b>{' '}
+            {layout.summary}
           </p>
         )}
         {stage === 1 && <p className="text-xs text-white/60">{t.yourStats}</p>}
@@ -462,6 +467,11 @@ export function UnlockList({ news }: { news: NewUnlocks }) {
       key: `boxes-${arena}`,
       icon: null,
       text: t.boxesUnlocked(arenaText(arena, language).name),
+    })),
+    ...news.fourRoomsArenas.map((arena) => ({
+      key: `four-rooms-${arena}`,
+      icon: null,
+      text: t.fourRoomsUnlocked(arenaText(arena, language).name),
     })),
   ];
   if (!lines.length) return null;

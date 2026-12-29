@@ -1,9 +1,28 @@
 import { describe, expect, it } from 'vitest';
+import { canSee, computeDanger, cpuInput } from './ai';
+import {
+  ARENA_IDS,
+  buildArena,
+  CATAPULT_PADS,
+  FOUR_ROOMS_DOORWAYS,
+  FOUR_ROOMS_PILLARS,
+  isSafeZone,
+  spiralOrder,
+} from './arenas';
 import { CHARACTER_IDS, CHARACTERS } from './characters';
-import { CHAIN_DELAY, FIXED_DT, FLAME_SEC, SHORT_FUSE, SPEED_STEP, STUN_SEC, VEST_SEC } from './constants';
-import { idx } from './grid';
+import {
+  CHAIN_DELAY,
+  FIXED_DT,
+  FLAME_SEC,
+  MUD_SPEED_MULT,
+  SHORT_FUSE,
+  SPEED_STEP,
+  STUN_SEC,
+  VEST_SEC,
+} from './constants';
+import { catapultDir, catapultLanding, idx, idxX, idxY } from './grid';
 import { applyCurse, POWERUP_TYPES } from './powerups';
-import { createMatch, placeBomb, specOf, stepSimulation } from './simulation';
+import { createMatch, placeBomb, specOf, stepSimulation, ventTiming } from './simulation';
 import { bomber, burn, eventsOf, place, playingMatch, run, setTile, testConfig } from './testkit';
 import type { CharacterId, CurseType, PowerUpType } from './types';
 
@@ -577,5 +596,241 @@ describe('arenas', () => {
       expect.objectContaining({ entity: 'bomb', id: bomb?.id, x: 11.5 }),
     ]);
     expect(bomb).toMatchObject({ tx: 11, ty: 1, motion: null });
+  });
+});
+
+const ticks = (sec: number) => Math.round(sec / FIXED_DT);
+
+describe('Four Rooms layout', () => {
+  const doorway = (x: number, y: number) => FOUR_ROOMS_DOORWAYS.some((d) => d.x === x && d.y === y);
+
+  it('walls the board into four rooms joined by boxed doorways, with two pillars per room', () => {
+    for (const arena of ARENA_IDS) {
+      const { tiles, floors } = buildArena(arena, { rngState: 5 }, { layout: 'four_rooms' });
+      for (let y = 1; y <= 11; y++) expect(tiles[idx(7, y)]).toBe(doorway(7, y) ? 'soft' : 'hard');
+      for (let x = 1; x <= 13; x++) expect(tiles[idx(x, 6)]).toBe(doorway(x, 6) ? 'soft' : 'hard');
+      for (const p of FOUR_ROOMS_PILLARS) expect(tiles[idx(p.x, p.y)]).toBe('hard');
+      expect(tiles.filter((t) => t === 'hard')).toHaveLength(19 + FOUR_ROOMS_PILLARS.length);
+      tiles.forEach((t, i) => {
+        if (t === 'hard') expect(floors[i]).toBe('plain');
+        if (t !== 'border' && isSafeZone(idxX(i), idxY(i))) expect(t).toBe('floor');
+      });
+    }
+  });
+
+  it('the sudden-death spiral skips its walls but covers the doorways', () => {
+    const { tiles } = buildArena('courtyard', { rngState: 1 }, { layout: 'four_rooms' });
+    const order = spiralOrder(tiles);
+    expect(order).toHaveLength(13 * 11 - 27);
+    expect(order.every((i) => tiles[i] !== 'hard')).toBe(true);
+    for (const d of FOUR_ROOMS_DOORWAYS) expect(order).toContain(idx(d.x, d.y));
+    const match = createMatch(testConfig({ layout: 'four_rooms' }));
+    expect(match.suddenDeath.order).toEqual(spiralOrder(match.tiles));
+  });
+
+  it('moves the temple warp pads into two diagonal rooms and drops the center vent', () => {
+    const temple = buildArena('temple', { rngState: 2 }, { layout: 'four_rooms' });
+    const pads = temple.floors.flatMap((f, i) =>
+      f === 'warp_a' || f === 'warp_b' ? [[idxX(i), idxY(i), f]] : [],
+    );
+    expect(pads).toEqual([
+      [4, 3, 'warp_a'],
+      [10, 9, 'warp_b'],
+    ]);
+    for (const [x, y] of pads) expect(temple.tiles[idx(x as number, y as number)]).toBe('floor');
+    expect(createMatch(testConfig({ arena: 'volcano', layout: 'four_rooms' })).vents).toHaveLength(4);
+    expect(createMatch(testConfig({ arena: 'volcano' })).vents).toHaveLength(5);
+  });
+
+  it('never boxes in a catapult landing or a Four Rooms warp pad', () => {
+    const open = (tiles: readonly string[], x: number, y: number) =>
+      [idx(x, y), idx(x + 1, y), idx(x - 1, y), idx(x, y + 1), idx(x, y - 1)].every(
+        (i) => tiles[i] !== 'soft',
+      );
+    for (let seed = 1; seed <= 20; seed++) {
+      for (const layout of ['classic', 'four_rooms'] as const) {
+        const { tiles } = buildArena('castle', { rngState: seed }, { layout });
+        for (const [x, y] of [
+          [8, 5],
+          [6, 7],
+          [3, 7],
+          [11, 5],
+        ])
+          expect(open(tiles, x, y)).toBe(true);
+      }
+      const { tiles } = buildArena('temple', { rngState: seed }, { layout: 'four_rooms' });
+      expect(open(tiles, 4, 3) && open(tiles, 10, 9)).toBe(true);
+    }
+  });
+
+  it('drops mud that would sit under its walls', () => {
+    const { tiles, floors } = buildArena('swamp', { rngState: 3 }, { layout: 'four_rooms' });
+    expect(floors.some((f) => f === 'mud')).toBe(true);
+    floors.forEach((f, i) => {
+      if (f === 'mud') expect(tiles[i]).not.toBe('hard');
+    });
+  });
+});
+
+describe('new arenas', () => {
+  it('Muddy Swamp: mud slows bombers and stops kicked bombs on entry', () => {
+    const dry = playingMatch({}, { p1: [5, 5] });
+    const wet = playingMatch({ arena: 'swamp' }, { p1: [5, 5] });
+    expect(wet.floors[idx(5, 5)]).toBe('mud');
+    run(dry, 20, { right: true });
+    run(wet, 20, { right: true });
+    const ratio = (bomber(wet, 'p1').x - 5.5) / (bomber(dry, 'p1').x - 5.5);
+    expect(ratio).toBeCloseTo(MUD_SPEED_MULT, 1);
+
+    const state = playingMatch({ arena: 'swamp' }, { p1: [3, 5] });
+    bomber(state, 'p1').powers.bomb_kick = true;
+    const bomb = placeBomb(state, bomber(state, 'cpu1'), 4, 5);
+    run(state, 20, { right: true });
+    run(state, 30);
+    expect(bomb).toMatchObject({ tx: 5, ty: 5, motion: null });
+    expect(eventsOf(state, 'bomb_stopped')).toEqual([expect.objectContaining({ x: 5, y: 5 })]);
+  });
+
+  it('Castle Battlement: the pinwheel pads vault 3 tiles over the middle column and row', () => {
+    const state = playingMatch({ arena: 'castle' });
+    const landings = CATAPULT_PADS.map((pad) => {
+      const dir = catapultDir(pad.kind);
+      return dir && catapultLanding(state, pad.x, pad.y, dir);
+    });
+    expect(landings).toEqual([
+      { x: 8, y: 5, distance: 3 },
+      { x: 6, y: 7, distance: 3 },
+      { x: 3, y: 7, distance: 3 },
+      { x: 11, y: 5, distance: 3 },
+    ]);
+    const four = playingMatch({ arena: 'castle', layout: 'four_rooms' });
+    for (const pad of CATAPULT_PADS) expect(four.floors[idx(pad.x, pad.y)]).toBe(pad.kind);
+  });
+
+  it('Castle Battlement: a bomber flies over flames, untouchable, and lands 3 tiles on', () => {
+    const state = playingMatch({ arena: 'castle' }, { p1: [4, 5] });
+    const p1 = bomber(state, 'p1');
+    for (let i = 0; i < 60 && !p1.catapultFlight; i++) run(state, 1, { right: true });
+    expect(p1.catapultFlight).toMatchObject({ dir: 'right', distance: 3 });
+    burn(state, 6, 5);
+    burn(state, 7, 5);
+    run(state, ticks(0.5));
+    expect(p1.alive).toBe(true);
+    expect(p1.catapultFlight).toBeNull();
+    expect([p1.x, p1.y]).toEqual([8.5, 5.5]);
+    expect(eventsOf(state, 'catapult_landed')).toEqual([expect.objectContaining({ x: 8, y: 5 })]);
+  });
+
+  it('Castle Battlement: a blocked landing bounces one tile further', () => {
+    const state = playingMatch({ arena: 'castle' }, { p1: [4, 5] });
+    setTile(state, 8, 5, 'soft');
+    const p1 = bomber(state, 'p1');
+    for (let i = 0; i < 60 && !p1.catapultFlight; i++) run(state, 1, { right: true });
+    expect(p1.catapultFlight).toMatchObject({ distance: 4 });
+    // The landing tile fills up mid-flight: hop again on touchdown.
+    setTile(state, 9, 5, 'soft');
+    run(state, ticks(0.6));
+    expect(p1.catapultFlight).toBeNull();
+    expect([p1.x, p1.y]).toEqual([10.5, 5.5]);
+  });
+
+  it('Castle Battlement: kicked bombs ride the catapult too', () => {
+    const state = playingMatch({ arena: 'castle' }, { p1: [3, 5] });
+    bomber(state, 'p1').powers.bomb_kick = true;
+    const bomb = placeBomb(state, bomber(state, 'cpu1'), 4, 5);
+    run(state, 20, { right: true });
+    run(state, 40);
+    expect(eventsOf(state, 'catapult')).toEqual([expect.objectContaining({ entity: 'bomb', id: bomb?.id })]);
+    expect(bomb?.tx).toBeGreaterThanOrEqual(8);
+  });
+
+  it('Magma Volcano: grates glow for 1.2 s, then burn a range-1 cross for 0.5 s on a staggered rhythm', () => {
+    const state = playingMatch({ arena: 'volcano' }, { p1: [1, 1], cpu1: [13, 11] });
+    const [a] = state.vents;
+    expect(a).toEqual({ x: 3, y: 5, phaseOffset: 0 });
+    expect(ventTiming(a, 4.9).phase).toBe('idle');
+    expect(ventTiming(a, 5.1)).toMatchObject({ phase: 'telegraph' });
+    expect(ventTiming(a, 5.1).eta).toBeCloseTo(1.1);
+    expect(ventTiming(a, 6.3).phase).toBe('eruption');
+    expect(ventTiming(a, 6.8).phase).toBe('idle');
+    const center = state.vents.find((v) => v.x === 7 && v.y === 6);
+    expect(center && ventTiming(center, 0)).toMatchObject({ phase: 'idle', eta: 7.875 });
+    setTile(state, 3, 4, 'soft');
+
+    run(state, ticks(6.1));
+    expect(state.flames).toHaveLength(0);
+    run(state, ticks(0.15));
+    const burning = state.flames.map((f) => [f.x, f.y]).sort();
+    expect(burning).toEqual(
+      [
+        [2, 5],
+        [3, 5],
+        [3, 6],
+        [4, 5],
+        [11, 6],
+        [11, 7],
+        [11, 8],
+        [10, 7],
+        [12, 7],
+        [3, 4],
+      ].sort(),
+    );
+    expect(state.flames.every((f) => f.creditId === null && f.characterId === null)).toBe(true);
+    expect(state.crumbles).toEqual([expect.objectContaining({ x: 3, y: 4, creditId: null })]);
+    run(state, ticks(0.5));
+    expect(state.flames).toHaveLength(0);
+    expect(eventsOf(state, 'vent_erupted')).toHaveLength(2);
+  });
+
+  it('Magma Volcano: an eruption KOs bombers without crediting anyone', () => {
+    const state = playingMatch({ arena: 'volcano' }, { p1: [4, 5] });
+    run(state, ticks(6.3));
+    expect(bomber(state, 'p1').alive).toBe(false);
+    expect(eventsOf(state, 'bomber_ko')).toEqual([expect.objectContaining({ bomberId: 'p1', byId: null })]);
+  });
+
+  it('Magma Volcano: CPUs see a glowing grate as danger, and the sealed boss arena has none', () => {
+    const state = playingMatch({ arena: 'volcano' }, { cpu1: [4, 5] });
+    const cpu1 = bomber(state, 'cpu1');
+    state.roundElapsed = 3.9;
+    expect(computeDanger(state, cpu1, 1, false).start[idx(4, 5)]).toBe(Number.POSITIVE_INFINITY);
+    state.roundElapsed = 5.5;
+    const d = computeDanger(state, cpu1, 1, false);
+    expect(d.start[idx(4, 5)]).toBeCloseTo(0.7);
+    expect(d.end[idx(4, 5)]).toBeCloseTo(1.2);
+    for (let i = 0; i < ticks(1.5); i++) stepSimulation(state, { cpu1: cpuInput(state, 'cpu1') });
+    expect(cpu1.alive).toBe(true);
+    expect(buildArena('volcano', { rngState: 1 }, { sealed: true }).floors.includes('flame_vent')).toBe(
+      false,
+    );
+  });
+
+  it('Dark Cave: CPUs only see rivals nearby, in a light pool, or in an explosion flash', () => {
+    const state = playingMatch({ arena: 'cave' }, { cpu1: [1, 1], p1: [13, 11] });
+    const cpu1 = bomber(state, 'cpu1');
+    const p1 = bomber(state, 'p1');
+    expect(canSee(state, cpu1, p1)).toBe(false);
+    place(state, 'p1', 4, 2);
+    expect(canSee(state, cpu1, p1)).toBe(true);
+    place(state, 'p1', 10, 4);
+    expect(canSee(state, cpu1, p1)).toBe(true);
+    place(state, 'p1', 13, 11);
+    placeBomb(state, p1, 13, 11);
+    expect(canSee(state, cpu1, p1)).toBe(true);
+    state.bombs = [];
+    state.flashTimer = 0.1;
+    expect(canSee(state, cpu1, p1)).toBe(true);
+    state.flashTimer = 0;
+    expect(canSee(playingMatch({}, { cpu1: [1, 1], p1: [13, 11] }), cpu1, p1)).toBe(true);
+  });
+
+  it('Dark Cave: an explosion lights the cave for a moment', () => {
+    const state = playingMatch({ arena: 'cave' }, { p1: [5, 5] });
+    const bomb = placeBomb(state, bomber(state, 'p1'), 1, 1);
+    if (bomb) bomb.fuse = 0.01;
+    run(state, 2);
+    expect(state.flashTimer).toBeGreaterThan(0.2);
+    run(state, ticks(0.3));
+    expect(state.flashTimer).toBe(0);
   });
 });

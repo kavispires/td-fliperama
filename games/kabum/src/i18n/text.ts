@@ -67,6 +67,7 @@ const en = {
     modeUnlocked: (mode: string) => `${mode} is now open in free play!`,
     arenaUnlocked: (arena: string) => `New free-play arena: ${arena}`,
     boxesUnlocked: (arena: string) => `Boxes Only unlocked for ${arena}`,
+    fourRoomsUnlocked: (arena: string) => `Four Rooms unlocked for ${arena}`,
     complete: 'Campaign complete!',
     completeText:
       'Kafladidristemarmaris pops back into eight friends. Every bomber, arena and item is unlocked, plus Hard CPUs and Equal stats.',
@@ -183,7 +184,7 @@ const en = {
       'Last bomber standing takes a trophy. At 0:45 the arena starts closing in with pressure blocks. If you are blown up while two or more rivals are still in, the round ends right away and their order is decided by luck.',
     campaign: 'Campaign',
     campaignText:
-      'Sixteen stages against your friends, one new trick at a time. You play with standard stats and no perk; each friend you beat in stages 1–8 joins your crew for free play. Boxes Only stages have no pillars: everything breaks. The last stage hides a boss who warps around the board.',
+      'Twenty stages against your friends, one new trick at a time. You play with standard stats and no perk; each friend you beat in stages 1–8 joins your crew for free play. Boxes Only stages have no pillars: everything breaks. Four Rooms stages wall you into a corner room until you blast open a doorway. The last stage hides a boss who warps around the board.',
     coinRush: 'Coin Rush',
     coinRushText:
       'Break blocks and catch parachute drops for coins. Getting blown up drops 40% of your coins, then you respawn. Fever Time doubles the drops in the last 30 seconds.',
@@ -280,6 +281,7 @@ export const kabumText: Localized<KabumText> = {
       modeUnlocked: (mode) => `${mode} liberado no jogo livre!`,
       arenaUnlocked: (arena) => `Nova arena no jogo livre: ${arena}`,
       boxesUnlocked: (arena) => `Só Caixas liberado em ${arena}`,
+      fourRoomsUnlocked: (arena) => `Quatro Salas liberado em ${arena}`,
       complete: 'Campanha completa!',
       completeText:
         'Kafladidristemarmaris se desfaz em oito amigos. Todos os bombers, arenas e itens estão liberados, além da CPU Difícil e dos Atributos iguais.',
@@ -396,7 +398,7 @@ export const kabumText: Localized<KabumText> = {
         'Quem sobrar leva um troféu. Aos 0:45 a arena começa a fechar com blocos de pressão. Se você explodir com dois ou mais rivais ainda de pé, a rodada acaba na hora e a ordem deles é decidida na sorte.',
       campaign: 'Campanha',
       campaignText:
-        'Dezesseis fases contra seus amigos, um truque novo de cada vez. Você joga com atributos padrão e sem vantagem; cada amigo vencido nas fases 1–8 entra para a sua turma no jogo livre. Nas fases Só Caixas não há pilares: tudo quebra. A última fase esconde um chefe que se teleporta pelo tabuleiro.',
+        'Vinte fases contra seus amigos, um truque novo de cada vez. Você joga com atributos padrão e sem vantagem; cada amigo vencido nas fases 1–8 entra para a sua turma no jogo livre. Nas fases Só Caixas não há pilares: tudo quebra. Nas fases Quatro Salas você começa preso numa sala até explodir uma porta. A última fase esconde um chefe que se teleporta pelo tabuleiro.',
       coinRush: 'Corrida das Moedas',
       coinRushText:
         'Quebre blocos e pegue os paraquedas para juntar moedas. Explodir faz você soltar 40% das moedas e renascer. A Febre dobra as entregas nos últimos 30 segundos.',

@@ -1,4 +1,4 @@
-import type { Unlocks } from '../engine/campaign';
+import { arenaLayouts, type Unlocks } from '../engine/campaign';
 import type { FriendId, MatchConfig } from '../engine/types';
 import type { MatchSetup } from '../state/useSaveStore';
 
@@ -9,7 +9,7 @@ export function fitSetup(setup: MatchSetup, unlocks: Unlocks): MatchSetup {
     ...setup,
     mode: unlocks.modes.includes(setup.mode) ? setup.mode : (unlocks.modes[0] ?? 'battle'),
     arena,
-    layout: setup.layout === 'boxes' && unlocks.boxesArenas.includes(arena) ? 'boxes' : 'classic',
+    layout: arenaLayouts(unlocks, arena).includes(setup.layout) ? setup.layout : 'classic',
     cpuPicks: setup.cpuPicks.map((pick) => (pick && unlocks.characters.includes(pick) ? pick : null)),
     cpuDifficulty: setup.cpuDifficulty === 'hard' && !unlocks.hard ? 'normal' : setup.cpuDifficulty,
     equalStats: setup.equalStats && unlocks.equalStats,

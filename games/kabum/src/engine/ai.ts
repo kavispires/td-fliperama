@@ -13,25 +13,37 @@ import {
   AI_SAFETY_MARGIN,
   AI_STUCK_SEC,
   AI_TUNING,
+  AI_VENT_LOOKAHEAD_SEC,
+  CATAPULT_FLIGHT_SEC,
+  CAVE_BOMB_RADIUS,
+  CAVE_HUNT_MULT,
+  CAVE_LANTERN_RADIUS,
+  CAVE_SIGHT_TILES,
   CHAIN_DELAY,
   COLS,
   FIXED_DT,
   FLAME_SEC,
+  MUD_SPEED_MULT,
   ROWS,
   SUDDEN_DEATH_AT,
+  VENT_TELEGRAPH_SEC,
 } from './constants';
 import {
   bombAt,
   bomberAtTile,
   bomberTileX,
   bomberTileY,
+  catapultDir,
+  catapultLanding,
   DIR_VEC,
   DIRECTIONS,
+  floorAt,
   hasFlame,
   idx,
   idxX,
   idxY,
   inInterior,
+  isGrounded,
   isSolidKind,
   tileAt,
   warpPartner,
@@ -40,7 +52,7 @@ import {
 } from './grid';
 import { canDropBombs, effectiveFuse, effectiveRange, effectiveSpeed } from './powerups';
 import { random, randomInt } from './prng';
-import { bomberById, EMPTY_INPUT, specOf, upcomingPressureTiles } from './simulation';
+import { bomberById, EMPTY_INPUT, specOf, upcomingPressureTiles, ventTiming } from './simulation';
 import type {
   Bomb,
   Bomber,
@@ -79,7 +91,7 @@ interface Reach {
   /** Seconds until the bomber's center reaches the tile's center. */
   time: Float64Array;
   parent: Int16Array;
-  /** Warp pads the bomber would be teleported off: never a place to stop. */
+  /** Warp and catapult pads the bomber would be sent off: never a place to stop. */
   teleport: Uint8Array;
   /** Reached tiles in BFS order (non-decreasing time). */
   order: number[];
@@ -191,7 +203,17 @@ export function computeDanger(
     pressureLookahead &&
     state.mode === 'battle' &&
     state.timeRemaining < SUDDEN_DEATH_AT + AI_PRESSURE_LOOKAHEAD_SEC;
-  if (state.bombs.length === 0 && state.flames.length === 0 && extra.length === 0 && !pressure) return CALM;
+  const vents = state.vents.filter(
+    (v) => ventTiming(v, state.roundElapsed).eta <= VENT_TELEGRAPH_SEC + AI_VENT_LOOKAHEAD_SEC,
+  );
+  if (
+    state.bombs.length === 0 &&
+    state.flames.length === 0 &&
+    extra.length === 0 &&
+    !pressure &&
+    vents.length === 0
+  )
+    return CALM;
   const start = new Float64Array(TILE_COUNT).fill(Number.POSITIVE_INFINITY);
   const end = new Float64Array(TILE_COUNT).fill(Number.NEGATIVE_INFINITY);
   const add = (i: number, s: number, e: number) => {
@@ -240,6 +262,12 @@ export function computeDanger(
 
   for (const f of state.flames) add(idx(f.x, f.y), 0, f.timer);
 
+  // A glowing (or erupting, or soon-to-glow) grate is about to throw a range-1 cross of fire.
+  for (const v of vents) {
+    const { eta, end } = ventTiming(v, state.roundElapsed);
+    for (const t of blastTiles(state, idx(v.x, v.y), 1, false, NO_STOPPERS)) add(t, eta, end);
+  }
+
   if (pressure) {
     for (const p of upcomingPressureTiles(state, 24)) {
       if (p.eta > AI_PRESSURE_LOOKAHEAD_SEC) break;
@@ -278,6 +306,7 @@ function baseDanger(state: GameState, me: Bomber, tune: Tuning): DangerGrid {
 }
 
 const M = AI_SAFETY_MARGIN;
+const NO_STOPPERS: ReadonlySet<number> = new Set();
 /** Shared read-only grid for a board with nothing burning or about to. */
 const CALM: DangerGrid = {
   start: new Float64Array(TILE_COUNT).fill(Number.POSITIVE_INFINITY),
@@ -308,7 +337,16 @@ function passable(state: GameState, me: Bomber, i: number, avoidBad: boolean, bl
   return true;
 }
 
-/** Time-aware BFS: every tile the bomber can reach without touching a flame on the way. */
+/** Seconds to walk from the center of tile `a` to the center of its neighbour `b` (mud halves the pace). */
+function stepCost(state: GameState, a: number, b: number, stepSec: number): number {
+  const slow = (i: number) => (state.floors[i] === 'mud' ? 0.5 / MUD_SPEED_MULT : 0.5);
+  return stepSec * (slow(a) + slow(b));
+}
+
+/**
+ * Time-aware search: every tile the bomber can reach without touching a flame on the way. Tiles come out
+ * in order of arrival time (plain BFS when every step costs the same; mud makes it a Dijkstra).
+ */
 function explore(
   state: GameState,
   me: Bomber,
@@ -317,19 +355,35 @@ function explore(
   blocked?: ReadonlySet<number>,
 ): Reach {
   const stepSec = 1 / Math.max(0.5, effectiveSpeed(me));
+  const weighted = state.floors.includes('mud');
   const steps = new Int16Array(TILE_COUNT).fill(-1);
   const time = new Float64Array(TILE_COUNT);
   const parent = new Int16Array(TILE_COUNT).fill(-1);
   const teleport = new Uint8Array(TILE_COUNT);
+  const done = new Uint8Array(TILE_COUNT);
   const tx = bomberTileX(me);
   const ty = bomberTileY(me);
   const startTile = idx(tx, ty);
   const offset = Math.abs(me.x - (tx + 0.5)) + Math.abs(me.y - (ty + 0.5));
   steps[startTile] = 0;
-  time[startTile] = me.stunTimer + offset * stepSec;
-  const order = [startTile];
-  for (let q = 0; q < order.length; q++) {
-    const cur = order[q];
+  time[startTile] =
+    me.stunTimer + offset * stepSec * (state.floors[startTile] === 'mud' ? 1 / MUD_SPEED_MULT : 1);
+  const order: number[] = [];
+  const pending = [startTile];
+  const reach = (n: number, from: number, arrival: number) => {
+    steps[n] = steps[from] + (teleport[from] ? 0 : 1);
+    time[n] = arrival;
+    parent[n] = from;
+    pending.push(n);
+  };
+  while (pending.length > 0) {
+    let k = 0;
+    if (weighted) for (let j = 1; j < pending.length; j++) if (time[pending[j]] < time[pending[k]]) k = j;
+    const cur = pending[k];
+    pending.splice(k, 1);
+    if (done[cur]) continue;
+    done[cur] = 1;
+    order.push(cur);
     if (teleport[cur]) continue;
     const cx = idxX(cur);
     const cy = idxY(cur);
@@ -339,23 +393,26 @@ function explore(
       const ny = cy + dy;
       if (!inInterior(nx, ny)) continue;
       const n = idx(nx, ny);
-      if (steps[n] >= 0 || !passable(state, me, n, avoidBad, blocked)) continue;
-      const arrival = time[cur] + stepSec;
-      if (lethal(d, n, arrival - 0.5 * stepSec, arrival + 0.5 * stepSec)) continue;
-      steps[n] = steps[cur] + 1;
-      time[n] = arrival;
-      parent[n] = cur;
-      order.push(n);
+      if (done[n] || !passable(state, me, n, avoidBad, blocked)) continue;
+      const cost = weighted ? stepCost(state, cur, n, stepSec) : stepSec;
+      const arrival = time[cur] + cost;
+      if (steps[n] >= 0 && time[n] <= arrival) continue;
+      if (lethal(d, n, arrival - 0.5 * cost, arrival + 0.5 * cost)) continue;
+      reach(n, cur, arrival);
+      teleport[n] = 0;
+      // Warp pads and ready catapults send the bomber on: the pad itself is only a way through.
       const partner = warpPartner(state, nx, ny);
-      if (partner && me.warpCooldown <= arrival) {
-        teleport[n] = 1;
-        const p = idx(partner.x, partner.y);
-        if (steps[p] < 0 && !lethal(d, p, arrival, arrival + 0.5 * stepSec)) {
-          steps[p] = steps[n];
-          time[p] = arrival;
-          parent[p] = n;
-          order.push(p);
-        }
+      const pad = catapultDir(floorAt(state, nx, ny));
+      if ((!partner && !pad) || me.warpCooldown > arrival) continue;
+      teleport[n] = 1;
+      const out = partner ?? catapultLanding(state, nx, ny, pad as Direction);
+      const landed = arrival + (partner ? 0 : CATAPULT_FLIGHT_SEC);
+      const p = idx(out.x, out.y);
+      if (!done[p] && (steps[p] < 0 || time[p] > landed) && !lethal(d, p, landed, landed + 0.5 * stepSec)) {
+        steps[p] = steps[n];
+        time[p] = landed;
+        parent[p] = n;
+        pending.push(p);
       }
     }
   }
@@ -421,15 +478,21 @@ function planEscape(
 }
 
 /** Whether walking `path` from where the bomber stands avoids every flame and ends somewhere safe. */
-function pathStillSafe(me: Bomber, path: readonly number[], d: DangerGrid): boolean {
+function pathStillSafe(state: GameState, me: Bomber, path: readonly number[], d: DangerGrid): boolean {
   if (path.length === 0) return false;
   const stepSec = 1 / Math.max(0.5, effectiveSpeed(me));
   const first = path[0];
   const offset = Math.abs(me.x - (idxX(first) + 0.5)) + Math.abs(me.y - (idxY(first) + 0.5));
-  let t = me.stunTimer + offset * stepSec;
+  let t = me.stunTimer + offset * (state.floors[first] === 'mud' ? stepSec / MUD_SPEED_MULT : stepSec);
   for (let k = 0; k < path.length; k++) {
-    if (k > 0) t += stepSec;
-    if (lethal(d, path[k], t - 0.5 * stepSec, t + 0.5 * stepSec)) return false;
+    let cost = stepSec;
+    if (k > 0) {
+      const adjacent =
+        Math.abs(idxX(path[k]) - idxX(path[k - 1])) + Math.abs(idxY(path[k]) - idxY(path[k - 1])) === 1;
+      cost = adjacent ? stepCost(state, path[k - 1], path[k], stepSec) : CATAPULT_FLIGHT_SEC;
+      t += cost;
+    }
+    if (lethal(d, path[k], t - 0.5 * cost, t + 0.5 * cost)) return false;
   }
   return safeStay(d, path[path.length - 1], t);
 }
@@ -460,9 +523,42 @@ function buildContext(state: GameState, me: Bomber): Context {
   return { stoppers, targets, crumbling };
 }
 
+/** Rivals `me` knows about: everyone, except that in the Dark Cave a CPU only sees the lit ones. */
 function rivals(state: GameState, me: Bomber): Bomber[] {
-  return state.bombers.filter((o) => o.alive && o.id !== me.id);
+  return state.bombers.filter((o) => o.alive && o.id !== me.id && canSee(state, me, o));
 }
+
+const lanterns = (state: GameState) => {
+  const out: { x: number; y: number }[] = [];
+  state.floors.forEach((f, i) => {
+    if (f === 'lantern') out.push({ x: idxX(i) + 0.5, y: idxY(i) + 0.5 });
+  });
+  return out;
+};
+
+/**
+ * Dark Cave sight: a rival is visible within `CAVE_SIGHT_TILES` of `me`, inside a lantern's or a bomb's
+ * light pool, or while an explosion lights the cavern. Elsewhere everyone is always visible.
+ */
+export function canSee(state: GameState, me: Bomber, o: Bomber): boolean {
+  if (state.arena !== 'cave' || state.flashTimer > 0) return true;
+  const near = (x: number, y: number, r: number) => Math.hypot(o.x - x, o.y - y) <= r;
+  if (near(me.x, me.y, CAVE_SIGHT_TILES)) return true;
+  if (lanterns(state).some((l) => near(l.x, l.y, CAVE_LANTERN_RADIUS))) return true;
+  return state.bombs.some((b) => isGrounded(b) && near(b.x, b.y, CAVE_BOMB_RADIUS));
+}
+
+/** The difficulty's tuning, made warier in the dark. */
+function tuningFor(state: GameState, tier: CpuDifficulty): Tuning {
+  return state.arena === 'cave' ? CAVE_TUNING[tier] : AI_TUNING[tier];
+}
+
+const CAVE_TUNING = Object.fromEntries(
+  Object.entries(AI_TUNING).map(([tier, tune]) => [
+    tier,
+    { ...tune, huntWeight: tune.huntWeight * CAVE_HUNT_MULT },
+  ]),
+) as Record<CpuDifficulty, Tuning>;
 
 /** How worthwhile a bomb dropped on `tile` would be: soft blocks it breaks plus rivals in its cross. */
 function bombValue(
@@ -565,6 +661,17 @@ function chooseGoal(
 
   // Nothing to grab or blow up: close in on the nearest rival (or idle near home).
   const targets = rivals(state, me);
+  if (targets.length === 0 && state.arena === 'cave' && random(state) < Math.max(0.3, tune.huntWeight)) {
+    // Nobody in sight: drift toward the nearest lantern's light.
+    const lights = lanterns(state);
+    const gap = (i: number) =>
+      Math.min(...lights.map((l) => Math.abs(l.x - 0.5 - idxX(i)) + Math.abs(l.y - 0.5 - idxY(i))));
+    const target = safeTiles.reduce((a, b) =>
+      gap(b) + reach.steps[b] * 0.05 < gap(a) + reach.steps[a] * 0.05 ? b : a,
+    );
+    setGoal(brain, reach, target, 'wander');
+    return;
+  }
   if (targets.length === 0 || random(state) >= Math.max(0.3, tune.huntWeight)) {
     const near = safeTiles.filter((i) => reach.steps[i] <= 4);
     setGoal(brain, reach, near[randomInt(state, near.length)], 'wander');
@@ -643,7 +750,7 @@ function rivalInLine(
     const y = fromY + dy * k;
     if (tileAt(state, x, y) !== 'floor') return false;
     const o = bomberAtTile(state, x, y, me.id);
-    if (o) return true;
+    if (o && canSee(state, me, o)) return true;
   }
   return false;
 }
@@ -755,7 +862,9 @@ function steer(state: GameState, me: Bomber, cur: number, next: number, out: Inp
   const ny = idxY(next);
   if (Math.abs(nx - cx) + Math.abs(ny - cy) !== 1) {
     const partner = warpPartner(state, cx, cy);
-    if (partner && idx(partner.x, partner.y) === next) {
+    const pad = catapultDir(floorAt(state, cx, cy));
+    const landing = partner ?? (pad ? catapultLanding(state, cx, cy, pad) : null);
+    if (landing && idx(landing.x, landing.y) === next) {
       centerOn(me, cur, out);
       return true;
     }
@@ -789,7 +898,7 @@ export function cpuInput(state: GameState, id: BomberId, difficulty?: CpuDifficu
   const out: InputState = { ...EMPTY_INPUT };
   if (!me?.alive || state.phase !== 'playing') return out;
   const tier = difficulty ?? me.difficulty;
-  const tune = AI_TUNING[tier];
+  const tune = tuningFor(state, tier);
   let brain = state.brains[id];
   if (!brain) {
     brain = createBrain();
@@ -800,7 +909,7 @@ export function cpuInput(state: GameState, id: BomberId, difficulty?: CpuDifficu
     brain.avoidTimer -= FIXED_DT;
     if (brain.avoidTimer <= 0) brain.avoidTile = null;
   }
-  if (me.stunTimer > 0) return out;
+  if (me.stunTimer > 0 || me.catapultFlight) return out;
 
   const cur = idx(bomberTileX(me), bomberTileY(me));
   while (brain.path.length > 0 && brain.path[0] === cur) brain.path.shift();
@@ -830,7 +939,7 @@ export function cpuInput(state: GameState, id: BomberId, difficulty?: CpuDifficu
     const nextLethal = next !== undefined && lethal(d, next, 0, 1.5 * stepSec);
 
     if (inDanger) {
-      if (!pathStillSafe(me, brain.path, d)) {
+      if (!pathStillSafe(state, me, brain.path, d)) {
         const route = planEscape(state, me, d, tune, false);
         brain.path = route ?? [];
         brain.goal = 'escape';

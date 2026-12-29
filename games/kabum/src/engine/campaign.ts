@@ -1,5 +1,5 @@
 /**
- * Campaign data and unlock rules: 16 stages that introduce power-ups, friends and arenas one at a time,
+ * Campaign data and unlock rules: 20 stages that introduce power-ups, friends and arenas one at a time,
  * ending with the boss. Pure functions so the menus, the save store and tests share one source of truth.
  */
 import type { RosterMode } from '@shared/rosterMode';
@@ -51,18 +51,22 @@ export const STAGES: readonly StageDef[] = [
   stage(2, 'factory', 'classic', 'battle', 1, 'easy', ['full_fire', 'heart_armor']),
   stage(3, 'frost', 'classic', 'coin_rush', 1, 'easy', ['bomb_kick', 'slow_down']),
   stage(4, 'courtyard', 'boxes', 'battle', 1, 'easy', ['pierce_bomb']),
-  stage(5, 'courtyard', 'classic', 'battle', 2, 'easy', ['power_glove', 'bomb_pass']),
+  stage(5, 'swamp', 'classic', 'battle', 2, 'easy', ['power_glove', 'bomb_pass']),
   stage(6, 'factory', 'classic', 'coin_rush', 2, 'normal', ['boxing_glove']),
-  stage(7, 'factory', 'boxes', 'battle', 2, 'normal', ['wall_pass']),
-  stage(8, 'frost', 'classic', 'battle', 2, 'normal', ['remote_control', 'skull_curse'], 'gentle'),
-  stage(9, 'temple', 'classic', 'battle', 1, 'normal', ['line_bomb']),
-  stage(10, 'frost', 'boxes', 'coin_rush', 2, 'normal', ['invincible_vest']),
-  stage(11, 'courtyard', 'classic', 'coin_rush', 3, 'normal', [], 'all'),
-  stage(12, 'factory', 'classic', 'battle', 3, 'hard'),
-  stage(13, 'temple', 'boxes', 'battle', 2, 'hard'),
-  stage(14, 'frost', 'classic', 'battle', 3, 'hard'),
-  stage(15, 'temple', 'classic', 'battle', 3, 'hard'),
-  { ...stage(16, 'temple', 'classic', 'battle', 1, 'hard'), boss: true },
+  stage(7, 'courtyard', 'four_rooms', 'battle', 2, 'normal', ['wall_pass']),
+  stage(8, 'castle', 'classic', 'battle', 2, 'normal', ['remote_control']),
+  stage(9, 'frost', 'boxes', 'coin_rush', 2, 'normal', ['skull_curse'], 'gentle'),
+  stage(10, 'swamp', 'four_rooms', 'battle', 2, 'normal', ['line_bomb']),
+  stage(11, 'cave', 'classic', 'battle', 2, 'normal', ['invincible_vest']),
+  stage(12, 'factory', 'boxes', 'battle', 3, 'normal', [], 'all'),
+  stage(13, 'temple', 'classic', 'battle', 2, 'normal'),
+  stage(14, 'castle', 'four_rooms', 'coin_rush', 3, 'hard'),
+  stage(15, 'volcano', 'classic', 'battle', 3, 'hard'),
+  stage(16, 'cave', 'four_rooms', 'battle', 3, 'hard'),
+  stage(17, 'swamp', 'boxes', 'coin_rush', 3, 'hard'),
+  stage(18, 'volcano', 'four_rooms', 'battle', 3, 'hard'),
+  stage(19, 'temple', 'boxes', 'battle', 3, 'hard'),
+  { ...stage(20, 'temple', 'classic', 'battle', 1, 'hard'), boss: true },
 ];
 
 export const STAGE_COUNT = STAGES.length;
@@ -78,7 +82,7 @@ export function stageDef(id: number): StageDef {
 
 /**
  * Who a campaign recruits from. Classic: the 8 other friends join on stages 1–8 in a fixed order. Extended:
- * the 11 others join in a shuffled order on stage 1 plus 10 random stages among 2–15, fixed by `seed`.
+ * the 11 others join in a shuffled order on stage 1 plus 10 random stages among 2–19, fixed by `seed`.
  */
 export interface CampaignRoster {
   mode: RosterMode;
@@ -161,7 +165,7 @@ export function cursePool(id: number): CurseType[] {
   return [];
 }
 
-/** First stage in which an arena (either layout) appears; its gimmick gets an intro line there. */
+/** First stage in which an arena (any layout) appears; its gimmick gets an intro line there. */
 export function firstArenaStage(arena: ArenaTheme): number {
   return STAGES.find((s) => s.arena === arena && !s.boss)?.id ?? 0;
 }
@@ -223,6 +227,8 @@ export interface Unlocks {
   arenas: ArenaTheme[];
   /** Arenas whose Boxes Only layout can be picked. */
   boxesArenas: ArenaTheme[];
+  /** Arenas whose Four Rooms layout can be picked. */
+  fourRoomsArenas: ArenaTheme[];
   powerUps: PowerUpType[];
   curses: CurseType[];
   hard: boolean;
@@ -248,6 +254,7 @@ export function campaignUnlocks(
       modes: ['battle', 'coin_rush'],
       arenas: [...ARENA_IDS],
       boxesArenas: [...ARENA_IDS],
+      fourRoomsArenas: [...ARENA_IDS],
       powerUps: [...POWERUP_TYPES],
       curses: [...CURSE_TYPES],
       hard: true,
@@ -260,12 +267,16 @@ export function campaignUnlocks(
   if (cleared >= BATTLE_UNLOCK_STAGE) modes.push('battle');
   if (cleared >= COIN_RUSH_UNLOCK_STAGE) modes.push('coin_rush');
   const played = new Set<ArenaTheme>(['courtyard', ...playedArenas]);
-  const boxes = new Set(STAGES.filter((s) => s.id <= cleared && s.layout === 'boxes').map((s) => s.arena));
+  const layoutArenas = (layout: ArenaLayoutKind) => {
+    const won = new Set(STAGES.filter((s) => s.id <= cleared && s.layout === layout).map((s) => s.arena));
+    return ARENA_IDS.filter((id) => won.has(id));
+  };
   return {
     characters: ids.filter((id) => recruited.has(id)),
     modes,
     arenas: ARENA_IDS.filter((id) => played.has(id)),
-    boxesArenas: ARENA_IDS.filter((id) => boxes.has(id)),
+    boxesArenas: layoutArenas('boxes'),
+    fourRoomsArenas: layoutArenas('four_rooms'),
     powerUps: powerUpPool(cleared),
     curses: cursePool(cleared),
     hard: false,
@@ -274,12 +285,21 @@ export function campaignUnlocks(
   };
 }
 
+/** The layouts free play offers for `arena`: Classic, plus each one whose Campaign stage was cleared there. */
+export function arenaLayouts(unlocks: Unlocks, arena: ArenaTheme): ArenaLayoutKind[] {
+  const layouts: ArenaLayoutKind[] = ['classic'];
+  if (unlocks.boxesArenas.includes(arena)) layouts.push('boxes');
+  if (unlocks.fourRoomsArenas.includes(arena)) layouts.push('four_rooms');
+  return layouts;
+}
+
 /** What a result screen announces: everything in `after` that wasn't in `before`. */
 export interface NewUnlocks {
   characters: FriendId[];
   modes: GameMode[];
   arenas: ArenaTheme[];
   boxesArenas: ArenaTheme[];
+  fourRoomsArenas: ArenaTheme[];
   complete: boolean;
 }
 
@@ -290,6 +310,7 @@ export function newUnlocks(before: Unlocks, after: Unlocks): NewUnlocks {
     modes: fresh(before.modes, after.modes),
     arenas: after.modes.length ? fresh(before.modes.length ? before.arenas : [], after.arenas) : [],
     boxesArenas: fresh(before.boxesArenas, after.boxesArenas),
+    fourRoomsArenas: fresh(before.fourRoomsArenas, after.fourRoomsArenas),
     complete: after.complete && !before.complete,
   };
 }

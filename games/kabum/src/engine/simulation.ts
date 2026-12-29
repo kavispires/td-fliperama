@@ -1,4 +1,4 @@
-import { buildArena, CORNER_TILES, SPAWN_TILES, spiralOrder } from './arenas';
+import { buildArena, CORNER_TILES, SPAWN_TILES, spiralOrder, ventsFor } from './arenas';
 import { effectiveSpec } from './characters';
 import {
   ACTION_POSE_SEC,
@@ -16,6 +16,11 @@ import {
   BOUNCE_ARC_HEIGHT,
   BOUNCE_FLIGHT_SEC,
   BUMP_DISTANCE,
+  CATAPULT_ARC_HEIGHT,
+  CATAPULT_BOUNCE_SEC,
+  CATAPULT_DISTANCE,
+  CATAPULT_FLIGHT_SEC,
+  CAVE_FLASH_SEC,
   CHAIN_DELAY,
   COIN_BLOCK_DROP_CHANCE,
   COIN_DROP_SHARE,
@@ -37,6 +42,7 @@ import {
   KICK_SPEED,
   KO_SCATTER_MAX,
   MAX_BOUNCES,
+  MUD_SPEED_MULT,
   ORPHAN_REMOTE_FUSE,
   PARACHUTE_INTERVAL,
   PARACHUTE_TELEGRAPH_SEC,
@@ -54,6 +60,10 @@ import {
   THROW_FLIGHT_SEC,
   TIEBREAK_SECONDS,
   TIMER_EPSILON,
+  VENT_CYCLE_SEC,
+  VENT_ERUPTION_SEC,
+  VENT_IDLE_SEC,
+  VENT_TELEGRAPH_SEC,
   WARP_COOLDOWN_SEC,
 } from './constants';
 import {
@@ -61,6 +71,9 @@ import {
   bomberAtTile,
   bomberTileX,
   bomberTileY,
+  canLandOn,
+  catapultDir,
+  catapultLanding,
   conveyorDir,
   DIR_VEC,
   DIRECTIONS,
@@ -103,6 +116,7 @@ import type {
   CoinKind,
   Direction,
   FlamePart,
+  FlameVent,
   GameEvent,
   GameState,
   HudSnapshot,
@@ -174,6 +188,7 @@ function createBomber(state: GameState, id: BomberId, index: number): Bomber {
     warpArmed: true,
     iceDir: null,
     iceSpeed: 0,
+    catapultFlight: null,
     actionTimer: 0,
     carryingBombId: null,
     speed: spec.baseSpeed,
@@ -224,6 +239,8 @@ export function createMatch(config: MatchConfig): GameState {
     settleTimer: null,
     tiles: [],
     floors: [],
+    vents: [],
+    flashTimer: 0,
     crumbles: [],
     bombers: [],
     bombs: [],
@@ -232,7 +249,7 @@ export function createMatch(config: MatchConfig): GameState {
     coins: [],
     parachutes: [],
     parachuteTimer: PARACHUTE_INTERVAL,
-    suddenDeath: { active: false, order: spiralOrder(config.layout !== 'boxes'), index: 0, timer: 0 },
+    suddenDeath: { active: false, order: [], index: 0, timer: 0 },
     lastRound: null,
     koOrder: [],
     matchWinnerId: null,
@@ -252,6 +269,9 @@ function startRound(state: GameState): void {
   const layout = buildArena(state.arena, state, { layout: state.config.layout, sealed: state.config.boss });
   state.tiles = layout.tiles;
   state.floors = layout.floors;
+  state.vents = ventsFor(layout.floors, state.config.layout);
+  state.flashTimer = 0;
+  state.suddenDeath.order = spiralOrder(layout.tiles);
   state.crumbles = [];
   state.bombs = [];
   state.flames = [];
@@ -443,7 +463,8 @@ function directionOrder(b: Bomber, input: InputState): Direction[] {
 
 function stepBomberMovement(state: GameState, b: Bomber, input: InputState, dt: number): void {
   const dirs = b.stunTimer > 0 ? [] : directionOrder(b, input);
-  const dist = effectiveSpeed(b) * dt;
+  const mud = floorAt(state, bomberTileX(b), bomberTileY(b)) === 'mud';
+  const dist = effectiveSpeed(b) * (mud ? MUD_SPEED_MULT : 1) * dt;
   let movedDir: Direction | null = null;
   // On a diagonal, first try without pulling against the other held direction; if neither can move that
   // way (a corridor gap just overshot), fall back to the plain corner assist.
@@ -489,6 +510,67 @@ function stepBomberMovement(state: GameState, b: Bomber, input: InputState, dt: 
   if (belt) moveBomber(state, b, belt, CONVEYOR_SPEED * dt, false);
 
   stepWarp(state, b);
+  stepCatapultLaunch(state, b);
+}
+
+/** A bomber centered on a ready catapult pad is vaulted toward its landing tile. */
+function stepCatapultLaunch(state: GameState, b: Bomber): void {
+  const tx = bomberTileX(b);
+  const ty = bomberTileY(b);
+  const dir = catapultDir(floorAt(state, tx, ty));
+  if (!dir || b.warpCooldown > 0) return;
+  if (Math.abs(b.x - (tx + 0.5)) >= 0.2 || Math.abs(b.y - (ty + 0.5)) >= 0.2) return;
+  const landing = catapultLanding(state, tx, ty, dir);
+  b.catapultFlight = {
+    dir,
+    fromX: tx + 0.5,
+    fromY: ty + 0.5,
+    toX: landing.x + 0.5,
+    toY: landing.y + 0.5,
+    distance: landing.distance,
+    elapsed: 0,
+    duration: CATAPULT_FLIGHT_SEC,
+    bounces: 0,
+  };
+  b.x = tx + 0.5;
+  b.y = ty + 0.5;
+  b.iceSpeed = 0;
+  b.moving = false;
+  b.warpCooldown = WARP_COOLDOWN_SEC;
+  state.events.push({ type: 'catapult', entity: 'bomber', id: b.id, x: tx, y: ty, dir });
+}
+
+/** Moves an airborne bomber along its arc; on touchdown a blocked tile bounces it one tile further. */
+function stepCatapultFlight(state: GameState, b: Bomber, dt: number): void {
+  const f = b.catapultFlight;
+  if (!f) return;
+  f.elapsed += dt;
+  const p = Math.min(1, f.elapsed / f.duration);
+  const [dx, dy] = DIR_VEC[f.dir];
+  b.x = wrapX(f.fromX + dx * f.distance * p);
+  b.y = wrapY(f.fromY + dy * f.distance * p);
+  b.facing = f.dir;
+  if (p < 1) return;
+  const lx = Math.floor(f.toX);
+  const ly = Math.floor(f.toY);
+  b.x = f.toX;
+  b.y = f.toY;
+  if (!canLandOn(state, lx, ly) && f.bounces < 24) {
+    b.catapultFlight = {
+      ...f,
+      fromX: f.toX,
+      fromY: f.toY,
+      toX: wrapX(lx + dx) + 0.5,
+      toY: wrapY(ly + dy) + 0.5,
+      distance: 1,
+      elapsed: 0,
+      duration: CATAPULT_BOUNCE_SEC,
+      bounces: f.bounces + 1,
+    };
+    return;
+  }
+  b.catapultFlight = null;
+  state.events.push({ type: 'catapult_landed', bomberId: b.id, x: lx, y: ly });
 }
 
 function stepWarp(state: GameState, b: Bomber): void {
@@ -591,19 +673,20 @@ function launchBomb(
   fromY: number,
   dir: Direction,
   thrower: BomberId,
-  kind: 'throw' | 'punch' | 'bounce',
+  kind: 'throw' | 'punch' | 'bounce' | 'catapult',
   bounces: number,
 ): void {
   const bounce = kind === 'bounce';
+  const catapult = kind === 'catapult';
   bomb.motion = {
     type: 'flight',
     dir,
     fromX,
     fromY,
-    distance: bounce ? 1 : THROW_DISTANCE,
+    distance: bounce ? 1 : catapult ? CATAPULT_DISTANCE : THROW_DISTANCE,
     elapsed: 0,
-    duration: bounce ? BOUNCE_FLIGHT_SEC : THROW_FLIGHT_SEC,
-    arcHeight: bounce ? BOUNCE_ARC_HEIGHT : THROW_ARC_HEIGHT,
+    duration: bounce ? BOUNCE_FLIGHT_SEC : catapult ? CATAPULT_FLIGHT_SEC : THROW_FLIGHT_SEC,
+    arcHeight: bounce ? BOUNCE_ARC_HEIGHT : catapult ? CATAPULT_ARC_HEIGHT : THROW_ARC_HEIGHT,
     bounces,
     throwerId: thrower,
     kind,
@@ -775,6 +858,20 @@ function arriveSlide(state: GameState, bomb: Bomb): void {
     if (belt) m.dir = belt;
     else bomb.motion = null;
   }
+  const floor = floorAt(state, bomb.tx, bomb.ty);
+  if (floor === 'mud' && bomb.motion) {
+    if (m.source === 'kick') stopBomb(state, bomb);
+    else bomb.motion = null;
+  }
+  const pad = catapultDir(floor);
+  if (pad && bomb.motion && bomb.warpCooldown <= 0) {
+    const landing = catapultLanding(state, bomb.tx, bomb.ty, pad);
+    launchBomb(bomb, bomb.tx + 0.5, bomb.ty + 0.5, pad, m.kickerId ?? bomb.ownerId, 'catapult', 0);
+    if (bomb.motion?.type === 'flight') bomb.motion.distance = landing.distance;
+    bomb.warpCooldown = WARP_COOLDOWN_SEC;
+    state.events.push({ type: 'catapult', entity: 'bomb', id: bomb.id, x: bomb.tx, y: bomb.ty, dir: pad });
+    return;
+  }
   bomb.passingIds = state.bombers
     .filter(
       (o) => o.alive && (bomb.passingIds.includes(o.id) || overlapsTile(o, bomb.tx, bomb.ty, BOMBER_HALF)),
@@ -931,6 +1028,7 @@ function explode(state: GameState, bomb: Bomb): void {
       if (other) break;
     }
   }
+  state.flashTimer = CAVE_FLASH_SEC;
   state.events.push({
     type: 'bomb_exploded',
     bombId: bomb.id,
@@ -1019,7 +1117,7 @@ function stepCrumbles(state: GameState, dt: number): void {
     const i = idx(c.x, c.y);
     if (state.tiles[i] !== 'soft') continue;
     state.tiles[i] = 'floor';
-    const breaker = bomberById(state, c.creditId);
+    const breaker = c.creditId ? bomberById(state, c.creditId) : undefined;
     const bonus = breaker ? specOf(state, breaker).dropRateBonus : 0;
     if (random(state) < POWERUP_DROP_CHANCE + bonus)
       spawnPickup(state, rollPowerUp(state, state.config.powerUpPool), c.x, c.y);
@@ -1027,6 +1125,75 @@ function stepCrumbles(state: GameState, dt: number): void {
       spawnCoin(state, weightedPick(state, BLOCK_COIN_TABLE), c.x, c.y);
     }
   }
+}
+
+// --- Volcano vents -------------------------------------------------------------------------------------
+
+/**
+ * Where a vent is in its cycle `elapsed` seconds into the round: `idle` → `telegraph` (glowing) →
+ * `eruption`. `eta` is the time until the next (or current) eruption starts, `end` until it stops.
+ */
+export function ventTiming(
+  vent: FlameVent,
+  elapsed: number,
+): { phase: 'idle' | 'telegraph' | 'eruption'; t: number; eta: number; end: number } {
+  // Before its offset a vent is still in its first (longer) idle stretch.
+  const since = elapsed - vent.phaseOffset;
+  const t = since < 0 ? since : since % VENT_CYCLE_SEC;
+  const eruptAt = VENT_IDLE_SEC + VENT_TELEGRAPH_SEC;
+  const phase = t < VENT_IDLE_SEC ? 'idle' : t < eruptAt ? 'telegraph' : 'eruption';
+  const eta = phase === 'eruption' ? 0 : eruptAt - t;
+  const end = phase === 'eruption' ? VENT_CYCLE_SEC - t : eta + VENT_ERUPTION_SEC;
+  return { phase, t, eta, end };
+}
+
+/** How many eruptions a vent has started by `elapsed` seconds into the round. */
+function eruptionCount(vent: FlameVent, elapsed: number): number {
+  return Math.floor((elapsed - vent.phaseOffset - VENT_IDLE_SEC - VENT_TELEGRAPH_SEC) / VENT_CYCLE_SEC);
+}
+
+/** Starts each vent's eruption on time: a range-1 cross of ordinary flames that lasts the eruption. */
+function stepVents(state: GameState, dt: number): void {
+  for (const vent of state.vents) {
+    const count = eruptionCount(vent, state.roundElapsed);
+    if (count < 0 || count === eruptionCount(vent, state.roundElapsed - dt)) continue;
+    erupt(state, vent);
+  }
+}
+
+function erupt(state: GameState, vent: FlameVent): void {
+  const addFlame = (x: number, y: number, part: FlamePart, dir: Direction | null) => {
+    state.flames.push({
+      x,
+      y,
+      part,
+      dir,
+      timer: VENT_ERUPTION_SEC,
+      duration: VENT_ERUPTION_SEC,
+      creditId: null,
+      bombId: -1,
+      characterId: null,
+    });
+  };
+  // A pressure block dropped on the grate seals it.
+  if (tileAt(state, vent.x, vent.y) !== 'floor') return;
+  const cross: [number, number, FlamePart, Direction | null][] = [[vent.x, vent.y, 'center', null]];
+  for (const dir of DIRECTIONS) {
+    const [dx, dy] = DIR_VEC[dir];
+    cross.push([vent.x + dx, vent.y + dy, 'tip', dir]);
+  }
+  for (const [x, y, part, dir] of cross) {
+    const kind = tileAt(state, x, y);
+    if (isSolidKind(kind)) continue;
+    addFlame(x, y, part, dir);
+    if (kind === 'soft' && !state.crumbles.some((c) => c.x === x && c.y === y)) {
+      state.crumbles.push({ x, y, timer: CRUMBLE_SEC, creditId: null });
+      state.events.push({ type: 'block_destroyed', x, y });
+    }
+    const pickup = state.pickups.find((p) => p.x === x && p.y === y);
+    if (pickup) hitPickup(state, pickup.id);
+  }
+  state.events.push({ type: 'vent_erupted', x: vent.x, y: vent.y });
 }
 
 // --- Flames, damage and KOs ----------------------------------------------------------------------------
@@ -1043,17 +1210,17 @@ function applyFlames(state: GameState): void {
     const flame = flameAt(state, bomb.tx, bomb.ty);
     if (flame) {
       bomb.chainTimer = CHAIN_DELAY;
-      bomb.creditId = flame.creditId;
+      if (flame.creditId) bomb.creditId = flame.creditId;
     }
   }
   for (const b of state.bombers) {
-    if (!b.alive) continue;
+    if (!b.alive || b.catapultFlight) continue;
     const flame = flameAt(state, bomberTileX(b), bomberTileY(b));
     if (flame) hurtBomber(state, b, flame.creditId);
   }
 }
 
-function hurtBomber(state: GameState, b: Bomber, byId: BomberId): void {
+function hurtBomber(state: GameState, b: Bomber, byId: BomberId | null): void {
   if (b.vestTimer > 0 || b.invulnTimer > 0) return;
   if (b.powers.heart_armor) {
     revokePowerUp(b, 'heart_armor', specOf(state, b));
@@ -1082,6 +1249,7 @@ function knockOut(state: GameState, b: Bomber, byId: BomberId | null, cause: 'fl
   state.koOrder.push(b.id);
   b.curse = null;
   b.iceSpeed = 0;
+  b.catapultFlight = null;
   b.stunTimer = 0;
   b.vestTimer = 0;
   b.powers.invincible_vest = false;
@@ -1649,6 +1817,10 @@ function stepPlaying(state: GameState, inputs: BomberInputs, dt: number): void {
       continue;
     }
     stepBomberTimers(state, b, dt);
+    if (b.catapultFlight) {
+      stepCatapultFlight(state, b, dt);
+      continue;
+    }
     const frozen = isBoss(b) && stepBoss(state, b, dt);
     const input = frozen ? EMPTY_INPUT : (inputs[b.id] ?? EMPTY_INPUT);
     stepBomberActions(state, b, input);
@@ -1659,7 +1831,9 @@ function stepPlaying(state: GameState, inputs: BomberInputs, dt: number): void {
   stepCurseTransfers(state);
   stepBombs(state, dt);
   stepFlames(state, dt);
+  state.flashTimer = Math.max(0, state.flashTimer - dt);
   explodeDueBombs(state);
+  stepVents(state, dt);
   applyFlames(state);
   stepCrumbles(state, dt);
   stepCoins(state, dt);

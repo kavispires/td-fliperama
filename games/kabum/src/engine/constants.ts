@@ -111,6 +111,33 @@ export const ICE_DECEL = 4.5;
 /** Kicked bombs slide this much faster across ice. */
 export const ICE_KICK_MULT = 1.3;
 export const WARP_COOLDOWN_SEC = 0.8;
+/** Muddy Swamp: walking speed on mud. */
+export const MUD_SPEED_MULT = 0.55;
+/** Castle Battlement: catapult pads vault bombers and kicked bombs this many tiles… */
+export const CATAPULT_DISTANCE = 3;
+/** …in this long an arc (the pad then rests for `WARP_COOLDOWN_SEC` per entity). */
+export const CATAPULT_FLIGHT_SEC = 0.35;
+/** A blocked landing hops one tile further in this long. */
+export const CATAPULT_BOUNCE_SEC = 0.12;
+/** Peak height of a catapulted bomber, in tiles (cosmetic). */
+export const CATAPULT_ARC_HEIGHT = 1.1;
+/** Magma Volcano: each grate idles, glows (telegraph), then erupts; the whole cycle repeats. */
+export const VENT_IDLE_SEC = 5;
+export const VENT_TELEGRAPH_SEC = 1.2;
+export const VENT_ERUPTION_SEC = 0.5;
+export const VENT_CYCLE_SEC = VENT_IDLE_SEC + VENT_TELEGRAPH_SEC + VENT_ERUPTION_SEC;
+/** The second diagonal pair runs half a cycle behind the first; the center grate sits between them. */
+export const VENT_PAIR_OFFSET_SEC = 3.35;
+export const VENT_CENTER_OFFSET_SEC = 1.675;
+/** Dark Cave: an explosion lights the whole cavern for this long. */
+export const CAVE_FLASH_SEC = 0.25;
+/** A CPU sees rivals this close (tiles, center to center)… */
+export const CAVE_SIGHT_TILES = 4.5;
+/** …and anyone standing in a lantern's or a bomb's light pool (radius in tiles). */
+export const CAVE_LANTERN_RADIUS = 2.5;
+export const CAVE_BOMB_RADIUS = 1.75;
+/** CPUs hunt less eagerly in the dark. */
+export const CAVE_HUNT_MULT = 0.6;
 /** Boss arena: a sealed temple with fewer boxes. */
 export const BOSS_SOFT_BLOCK_DENSITY = 0.4;
 
@@ -226,5 +253,7 @@ export const AI_REMOTE_MAX_AGE = 2.2;
 export const AI_OWN_REMOTE_FUSE = 1.5;
 /** Hard CPUs dodge sudden-death pressure blocks landing within this many seconds. */
 export const AI_PRESSURE_LOOKAHEAD_SEC = 6;
+/** CPUs plan around a volcano vent this long before its grate starts glowing (they know the rhythm). */
+export const AI_VENT_LOOKAHEAD_SEC = 1;
 /** A CPU that hasn't moved along its path for this long drops it and rethinks. */
 export const AI_STUCK_SEC = 0.6;

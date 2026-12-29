@@ -9,7 +9,7 @@ import { SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/sound';
-import { musicRate, type TrackId } from './audio/soundtrack';
+import { ARENA_TRACKS, musicRate, type TrackId } from './audio/soundtrack';
 import {
   type CampaignRoster,
   campaignFighters,
@@ -140,7 +140,7 @@ function Kabum() {
       ? null
       : session.config.boss
         ? 'boss'
-        : session.config.arena;
+        : ARENA_TRACKS[session.config.arena];
   const fusionReveal = hud?.fusionReveal === true;
   useEffect(() => {
     sound.muted = save.muted;

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildArena, isSafeZone, SPAWN_TILES, spiralOrder } from './arenas';
+import { ARENA_IDS, buildArena, isSafeZone, SPAWN_TILES, spiralOrder } from './arenas';
 import {
+  arenaLayouts,
+  BOSS_STAGE,
   campaignFighters,
   campaignUnlocks,
   cursePool,
+  firstArenaStage,
   GENTLE_CURSES,
   newcomerStages,
   newUnlocks,
@@ -114,9 +117,10 @@ describe('stage power-up pool', () => {
   });
 
   it('skulls stick to the gentle curses until all of them are introduced', () => {
-    expect(cursePool(7)).toEqual([]);
-    expect(cursePool(8)).toEqual(GENTLE_CURSES);
-    expect(cursePool(11)).toHaveLength(8);
+    expect(cursePool(8)).toEqual([]);
+    expect(cursePool(9)).toEqual(GENTLE_CURSES);
+    expect(cursePool(11)).toEqual(GENTLE_CURSES);
+    expect(cursePool(12)).toHaveLength(8);
     const state = playingMatch({ cursePool: ['snail'] });
     const p1 = bomber(state, 'p1');
     for (let i = 0; i < 20; i++) {
@@ -156,7 +160,7 @@ describe('Boxes Only layout', () => {
   it('a boxes match uses that layout and its sudden death covers the former pillar spots', () => {
     const state = createMatch(testConfig({ layout: 'boxes' }));
     expect(state.tiles.includes('hard')).toBe(false);
-    expect(state.suddenDeath.order).toHaveLength(spiralOrder(false).length);
+    expect(state.suddenDeath.order).toHaveLength(spiralOrder(state.tiles).length);
     expect(state.suddenDeath.order).toContain(idx(2, 2));
     expect(isPillarCoord(2, 2)).toBe(true);
   });
@@ -164,10 +168,10 @@ describe('Boxes Only layout', () => {
 
 describe('boss', () => {
   const bossMatch = (at: Parameters<typeof playingMatch>[1] = {}) =>
-    playingMatch({ ...stageConfig(16, 'kavis', 'boss'), equalStats: false }, at);
+    playingMatch({ ...stageConfig(BOSS_STAGE, 'kavis', 'boss'), equalStats: false }, at);
 
   it('the last stage is a boss fight in a sealed temple', () => {
-    const state = createMatch(stageConfig(16, 'kavis', 'boss'));
+    const state = createMatch(stageConfig(BOSS_STAGE, 'kavis', 'boss'));
     const boss = bomber(state, 'cpu1');
     expect(boss.characterId).toBe('kafladidristemarmaris');
     expect(boss.hp).toBe(BOSS_HP);
@@ -179,7 +183,7 @@ describe('boss', () => {
   });
 
   it('opens with the friends fusing into the boss before Round 1, and only once', () => {
-    const state = createMatch(stageConfig(16, 'kavis', 'boss'));
+    const state = createMatch(stageConfig(BOSS_STAGE, 'kavis', 'boss'));
     expect(eventsOf(state, 'fusion_intro')).toHaveLength(1);
     expect(eventsOf(state, 'round_intro')).toHaveLength(0);
     expect(toHudSnapshot(state).fusionReveal).toBe(true);
@@ -226,7 +230,7 @@ describe('boss', () => {
   it('never picks a tile in a blast line or next to the player', () => {
     for (let seed = 0; seed < 40; seed++) {
       const state: GameState = playingMatch(
-        { ...stageConfig(16, 'kavis', seed), equalStats: false },
+        { ...stageConfig(BOSS_STAGE, 'kavis', seed), equalStats: false },
         {
           p1: [7, 5],
         },
@@ -275,14 +279,21 @@ describe('boss', () => {
 });
 
 describe('campaign progress', () => {
-  it('has 16 stages with a Boxes Only stage for every arena and the boss last', () => {
-    expect(STAGES).toHaveLength(16);
-    expect(
-      STAGES.filter((s) => s.layout === 'boxes')
+  it('has 20 stages: every arena debuts, all three layouts appear, and the boss is last', () => {
+    expect(STAGES).toHaveLength(20);
+    expect(BOSS_STAGE).toBe(20);
+    const arenasOf = (layout: string) =>
+      STAGES.filter((s) => s.layout === layout)
         .map((s) => s.arena)
-        .sort(),
-    ).toEqual(['courtyard', 'factory', 'frost', 'temple']);
-    expect(STAGES.at(-1)?.boss).toBe(true);
+        .sort();
+    expect(arenasOf('boxes')).toEqual(['courtyard', 'factory', 'frost', 'swamp', 'temple']);
+    expect(arenasOf('four_rooms')).toEqual(['castle', 'cave', 'courtyard', 'swamp', 'volcano']);
+    expect(new Set(STAGES.map((s) => s.arena))).toEqual(new Set(ARENA_IDS));
+    expect((['swamp', 'castle', 'cave', 'volcano'] as const).map((arena) => firstArenaStage(arena))).toEqual([
+      5, 8, 11, 15,
+    ]);
+    expect(STAGES.find((s) => s.layout === 'four_rooms')?.id).toBe(7);
+    expect(STAGES.at(-1)).toMatchObject({ id: 20, boss: true, arena: 'temple', layout: 'classic' });
   });
 
   it('stages 1–8 each introduce a new friend; later stages only use recruited friends', () => {
@@ -296,15 +307,15 @@ describe('campaign progress', () => {
       expect(rivals).toHaveLength(STAGES[id - 1].rivals);
       for (const r of rivals.slice(1)) expect(order.slice(0, id - 1)).toContain(r);
     }
-    for (let id = 9; id <= 15; id++) {
+    for (let id = 9; id <= 19; id++) {
       const rivals = stageRivals(id, 'drica', id);
       expect(new Set(rivals).size).toBe(rivals.length);
       for (const r of rivals) expect(order).toContain(r);
     }
-    expect(stageRivals(16, 'drica', 'x')).toEqual(['kafladidristemarmaris']);
+    expect(stageRivals(20, 'drica', 'x')).toEqual(['kafladidristemarmaris']);
   });
 
-  it('Extended Roster: 11 recruits spread randomly over the 15 regular stages, stage 1 always one', () => {
+  it('Extended Roster: 11 recruits spread randomly over the 19 regular stages, stage 1 always one', () => {
     const roster = { mode: 'extended', seed: 'abc' } as const;
     const order = rivalOrder('drica', roster);
     expect([...order].sort()).toEqual(ALL_CHARACTER_IDS.filter((id) => id !== 'drica').sort());
@@ -312,13 +323,13 @@ describe('campaign progress', () => {
     expect(stages).toHaveLength(11);
     expect(stages[0]).toBe(1);
     expect(new Set(stages).size).toBe(11);
-    expect(stages.every((id) => id >= 1 && id <= 15)).toBe(true);
+    expect(stages.every((id) => id >= 1 && id <= 19)).toBe(true);
     expect(newcomerStages('drica', roster)).toEqual(stages);
     const layouts = new Set(
       ['s1', 's2', 's3', 's4', 's5'].map((seed) => newcomerStages('drica', { ...roster, seed }).join()),
     );
     expect(layouts.size).toBeGreaterThan(1);
-    for (let id = 1; id <= 15; id++) {
+    for (let id = 1; id <= 19; id++) {
       const rivals = stageRivals(id, 'drica', id, roster);
       expect(rivals).toHaveLength(STAGES[id - 1].rivals);
       expect(new Set(rivals).size).toBe(rivals.length);
@@ -326,7 +337,7 @@ describe('campaign progress', () => {
       if (newcomer) expect(rivals[0]).toBe(newcomer);
       expect(rivals).not.toContain('drica');
     }
-    expect(recruitedFriends('drica', 15, roster)).toHaveLength(11);
+    expect(recruitedFriends('drica', 19, roster)).toHaveLength(11);
     expect(campaignUnlocks('drica', STAGE_COUNT, [], false, roster).characters).toEqual(ALL_CHARACTER_IDS);
     expect(campaignUnlocks('drica', STAGE_COUNT, []).characters).toEqual(CHARACTER_IDS);
   });
@@ -355,8 +366,23 @@ describe('campaign progress', () => {
       boxesArenas: ['courtyard'],
     });
 
+    const seven = campaignUnlocks('kavis', 7, ['courtyard', 'factory', 'frost', 'swamp']);
+    expect(seven.fourRoomsArenas).toEqual(['courtyard']);
+    expect(arenaLayouts(seven, 'courtyard')).toEqual(['classic', 'boxes', 'four_rooms']);
+    expect(arenaLayouts(seven, 'factory')).toEqual(['classic']);
+    expect(newUnlocks(four, seven).fourRoomsArenas).toEqual(['courtyard']);
+
+    const nineteen = campaignUnlocks('kavis', 19, [...ARENA_IDS]);
+    expect(nineteen.complete).toBe(false);
+    expect(nineteen.boxesArenas).toEqual(['courtyard', 'factory', 'frost', 'temple', 'swamp']);
+    expect(nineteen.fourRoomsArenas).toEqual(['courtyard', 'swamp', 'castle', 'cave', 'volcano']);
+
     const done = campaignUnlocks('kavis', STAGE_COUNT, []);
     expect(done).toMatchObject({ complete: true, hard: true, equalStats: true });
+    expect(done.arenas).toEqual([...ARENA_IDS]);
+    expect(done.arenas).toHaveLength(8);
+    for (const arena of ARENA_IDS)
+      expect(arenaLayouts(done, arena)).toEqual(['classic', 'boxes', 'four_rooms']);
     expect(done.characters).toEqual(CHARACTER_IDS);
     expect(campaignUnlocks('kavis', 0, [], true).complete).toBe(true);
   });
@@ -365,6 +391,8 @@ describe('campaign progress', () => {
     expect(stageStatus(1, 1)).toBe('cleared');
     expect(stageStatus(2, 1)).toBe('next');
     expect(stageStatus(3, 1)).toBe('locked');
-    expect(stageStatus(16, 1, true)).toBe('next');
+    expect(stageStatus(20, 1, true)).toBe('next');
+    expect(stageStatus(17, 16)).toBe('next');
+    expect(stageStatus(20, 16)).toBe('locked');
   });
 });

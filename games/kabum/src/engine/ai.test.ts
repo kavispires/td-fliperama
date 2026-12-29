@@ -12,7 +12,16 @@ function autoInputs(state: GameState): BomberInputs {
   return inputs;
 }
 
-type RoundStats = { ticks: number; winner: BomberId | null; earlySelfKo: boolean; ended: boolean };
+type RoundStats = {
+  ticks: number;
+  winner: BomberId | null;
+  earlySelfKo: boolean;
+  ended: boolean;
+  /** KOs by volcano vents (uncredited flames). */
+  ventKos: number;
+  /** Longest stretch any living bomber stayed on one tile before sudden death. */
+  longestStillSec: number;
+};
 
 /** Plays one full round with every bomber (including p1) driven by the AI. */
 function playRound(state: GameState, maxTicks = 60 * 200): RoundStats {
@@ -21,11 +30,23 @@ function playRound(state: GameState, maxTicks = 60 * 200): RoundStats {
   let earlySelfKo = false;
   let winner: BomberId | null = null;
   let ended = false;
+  let ventKos = 0;
+  let longestStill = 0;
+  const still = new Map<BomberId, { tile: number; ticks: number }>();
   while (ticks < maxTicks) {
     stepSimulation(state, autoInputs(state));
     ticks++;
+    for (const b of state.bombers) {
+      if (!b.alive || state.suddenDeath.active) continue;
+      const tile = Math.floor(b.x) * 100 + Math.floor(b.y);
+      const prev = still.get(b.id);
+      const run = prev?.tile === tile ? prev.ticks + 1 : 0;
+      still.set(b.id, { tile, ticks: run });
+      longestStill = Math.max(longestStill, run);
+    }
     for (const e of state.events) {
       if (e.type === 'bomber_ko' && e.byId === e.bomberId && state.roundElapsed < 4) earlySelfKo = true;
+      if (e.type === 'bomber_ko' && e.byId === null && e.cause === 'flame') ventKos++;
       if (e.type === 'round_end' && e.round === round) {
         ended = true;
         winner = e.winnerId;
@@ -34,7 +55,7 @@ function playRound(state: GameState, maxTicks = 60 * 200): RoundStats {
     state.events = [];
     if (ended) break;
   }
-  return { ticks, winner, earlySelfKo, ended };
+  return { ticks, winner, earlySelfKo, ended, ventKos, longestStillSec: longestStill / 60 };
 }
 
 function config(overrides: Partial<MatchConfig> = {}): MatchConfig {
@@ -114,6 +135,34 @@ describe('CPU soak', () => {
     }
     expect(earlySelfKos).toBe(0);
   }, 30_000);
+
+  it('finishes rounds normally on the new arenas and the Four Rooms layout', () => {
+    const setups: Partial<MatchConfig>[] = [
+      ...(['swamp', 'castle', 'cave', 'volcano'] as const).map((arena) => ({ arena })),
+      ...ARENA_IDS.map((arena) => ({ arena, layout: 'four_rooms' as const })),
+    ];
+    const difficulties: CpuDifficulty[] = ['easy', 'normal', 'hard'];
+    for (const setup of setups) {
+      let ventKos = 0;
+      for (let m = 0; m < 12; m++) {
+        const state = createMatch(
+          config({
+            ...setup,
+            seed: `arena-${setup.arena}-${setup.layout}-${m}`,
+            cpuDifficulty: difficulties[m % 3],
+          }),
+        );
+        state.bombers[0].difficulty = difficulties[m % 3];
+        const stats = playRound(state);
+        expect(stats.ended).toBe(true);
+        expect(stats.earlySelfKo).toBe(false);
+        // Nobody idles on one tile (stuck in mud, on a pad or in a pocket) before sudden death closes in.
+        expect(stats.longestStillSec).toBeLessThan(8);
+        ventKos += stats.ventKos;
+      }
+      expect(ventKos).toBeLessThanOrEqual(setup.arena === 'volcano' ? 2 : 0);
+    }
+  }, 60_000);
 
   it('Hard beats Easy over many rounds', () => {
     const wins = { hard: 0, easy: 0 };

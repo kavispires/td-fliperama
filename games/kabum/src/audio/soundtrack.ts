@@ -1,8 +1,8 @@
 import { loopScore, type Note, type Theme } from '@shared/music/score';
 import type { ArenaTheme, HudSnapshot } from '../engine/types';
 
-/** The title theme, one song per arena and the Campaign boss fight. */
-export type TrackId = 'menu' | ArenaTheme | 'boss';
+/** The title theme, one song per original arena and the Campaign boss fight. */
+export type TrackId = 'menu' | 'courtyard' | 'factory' | 'frost' | 'temple' | 'boss';
 
 /**
  * Original 16-bit party-game loops: a bouncy title march, a sunny courtyard romp, a driving neon factory
@@ -74,6 +74,18 @@ export const THEMES: Record<TrackId, Theme & { major: boolean }> = {
 };
 
 export const TRACK_IDS = Object.keys(THEMES) as TrackId[];
+
+/** The song each arena plays: the four later arenas borrow the closest-feeling original loop. */
+export const ARENA_TRACKS: Record<ArenaTheme, TrackId> = {
+  courtyard: 'courtyard',
+  factory: 'factory',
+  frost: 'frost',
+  temple: 'temple',
+  swamp: 'frost',
+  castle: 'courtyard',
+  cave: 'temple',
+  volcano: 'factory',
+};
 
 /** Sudden Death (HURRY UP!), Fever Time and the Coin Rush tiebreak speed the arena song up. */
 export const HURRY_RATE = 1.2;

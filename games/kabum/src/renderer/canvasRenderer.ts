@@ -5,14 +5,22 @@ import {
   BOARD_OFFSET_X,
   BOARD_OFFSET_Y,
   BOSS_WARP_TELEGRAPH_SEC,
+  CATAPULT_ARC_HEIGHT,
+  CATAPULT_DISTANCE,
+  CAVE_BOMB_RADIUS,
+  CAVE_FLASH_SEC,
+  CAVE_LANTERN_RADIUS,
+  CAVE_SIGHT_TILES,
   COLS,
   CRUMBLE_SEC,
   PARACHUTE_TELEGRAPH_SEC,
   ROUND_INTRO_SEC,
   ROWS,
   TILE_SIZE,
+  VENT_TELEGRAPH_SEC,
 } from '../engine/constants';
-import { conveyorDir } from '../engine/grid';
+import { catapultDir, conveyorDir } from '../engine/grid';
+import { upcomingPressureTiles, ventTiming } from '../engine/simulation';
 import type {
   Bomb,
   Bomber,
@@ -117,6 +125,7 @@ export class CanvasRenderer {
   private shake = 0;
   private time = 0;
   private lastPhase = '';
+  private darkness: HTMLCanvasElement | null = null;
   reducedMotion = false;
 
   constructor(
@@ -273,6 +282,7 @@ export class CanvasRenderer {
     this.drawBombers(ctx, state, alpha);
     this.drawParachutes(ctx, state);
     this.drawFx(ctx);
+    if (state.arena === 'cave') this.drawDarkness(ctx, state, alpha);
     ctx.restore();
 
     this.drawPanels(ctx, state, hud);
@@ -375,12 +385,60 @@ export class CanvasRenderer {
       const hash = (x * 73856093) ^ (y * 19349663);
       if (state.tiles[y * COLS + x] === 'floor' && Math.abs(hash) % 17 === 0) {
         if (state.arena === 'courtyard') this.tile(ctx, state, 'special_tile_1', x, y);
-        else if (state.arena === 'frost') this.tile(ctx, state, 'special_tile_2', x, y);
+        else if (state.arena === 'frost' || state.arena === 'swamp' || state.arena === 'cave') {
+          this.tile(ctx, state, 'special_tile_2', x, y);
+        }
       }
       return;
     }
-    if (floor === 'ice') {
+    if (floor === 'ice' || floor === 'mud') {
       this.tile(ctx, state, 'special_tile_1', x, y);
+      return;
+    }
+    if (floor === 'lantern') {
+      this.tile(ctx, state, 'special_tile_1', x, y);
+      const flicker = 0.5 + 0.25 * Math.sin(this.time * 7 + x) + 0.25 * Math.sin(this.time * 13 + y);
+      ctx.fillStyle = rgba('#fde68a', 0.12 + flicker * 0.12);
+      ctx.beginPath();
+      ctx.arc(p.x + 16, p.y + 16, 14 + flicker * 3, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    if (floor === 'flame_vent') {
+      const vent = state.vents.find((v) => v.x === x && v.y === y);
+      const timing = vent ? ventTiming(vent, state.roundElapsed) : null;
+      const hot = timing !== null && timing.phase !== 'idle';
+      this.tile(ctx, state, hot ? 'special_tile_2' : 'special_tile_1', x, y);
+      if (timing?.phase === 'telegraph') {
+        // The glow quickens and grows as the eruption nears.
+        const k = 1 - timing.eta / VENT_TELEGRAPH_SEC;
+        const pulse = 0.5 + 0.5 * Math.sin(this.time * (8 + k * 16));
+        ctx.fillStyle = rgba('#f97316', 0.15 + k * 0.25 + pulse * 0.15);
+        ctx.fillRect(p.x - TILE_SIZE, p.y, TILE_SIZE * 3, TILE_SIZE);
+        ctx.fillRect(p.x, p.y - TILE_SIZE, TILE_SIZE, TILE_SIZE * 3);
+        ctx.strokeStyle = rgba('#fde68a', 0.5 + pulse * 0.4);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(p.x + 1, p.y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+      }
+      return;
+    }
+    const pad = catapultDir(floor);
+    if (pad) {
+      const sprung = state.bombers.some(
+        (b) =>
+          b.catapultFlight &&
+          b.catapultFlight.bounces === 0 &&
+          b.catapultFlight.elapsed < 0.3 &&
+          Math.floor(b.catapultFlight.fromX) === x &&
+          Math.floor(b.catapultFlight.fromY) === y,
+      );
+      const sheet = this.bank.get({ kind: 'tiles', theme: state.arena }).canvas;
+      const { sx, sy } = cellOrigin('tiles', sprung ? 'special_tile_2' : 'special_tile_1');
+      ctx.save();
+      ctx.translate(p.x + 16, p.y + 16);
+      ctx.rotate(DIR_ANGLE[pad]);
+      ctx.drawImage(sheet, sx, sy, CELL, CELL, -16, -16, TILE_SIZE, TILE_SIZE);
+      ctx.restore();
       return;
     }
     if (floor === 'warp_a' || floor === 'warp_b') {
@@ -595,7 +653,22 @@ export class CanvasRenderer {
       const dx = b.x - b.prevX;
       const dy = b.y - b.prevY;
       const wrapped = Math.abs(dx) > 2 || Math.abs(dy) > 2;
-      const pos = wrapped ? toStage(b.x, b.y) : toStage(b.prevX + dx * alpha, b.prevY + dy * alpha);
+      let pos = wrapped ? toStage(b.x, b.y) : toStage(b.prevX + dx * alpha, b.prevY + dy * alpha);
+      const flight = b.catapultFlight;
+      if (flight) {
+        // Vaulting: lift the bomber along the arc and leave a shrinking shadow on the ground.
+        const k = Math.min(1, flight.elapsed / flight.duration);
+        const lift =
+          Math.sin(Math.PI * k) *
+          CATAPULT_ARC_HEIGHT *
+          TILE_SIZE *
+          Math.min(1, flight.distance / CATAPULT_DISTANCE);
+        ctx.fillStyle = rgba('#000000', 0.3 - (lift / TILE_SIZE) * 0.1);
+        ctx.beginPath();
+        ctx.ellipse(pos.x, pos.y + 11, 11 - lift / 8, 4 - lift / 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        pos = { x: pos.x, y: pos.y - lift };
+      }
       const color = CHARACTERS[b.characterId].color;
       const footY = pos.y + 12;
 
@@ -687,6 +760,83 @@ export class CanvasRenderer {
         ctx.lineWidth = 2;
         ctx.strokeText('COM', pos.x, headY - 6);
         ctx.fillText('COM', pos.x, headY - 6);
+      }
+    }
+  }
+
+  // --- Dark Cave ------------------------------------------------------------------------------------
+
+  /**
+   * The Dark Cave's gloom: a board-sized shade (lighter for a moment after each explosion) with light
+   * pools cut out around bombers, bombs, lanterns and flames. Sudden-death blocks and warnings stay on top.
+   */
+  private drawDarkness(ctx: Ctx2D, state: GameState, alpha: number): void {
+    const boardW = COLS * TILE_SIZE;
+    const boardH = ROWS * TILE_SIZE;
+    const res = 2;
+    if (!this.darkness) {
+      this.darkness = document.createElement('canvas');
+      this.darkness.width = boardW * res;
+      this.darkness.height = boardH * res;
+    }
+    const dark = this.darkness.getContext('2d');
+    if (!dark) return;
+    const flash = state.flashTimer / CAVE_FLASH_SEC;
+    dark.setTransform(res, 0, 0, res, 0, 0);
+    dark.globalCompositeOperation = 'source-over';
+    dark.clearRect(0, 0, boardW, boardH);
+    dark.fillStyle = rgba('#05060d', 0.8 - 0.6 * flash);
+    dark.fillRect(0, 0, boardW, boardH);
+    dark.globalCompositeOperation = 'destination-out';
+    const origin = toStage(0, 0);
+    const light = (tx: number, ty: number, radius: number, strength = 1) => {
+      const x = tx * TILE_SIZE;
+      const y = ty * TILE_SIZE;
+      const r = radius * TILE_SIZE;
+      const g = dark.createRadialGradient(x, y, r * 0.15, x, y, r);
+      g.addColorStop(0, rgba('#000000', strength));
+      g.addColorStop(0.6, rgba('#000000', strength * 0.7));
+      g.addColorStop(1, rgba('#000000', 0));
+      dark.fillStyle = g;
+      dark.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    for (const b of state.bombers) {
+      if (!b.alive) continue;
+      const dx = b.x - b.prevX;
+      const dy = b.y - b.prevY;
+      const wrapped = Math.abs(dx) > 2 || Math.abs(dy) > 2;
+      const x = wrapped ? b.x : b.prevX + dx * alpha;
+      const y = wrapped ? b.y : b.prevY + dy * alpha;
+      light(x, y, b.isHuman ? CAVE_SIGHT_TILES * 0.55 : 1.6);
+    }
+    for (const bomb of state.bombs) {
+      if (bomb.motion?.type === 'carried') continue;
+      // Lit fuses flicker faster as they burn down.
+      const left = Math.min(3, Math.max(0, bomb.fuse));
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * (6 + Math.max(0, 3 - left) * 8));
+      light(bomb.x, bomb.y, CAVE_BOMB_RADIUS * (0.85 + 0.15 * pulse));
+    }
+    state.floors.forEach((f, i) => {
+      if (f !== 'lantern') return;
+      const flicker = 0.95 + 0.05 * Math.sin(this.time * 9 + i);
+      light((i % COLS) + 0.5, Math.floor(i / COLS) + 0.5, CAVE_LANTERN_RADIUS * flicker);
+    });
+    for (const f of state.flames) light(f.x + 0.5, f.y + 0.5, 1.4);
+    ctx.drawImage(this.darkness, origin.x, origin.y, boardW, boardH);
+
+    // Sudden death reads through the dark: falling blocks and the next tiles in the spiral.
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (state.tiles[y * COLS + x] === 'pressure') this.tile(ctx, state, 'sudden_death_block', x, y);
+      }
+    }
+    if (state.suddenDeath.active) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 10);
+      for (const t of upcomingPressureTiles(state, 3)) {
+        const p = toStage(t.x, t.y);
+        ctx.strokeStyle = rgba('#f87171', 0.45 + pulse * 0.45);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x + 2, p.y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
       }
     }
   }

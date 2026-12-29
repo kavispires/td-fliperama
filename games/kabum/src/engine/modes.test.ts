@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { spiralOrder } from './arenas';
+import { buildArena, spiralOrder } from './arenas';
 import {
   FIXED_DT,
   PARACHUTE_INTERVAL,
@@ -153,7 +153,7 @@ describe('Battle sudden death', () => {
   });
 
   it('the spiral runs right, down, left, up, then the next ring, skipping pillars', () => {
-    const order = spiralOrder().map((i) => [idxX(i), idxY(i)]);
+    const order = spiralOrder(buildArena('courtyard', { rngState: 1 }).tiles).map((i) => [idxX(i), idxY(i)]);
     expect(order[12]).toEqual([13, 1]);
     expect(order[13]).toEqual([13, 2]);
     expect(order[22]).toEqual([13, 11]);
@@ -165,7 +165,7 @@ describe('Battle sudden death', () => {
   });
 
   it('the last bomber crushed wins; the spiral fills the whole board before time runs out', () => {
-    const order = spiralOrder();
+    const order = spiralOrder(buildArena('courtyard', { rngState: 1 }).tiles);
     const last = order[order.length - 1];
     const idle = playingMatch({ roundSeconds: 90 }, { p1: [idxX(last), idxY(last)] });
     for (let i = 0; i < ticks(90) && idle.phase === 'playing'; i++) run(idle, 1);

@@ -73,8 +73,9 @@ describe('campaignProgress', () => {
   });
 
   it('Kabum! counts Campaign stages cleared', () => {
-    expect(fraction(kabum({ campaign: { cleared: 4 } }))).toBeCloseTo(4 / 16);
-    expect(kabum({ campaign: { cleared: 16 } })?.complete).toBe(true);
+    expect(fraction(kabum({ campaign: { cleared: 4 } }))).toBeCloseTo(4 / 20);
+    expect(kabum({ campaign: { cleared: 16 } })?.complete).toBe(false);
+    expect(kabum({ campaign: { cleared: 20 } })?.complete).toBe(true);
   });
 
   it('Josistas counts distinct League stages and finishes on the Grand Final', () => {

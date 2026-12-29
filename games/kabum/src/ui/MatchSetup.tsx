@@ -4,10 +4,10 @@ import clsx from 'clsx';
 import { Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ARENA_IDS } from '../engine/arenas';
-import type { Unlocks } from '../engine/campaign';
+import { arenaLayouts, type Unlocks } from '../engine/campaign';
 import { CHARACTERS } from '../engine/characters';
 import type { FriendId, GameMode } from '../engine/types';
-import { arenaText, boxesText, modeText } from '../i18n/content';
+import { arenaText, layoutText, modeText } from '../i18n/content';
 import { kabumText } from '../i18n/text';
 import { formatClock } from '../renderer/layout';
 import type { MatchSetup as Setup } from '../state/useSaveStore';
@@ -74,6 +74,7 @@ export function MatchSetup({ setup, unlocks, human, onChange, onStart, onBack }:
     cpuPicks[index] = pick;
     set({ cpuPicks });
   };
+  const layouts = arenaLayouts(unlocks, setup.arena);
   return (
     <Screen className="justify-center gap-4">
       <h2 className="font-display text-3xl font-black text-accent-bright italic sm:text-4xl">{t.title}</h2>
@@ -114,7 +115,10 @@ export function MatchSetup({ setup, unlocks, human, onChange, onStart, onBack }:
                   autoFocus={setup.arena === id}
                   title={arena.summary}
                   onClick={() =>
-                    set({ arena: id, layout: unlocks.boxesArenas.includes(id) ? setup.layout : 'classic' })
+                    set({
+                      arena: id,
+                      layout: arenaLayouts(unlocks, id).includes(setup.layout) ? setup.layout : 'classic',
+                    })
                   }
                   className={clsx(
                     'flex items-center gap-2 rounded-xl border-2 p-1.5 text-left focus-visible:outline-2 focus-visible:outline-accent-bright',
@@ -137,15 +141,14 @@ export function MatchSetup({ setup, unlocks, human, onChange, onStart, onBack }:
             })}
           </div>
           <p className="mt-1.5 text-xs text-white/65">{arenaText(setup.arena, language).summary}</p>
-          {unlocks.boxesArenas.includes(setup.arena) && (
+          {layouts.length > 1 && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span className="text-xs tracking-widest text-white/60 uppercase">{t.layout}</span>
               <div className="min-w-56 flex-1">
                 <Choice
-                  options={[
-                    ['classic', t.classic],
-                    ['boxes', boxesText(language).name],
-                  ]}
+                  options={layouts.map(
+                    (layout) => [layout, layoutText(layout, language)?.name ?? t.classic] as const,
+                  )}
                   value={setup.layout}
                   onChange={(layout) => set({ layout })}
                 />

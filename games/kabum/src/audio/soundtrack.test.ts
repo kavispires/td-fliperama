@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { ARENA_IDS } from '../engine/arenas';
 import type { HudSnapshot } from '../engine/types';
 import { encodeMidi, renderTrack } from './music';
-import { HURRY_RATE, musicRate, scoreFor, THEMES, TRACK_IDS } from './soundtrack';
+import { ARENA_TRACKS, HURRY_RATE, musicRate, scoreFor, THEMES, TRACK_IDS } from './soundtrack';
 
 describe('Kabum! soundtrack', () => {
-  it('has a title song and a distinct song for every arena', () => {
-    expect(TRACK_IDS).toEqual(expect.arrayContaining(['menu', ...ARENA_IDS]));
+  it('has a title song, distinct songs, and a song for every arena', () => {
+    expect(TRACK_IDS).toContain('menu');
+    for (const id of ARENA_IDS) expect(TRACK_IDS).toContain(ARENA_TRACKS[id]);
     const melodies = TRACK_IDS.map((id) => {
       const score = scoreFor(id);
       expect(score.every((note) => note.beat >= 0 && note.beat + note.duration <= LOOP_BEATS)).toBe(true);

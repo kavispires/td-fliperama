@@ -104,7 +104,7 @@ describe('campaign progress', () => {
     localStorage.setItem(key, JSON.stringify({ state, version: 1 }));
 
   it('shows a progress bar only for games with progress, and a check once beaten', () => {
-    persist('kabum:v1', { campaign: { cleared: 4 } });
+    persist('kabum:v1', { campaign: { cleared: 5 } });
     persist('metralhadores:v1', { save: { clearedStages: [8] } });
     render(<Hub />);
     const bars = screen.getAllByRole('progressbar');
@@ -119,7 +119,7 @@ describe('campaign progress', () => {
   it('refreshes when the player comes back from a game', () => {
     render(<Hub />);
     expect(screen.queryByRole('progressbar')).toBeNull();
-    persist('kabum:v1', { campaign: { cleared: 8 } });
+    persist('kabum:v1', { campaign: { cleared: 10 } });
     act(() => {
       window.dispatchEvent(new Event('pageshow'));
     });

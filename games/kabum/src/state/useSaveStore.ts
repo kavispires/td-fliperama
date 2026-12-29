@@ -13,7 +13,7 @@ export const STORAGE_KEY = 'kabum:v1';
 export interface MatchSetup {
   mode: GameMode;
   arena: ArenaTheme;
-  /** Boxes Only once that arena's boxes stage is cleared. */
+  /** Boxes Only / Four Rooms once that arena's stage with the layout is cleared. */
   layout: ArenaLayoutKind;
   cpuCount: 1 | 2 | 3;
   cpuPicks: (FriendId | null)[];
@@ -36,7 +36,7 @@ export interface CampaignSave {
   playerId: FriendId | null;
   /** Who the player last chose to fight as from stage 2 on; null means the starting character. */
   fighter: FriendId | null;
-  /** Stages cleared in a row (0–16); the boss is the last. */
+  /** Stages cleared in a row (0–20); the boss is the last. */
   cleared: number;
   /** Arenas started in the Campaign (free play offers them). */
   playedArenas: ArenaTheme[];
@@ -134,7 +134,7 @@ export function sanitizeSetup(raw: unknown): MatchSetup {
   return {
     mode: oneOf(saved.mode, ['battle', 'coin_rush'] as const, DEFAULT_SETUP.mode),
     arena: oneOf(saved.arena, ARENA_IDS, DEFAULT_SETUP.arena),
-    layout: oneOf(saved.layout, ['classic', 'boxes'] as const, DEFAULT_SETUP.layout),
+    layout: oneOf(saved.layout, ['classic', 'boxes', 'four_rooms'] as const, DEFAULT_SETUP.layout),
     cpuCount: oneOf(saved.cpuCount, [1, 2, 3] as const, DEFAULT_SETUP.cpuCount),
     cpuPicks: [0, 1, 2].map((index) => oneOf(picks[index], CHARACTER_IDS, null)),
     cpuDifficulty: oneOf(

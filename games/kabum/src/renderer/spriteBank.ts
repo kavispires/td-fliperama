@@ -94,6 +94,8 @@ export function mockSheet(key: SheetKey, flameColor?: string): HTMLCanvasElement
 }
 
 /** Custom flame art is recoloured with a soft tint on the 9 flame cells so every bomber's blast reads. */
+const VENT_FLAME_COLOR = '#ff5a1f';
+
 function tintFlames(source: HTMLCanvasElement, color: string): HTMLCanvasElement {
   const c = makeCanvas(source.width, source.height);
   const ctx = c.getContext('2d');
@@ -112,7 +114,7 @@ function tintFlames(source: HTMLCanvasElement, color: string): HTMLCanvasElement
 
 export class SpriteBank {
   private sheets = new Map<string, LoadedSheet>();
-  private flames = new Map<CharacterId, HTMLCanvasElement>();
+  private flames = new Map<CharacterId | 'vent', HTMLCanvasElement>();
   private loading = new Set<string>();
   private listeners = new Set<() => void>();
   /** Bumps whenever a custom sheet finishes loading. */
@@ -140,14 +142,15 @@ export class SpriteBank {
     return sheet;
   }
 
-  /** The FX sheet with flames in a character's colour. */
-  flameSheet(characterId: CharacterId): HTMLCanvasElement {
+  /** The FX sheet with flames in a character's colour (`null`: a volcano vent's lava orange). */
+  flameSheet(characterId: CharacterId | null): HTMLCanvasElement {
     const base = this.get({ kind: 'flames_fx' });
-    let sheet = this.flames.get(characterId);
+    const key = characterId ?? 'vent';
+    let sheet = this.flames.get(key);
     if (!sheet) {
-      const color = CHARACTERS[characterId].color;
+      const color = characterId ? CHARACTERS[characterId].color : VENT_FLAME_COLOR;
       sheet = base.custom ? tintFlames(base.canvas, color) : mockSheet({ kind: 'flames_fx' }, color);
-      this.flames.set(characterId, sheet);
+      this.flames.set(key, sheet);
     }
     return sheet;
   }

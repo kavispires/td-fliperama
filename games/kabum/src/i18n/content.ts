@@ -2,7 +2,14 @@ import type { Language } from '@shared/i18n';
 import { ARENAS } from '../engine/arenas';
 import { CHARACTERS } from '../engine/characters';
 import { CURSES, POWERUPS } from '../engine/powerups';
-import type { ArenaTheme, CharacterId, CurseType, GameMode, PowerUpType } from '../engine/types';
+import type {
+  ArenaLayoutKind,
+  ArenaTheme,
+  CharacterId,
+  CurseType,
+  GameMode,
+  PowerUpType,
+} from '../engine/types';
 
 /**
  * Portuguese tables for Kabum! content. English lives in the engine data (`powerups.ts`,
@@ -138,6 +145,22 @@ const ARENAS_PT: Record<ArenaTheme, NamedText> = {
     name: 'Templo dos Portais',
     summary: 'Portais pareados teletransportam jogadores e bombas chutadas (recarga de 0,8 s).',
   },
+  swamp: {
+    name: 'Pântano Lamacento',
+    summary: 'A lama grudenta deixa os jogadores com quase metade da velocidade e para bombas chutadas.',
+  },
+  castle: {
+    name: 'Muralha do Castelo',
+    summary: 'Catapultas lançam jogadores e bombas chutadas 3 casas por cima de muros e caixas.',
+  },
+  cave: {
+    name: 'Caverna Escura',
+    summary: 'Só jogadores, bombas, lanternas e explosões iluminam o escuro. As CPUs também enxergam menos.',
+  },
+  volcano: {
+    name: 'Vulcão de Magma',
+    summary: 'Grelhas brilham e depois soltam uma pequena cruz de fogo a cada poucos segundos.',
+  },
 };
 
 const MODES: Record<Language, Record<GameMode, NamedText>> = {
@@ -191,10 +214,35 @@ export function boxesText(language: Language): NamedText {
   return BOXES[language];
 }
 
+/** The Four Rooms layout: a cross-shaped wall splits the board into four rooms joined by doorways. */
+const FOUR_ROOMS: Record<Language, NamedText> = {
+  en: {
+    name: 'Four Rooms',
+    summary: 'A cross of walls splits the arena into four rooms joined by doorways. Break through to meet!',
+  },
+  pt: {
+    name: 'Quatro Salas',
+    summary:
+      'Uma cruz de muros divide a arena em quatro salas ligadas por portas. Abra caminho para se encontrar!',
+  },
+};
+
+export function fourRoomsText(language: Language): NamedText {
+  return FOUR_ROOMS[language];
+}
+
+/** A non-classic layout's name and summary, or null for Classic. */
+export function layoutText(layout: ArenaLayoutKind, language: Language): NamedText | null {
+  if (layout === 'boxes') return BOXES[language];
+  if (layout === 'four_rooms') return FOUR_ROOMS[language];
+  return null;
+}
+
 /** Arena name with the layout suffix, e.g. "Classic Courtyard · Boxes Only". */
-export function arenaLabel(id: ArenaTheme, boxes: boolean, language: Language): string {
+export function arenaLabel(id: ArenaTheme, layout: ArenaLayoutKind, language: Language): string {
   const name = arenaText(id, language).name;
-  return boxes ? `${name} · ${BOXES[language].name}` : name;
+  const suffix = layoutText(layout, language);
+  return suffix ? `${name} · ${suffix.name}` : name;
 }
 
 export function modeText(mode: GameMode, language: Language): NamedText {
