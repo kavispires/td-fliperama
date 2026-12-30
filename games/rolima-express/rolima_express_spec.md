@@ -1,203 +1,232 @@
-# Rolimã Express — Full Game Specification
+# Rolimã Express — 21-Ride Expansion Specification
 
 > **As built (source of truth where it differs from the spec below):**
 >
-> - **Hidden for now:** registered in `src/games.ts` with `hidden: true` (no minor-version bump until it reaches the hub). Hub progress is ready: `src/progress.ts` reports rides cleared / 12.
-> - **4:3 stage:** gameplay runs at a **480×360** logical resolution (not 960×540). Every distance, speed and gravity constant is scaled ×0.5 so arcs feel the same relative to the screen: `GRAVITY = 790`, `JUMP_VELOCITY = -310`, `BOUNCE_VELOCITY = -280`, `MAX_FALL_SPEED = 460`, Glamour magnet `+17 px`. Times (coyote, buffer, boosts, flames, chase) are unchanged. See `src/engine/constants.ts`.
-> - **Pass 1 + 2 built:** headless engine (`src/engine/`), save store, hub progress, Canvas renderer (`src/renderer/`, cached parallax layers per park), Web Audio SFX + 5 `Theme` songs (`src/audio/`, `yarn midi:rolima-express`), EN/PT-BR i18n and all menus (`src/ui/`).
-> - **Flow:** "Who are you?" → Title → Pair select → Park Map → ride → Results. Endless goes Title → Pair select → run → Endless results. Pair select also has the **Golden Car** skin toggle (locked until 32 stamps, stored as a save preference) and the **Pure Skins** (`equalStats`) toggle.
-> - **Controls:** keys ←/→ or A/D lean, Space/W/↑ jump (hold = higher), S/↓ drop from a rail, Shift/C/E swap seats, Esc/P pause, M mute. Pad: stick/D-pad lean, A jump, B/D-pad ↓ drop, X swap, Start pause, View mute. Touch: hold anywhere to jump, Drop + Swap buttons bottom-left, pause/mute top-right. Pause freezes everything.
-> - **Unlocks:** the debug-only **Unlock All (Test)** checkbox on the Park Map (`unlockAll` in this game's save). There's no cross-game party mode (`unlockAllPartyMode` is Metralhadores-only), so it isn't read.
-> - **Demo never saves:** a Demo run (random open ride, random pair) is never recorded; it returns to the title 3 s after finishing or on any input.
-> - **Roster changes:** when the extended roster setting changes, `resetForRoster` drops the profile and pair picks that left the roster (progress is kept).
-> - **Art:** riders are drawn procedurally (3 frames: riding / hands-up / scared). Optional sprite sheets dropped in `assets/riders/<id>.png` replace them (see `assets/riders/README.md`). Painted in-world labels (PHOTO, FINISH, meters) stay in English.
-> - **Extras:** a **Demo** autopilot (`src/engine/autopilot.ts`, visible information only) and the debug **SKIP** auto-win (`cheatWin(state)`, false in Endless) follow the house rules.
-> - **Endless Coaster:** streams seeded chunks (no `chase`/`race`/`dark`), speed ramps with distance, one crash or pit ends the run; it records best distance (1 m = 16 px) and coins.
-> - **Rules decided while building:** a race has 3 rival pairs (Top 3 of 4 clears, 1st = Gold Trophy); being caught by the chase villain, a pit, or a hit with one rider left all respawn at the checkpoint (or the start) with both riders back; hitting a closed gate costs a hit and smashes it open; bounce pads (`bounce_chain`) re-center the car's speed; lean only changes speed on rails, not mid-air.
-> - **Tuning as built:** every ride is balanced to exactly 170 coins (top of the 140–175 band); rival pairs ride at ×1.02 / ×1.08 / ×1.14 of the ride speed; mastery stamps (coins, letters, golden mug) are kept even on a run that doesn't clear (e.g. 4th place in a race).
+> - **Hidden for now:** registered in `src/games.ts` with `hidden: true` (no minor-version bump until it reaches the hub). Hub progress reports rides cleared / **21** (`src/progress.ts` → `PROGRESS_RIDE_IDS`, kept equal to `LEVEL_IDS` by a test).
+> - **4:3 stage:** gameplay runs at a **480×360** logical resolution (not 960×540). Every distance, speed and gravity constant — including this expansion's px values (`CAMERA_LEAD_X = 150`, enemy wake-up margin `+20 px`, magnet `+70 px`, toss/tumble/hop velocities, cannon powers, updraft lift) — is scaled ×0.5 so arcs feel the same relative to the screen: `GRAVITY = 790`, `JUMP_VELOCITY = -310`, `BOUNCE_VELOCITY = -280`, `MAX_FALL_SPEED = 460`, Glamour magnet `+17 px`. Times (coyote, buffers, power durations, flames, chase, beat clock) are unchanged. See `src/engine/constants.ts`.
+> - **Flow, controls, unlocks, Demo, roster, art:** unchanged from the 12-ride build: "Who are you?" → Title → Pair select → Park Map → ride → Results; keys ←/→ lean, Space/W/↑ jump (hold = higher / high bounce / updraft glide; a press fires a rotating cannon), S/↓ drop, Shift/C/E swap, Esc/P pause, M mute (pad and touch equivalents); debug **Unlock All (Test)** on the Park Map; Demo runs never save; the Demo autopilot (`src/engine/autopilot.ts`, visible information only) clears all 21 rides; `cheatWin(state)` is the SKIP auto-win (false in Endless). Riders are procedural (optional sprite sheets in `assets/riders/`).
+> - **21-ride expansion — engine pass:** `src/engine/` implements §2–§6: 7 parks (`jungle`/`canyon`/`volcano` added with `ruins`/`mesa`/`lava` motifs and `bamboo`/`iron` track styles), one `gimmick` + `powerUps` per `LevelSpec`, 21 rides in spec order (ids: `timber_drop`, `twin_rails`, `gate_crasher`, `canopy_bounce`, `blast_off_vines`, `jungle_derby`, `blackout_express`, `clocktower_swing`, `ghost_train`, `crumble_bridge`, `dynamite_run`, `rush_hour`, `glacier_glide`, `avalanche_drop`, `frostbite_derby`, `sky_hangar`, `eruption_line`, `piston_works`, `flaviane_express`, `disco_flip`, `boss_bombardment`). Each ride stocks 145–170 coins, exactly one T-A-R-D-E set, 1 golden mug and 2 Buddy Barrels.
+> - **21-ride expansion — presentation pass:** `src/renderer/backdrops.ts` draws cached jungle (canopy, sunbeams, temple ruins, vines), canyon (mesas, dusty sky, cacti, windmill/water tower) and Magma Foundry (lava falls, crucibles, smoke, molten floor) layers; bamboo/iron trestles, crumble planks (shake before dropping), beat rails (solid pink/cyan, dotted ghosts that brighten on beat 4), twin/secret/switch lanes and pistons live in `gameRenderer.ts`. `src/renderer/setPieces.ts` holds walls, cannons (with aim preview), pendulum arcs, updrafts, switches, Kafla's blimp, reticles, crates, snowball, the new pickups and the power auras (glitter sparkle, magnet field, nitro flames, slow-mo tint, balloon). `src/renderer/enemies.ts` draws placeholder critters (round stompable tops, colour per kind, spiky clearly spiked, tumble-off flip on defeat) and swaps in drop-in sprites from `assets/enemies/<kind>.png` (see its README; preloaded in `main.tsx`). Beat flash and flare respect pause and reduced motion. Every new event has an SFX (stomp pitch rises per combo step); jungle/canyon/foundry have original themes. HUD shows the power timer, a 4-dot beat indicator and the stomp combo; the Park Map is 7 rows × 3 with a park-exclusive badge and X/84 stamps; How to Play lists critters and power barrels.
+> - **Saves:** same key `rolima-express:v1`. The merge keeps per-ride records only for ids that still exist (`timber_drop`, `gate_crasher`, `ghost_train`, `sky_hangar`, `flaviane_express`); records of removed rides are dropped. `bestRank` is clamped to 1–6. Golden Car at **56 / 84** stamps.
+> - **Enemies are generic** (no character names): `cruiser`, `spring_cruiser`, `drifter`, `tosser` (stompable) and `spiky` (not stompable). They wait parked until they scroll within view + 20 px, then move forward slower than the car, auto-hop gaps, ride the Twin Rails top lane (dropping to the ground at a missing plank). Stomps are forgiving (falling or near the apex, top half), Jump held = ×1.15 bounce, released = ×0.85, spring cruisers ×1.3. Mid-air chains pop 2 → 3 → 5 → 8 coins (reset when the wheels touch a rail); every stomp starts the front role's stomp burst (Turbo 0.70 s, Heavy 0.85 s); Glamour gets +30 px reach on popped coins (they expire after 2.5 s). Defeated enemies tumble off for 1.6 s. A respawn restores every enemy parked past the checkpoint.
+> - **Derby:** 6 carts — you + 5 rival pairs (rival speeds ×1.00–×1.15); Top 3 clears, 1st = Gold Trophy. Classic roster has only 7 friends left after your pair, so some rival faces repeat. Rivals can't be roof-stomped during a cannon flight.
+> - **Power barrels:** `glitter_mug` 5 s (invincible; smashes enemies, crates, walls, barrels), `magnet` 5 s (+70 px coin reach), `nitro` 3 s (×1.55 speed; smashes glass and barricades), `slow_mo` 3.5 s (world ×0.65, car included; the timer runs in real time), `balloon` 4 s (gravity ×0.55, fall speed ×0.5). One at a time; a respawn clears it.
+> - **Set pieces as built:** Twin Rails (Drop buffered 0.10 s, snaps down at 200 px/s; barricades, missing planks, secret third rail with the golden mug); Barrel Cannons (`auto` fires after 0.3 s; `rotate` swings until a Jump press and fires itself after 4 s so it can never trap the car); Flare barrels light dark rides for 4 s; pendulums; crumbling trestles (flat pieces drop 0.45 s after touch, restored on respawn); TNT plungers blast their boulder wall (hitting an un-blasted boulder costs a hit but breaks it, so nothing soft-locks); updrafts (hold Jump to rise, release to dive); the Rolling Snowball (ride speed ×1.0, rubber-banded ≤ 170 px behind; catching you costs a hit and shoves it back); ↗/↘ switch arrows toggle a junction onto a fast (×1.25) ice rail; pistons are bobbing rails; glass barriers break free while boosting/nitro/glitter, otherwise hit; beat-flip rails (0.5 s beats, 4-beat bars, pink solid on even bars, cyan on odd; `beat` events every beat); the Kafla air raid (reticles every 1.6 s, 1.2 s warning, crates stompable/dodgeable/glitter-smashable). Non-glass walls use the `barricadeSmash` event.
+> - **Endless Coaster:** shuffles all 7 parks (seeded), switches park every 5 chunks (never repeating a park back-to-back), uses each park's chunk pool (all gimmicks), sprinkles power barrels after 60 m, ramps speed; one crash or pit ends the run; best distance (1 m = 16 px) and coins.
+> - **Rules kept from the 12-ride build:** being caught by the chase villain, a pit, or a hit with one rider left respawn at the checkpoint (or the start) with both riders back; hitting a closed gate costs a hit and smashes it open; bounce pads re-center the car's speed; lean only changes speed on rails; mastery stamps are kept even on a run that doesn't clear.
 
-> **How to use this file:** Drop this file into your repository under `games/rolima-express/rolima_express_spec.md`. It defines **Cabinet #9** for _TD Fliperama_ (completing a clean $3 \times 3$ hub grid): a fast, rollercoaster-themed side-scrolling runner inspired by _Donkey Kong Country 2 & 3_'s rail levels. Built with an expandable _Kabum!_-style architecture (**4 reusable park settings $\times$ 8 composable gimmicks $\times$ 12 named chunk recipes**), **whole-cart jumps**, **2-seat buddy pairs** with 4 swappable roles, and the **4-stamp ride card** (including the 5 collectible **`T-A-R-D-E`** letters). Feed the **Phased Copilot Prompts** in Section 8 to GitHub Copilot one phase at a time.
+> **How to use this file:** Drop this file into your repository under `games/rolima-express/rolima_express_spec.md`. It expands **Rolimã Express** from the initial 12-ride prototype into the full **21-ride, 7-setting park** ($7 \times 3$: Intro, Twist, Finale). Every setting owns **one exclusive mechanic**, every ride has **one unmistakable headline identity** (*"ah, this is the \__\_ level!"*), and chaotic mashups are saved strictly for **Endless Coaster** mode. Feed the **Phased Copilot Prompts** in Section 8 to GitHub Copilot one phase at a time.
 
 ---
 
-## 1. Overview & Key Design Decisions
+## 1. Overview & Core Design Rules
 
 - **Title:** **`Rolimã Express`** _(same in EN and PT-BR)_
-- **Theme:** A giant, slightly unhinged Brazilian amusement park (_Parque TD_) combining wooden and steel rollercoasters with DIY _rolimã_ ball-bearing wheels throwing sparks down the tracks. _(Rollercoaster theme rather than mine carts.)_
-- **Whole-Cart Jumps Only:** Unlike _DKC1_'s _Mine Cart Madness_, the **entire coaster car jumps** with both riders seated inside (matching _DKC2_ and _DKC3_). This keeps muscle memory consistent across all 12 rides, plays cleanly with ceiling rails and derby stomps, and dramatically reduces art scope.
-- **Expandable _Kabum!_-Style Architecture:** Separate visual settings (`themes.ts`), composable mechanics (`GimmickId`), and reusable track chunks (`trackBuilder.ts`). Adding a new ride later only requires appending one declarative `LevelSpec` entry in `levels.ts`.
-- **Finish-Line Progression + Optional Mastery:** Crossing the finish arch is the **only** mandatory requirement to unlock the next ride. Collecting **100 coins**, all **5 `T-A-R-D-E` letters**, and the **Golden Flaviane Mug** are optional mastery stamps so a missed jump early on never ruins a run.
-- **All 3 Input Methods from Day One:** Full **keyboard**, **Xbox controller**, and **phone/touch** support wired through `@shared/controls`, `@shared/gamepad`, and `@shared/useGamepadMenu`.
-- **Procedural First:** Render parallax backdrops, trestle beams, coaster cars, hazards, and seated rider portraits procedurally on Canvas 2D so the full game is playable before drawing custom sprite sheets.
+- **Theme:** _Parque TD_ — a giant Brazilian amusement park combining wooden, steel, bamboo, icy, iron, and neon rollercoasters with DIY _rolimã_ ball-bearing wheels throwing sparks down the tracks.
+- **1 Level = 1 Signature Identity:** Replace multi-gimmick soup with a single primary `gimmick: GimmickId` per ride, paced in the classic 4-beat arc: **safe intro $\to$ wrinkle $\to$ high-speed test $\to$ big finish**.
+- **Whole-Cart Jumps Only:** The entire coaster car jumps with both riders seated inside (matching _DKC2_ and _DKC3_). No detached jump-out mechanics.
+- **2-Seat Buddy Pairs & 12 Characters:** Mix-and-match **Driver (front)** + **Co-Pilot (back)** from the 12 friends (9 classic + **Alessia**, **Liana**, and **Mateus** via `tdfliperama:extended-roster`), grouped into **4 swappable front-seat roles** (`acrobat`, `turbo`, `heavy`, `glamour`) plus an **`equalStats` (Pure Skins)** toggle.
+- **4-Stamp Ride Card ($84$ Total Stamps):**
+  - **Ride Clear _(Required)_:** Cross the finish arch (Top 3 on Derby races; 1st place upgrades to a Gold Trophy).
+  - **100 Coins:** Collect $\ge 100$ coins out of the $140\text{--}175$ stocked on each ride. Hitting 100 mid-run restores your lost buddy (or grants a 1-hit spark shield if both riders are seated).
+  - **`T-A-R-D-E`:** Collect all 5 floating letters in one run.
+  - **Golden Mug:** Find the 1 hidden **Golden Flaviane Mug** on a sneaky secret branch.
+  - **Golden Coaster Car Unlock:** Unlocked at **$56 / 84$ total stamps** (preserving the two-thirds milestone).
+- **Fair Checkpoints:** Halfway ride-photo checkpoint arch saves a `CheckpointSnapshot` so respawning in a pit never lets you farm post-checkpoint coins, letters, or stomps.
 
 ---
 
-## 2. 2-Seat Pairs & The 12 Characters
+## 2. The 7 Park Settings (4 Existing + 3 New)
 
-Players pick any **Driver (front)** + **Co-Pilot (back)** pair from the 12 unlocked friends (with a **Random Pair** button).
+The Park Map displays **7 horizontal rows of 3 ride cards**. Each setting owns **one exclusive mechanic** that never appears in the other 6 zones.
 
-- **Extended Roster Support:** Read `tdfliperama:extended-roster` via `shared/rosterMode.ts`. Classic mode includes 9 friends; Extended mode adds **Alessia**, **Liana**, and **Mateus**. Because every role still has 2–3 friends in Classic mode, the roster toggle stays balanced.
-- **Built-In Buddy System ($2\text{ HP}$):** Clipping a hazard pops the front rider out in a cartoon parachute while the back rider takes over. Smash a **Buddy Barrel** (or hit **100 coins** mid-run) to bring your partner back. If both riders are already seated, hitting 100 coins grants a **1-hit spark shield**.
-- **Art Shortcut:** Because everyone stays seated inside a shared coaster car, each friend only needs a compact upper-body sprite with **3 frames** (_riding, hands-up airtime, scared/hit_).
-- **Golden Coaster Car Unlock:** Earning **$32 / 48$ total stamps** unlocks a shiny **Golden Coaster Car** skin.
-
-### 4 Swappable Front-Seat Roles + `equalStats` Toggle
-
-Only the **front-seat rider's** role perk is active. Pressing **Swap** mid-ride makes the two friends hop seats, turning tagging into a quick tactical move. Include a **Pure Skins (`equalStats`)** toggle (just like _Kabum!_) so players can disable all perks for fair time trials.
-
-| Role        | Active Front-Seat Perk                                                              | Best For                                   | Trio _(Classic + Extended)_ |
-| :---------- | :---------------------------------------------------------------------------------- | :----------------------------------------- | :-------------------------- |
-| **Acrobat** | $+7\%$ jump peak, $+14\%$ enemy/rival bounce height                                 | High `T-A-R-D-E` arcs & ceiling rail flips | Bia, AStephanie, _Alessia_  |
-| **Turbo**   | $+10\%$ lean-boost speed, longer stomp speed burst ($0.70\text{ s}$)                | Derby races & phantom chases               | Kavis, Didigo, Drica        |
-| **Heavy**   | Smashes small stray rolling barrels safely, strongest stomp burst ($0.85\text{ s}$) | Crowded tracks & derby chaos               | Marcelo, Maris, _Mateus_    |
-| **Glamour** | Wider coin/letter/barrel magnet ($+34\text{ px}$), $+0.04\text{ s}$ coyote time     | First clears & 100-coin runs               | Flaviane, Mariana, _Liana_  |
+|  \#   | Setting (EN / PT-BR)                       | `ThemeId`                | Track Style & Motif | Palette                              | Exclusive Mechanic                                               |
+| :---: | :----------------------------------------- | :----------------------- | :------------------ | :----------------------------------- | :--------------------------------------------------------------- |
+| **1** | **Sunny Boardwalk** / _Calçadão do Parque_ | `boardwalk` _(existing)_ | `wood` / `ferris`   | Sky blue, warm wood, yellow glow     | **`✔`/`✖` Switch Gates**                                         |
+| **2** | **Canopy Jungle** / _Selva das Copas_      | `jungle` _(new)_         | `bamboo` / `ruins`  | Emerald, sunbeam gold, temple ruins  | **Barrel Cannons** _(auto & rotating)_                           |
+| **3** | **Spooky Midway** / _Feira Sombria_        | `midway` _(existing)_    | `steel` / `spooky`  | Purple dusk, orange glow, spires     | **Phantom Chase** _(`+`/`−` time barrels)_                       |
+| **4** | **Sunset Canyon** / _Cânion Rolimã_        | `canyon` _(new)_         | `iron` / `mesa`     | Terracotta, dusty amber, rusted iron | **TNT Plungers** _(blast rock walls)_                            |
+| **5** | **Alpine Thrill** / _Pico Gelado_          | `alpine` _(existing)_    | `ice` / `peaks`     | Navy, icy cyan, drifting snow        | **Updraft Wind Columns** _(hold Jump to glide)_                  |
+| **6** | **Magma Foundry** / _Vulcão em Chamas_     | `volcano` _(new)_        | `iron` / `lava`     | Charcoal, molten crimson, heavy iron | **Inverted Ceiling Rails** _(upside-down latch)_                 |
+| **7** | **Neon Mega-Park** / _Mega-Parque Neon_    | `neon_park` _(existing)_ | `neon` / `skyline`  | Black, hot pink, gold, neon skyline  | **Beat-Flip Rails** _(Pink $\leftrightarrow$ Cyan 4-beat pulse)_ |
 
 ---
 
-## 3. Whole-Cart Physics & Ride Feel
+Shared staples—the **4 forward-moving stompable enemies** and **5 bonus power barrels**—appear lightly across the park without stealing any zone's exclusive hook.
 
-Model every track as a **piecewise spline / segment list** (`flat`, `hill`, `ramp`, `gap`, `boost`) paired with optional auxiliary rails (`upper`, `ceiling`). No external physics engine is needed—sample `groundY(x)` directly and tilt the car using $\operatorname{atan2}(dy, dx)$.
+### Zone 1: Sunny Boardwalk _(Exclusive: `✔`/`✖` Switch Gates)_
 
-- **Jump & Gravity:** `GRAVITY = 1580`, `JUMP_VELOCITY = -620`, `JUMP_CUT_MULT = 0.52` (variable jump height on early release), `BOUNCE_VELOCITY = -560`, `MAX_FALL_SPEED = 920`.
-- **Arcade Forgiveness:** `COYOTE_SEC = 0.10`, `JUMP_BUFFER_SEC = 0.12`.
-- **Speed & Leaning:** Brake (`0.80×`), Lean Boost (`1.20×`), Boost Pad (`1.48×` for `1.10 s`).
-- **Ceiling & Upper Rails:** Jumping into an overhead `ceiling` rail latches the car upside-down; pressing **Drop** (`S`/`↓` or `B`) releases it back to the ground (with a brief ignore timer so it does not re-attach immediately). Elevated `upper` rails act as one-way platforms (press **Drop** to fall through).
+1. **Timber Drop** / _Queda de Madeira_ — **Classic Warm-Up:** Rolling wooden hills, gentle gaps, and your first slow _Rail Cruisers_ to jump on.
+2. **Twin Rails** / _Trilho Duplo_ — **Parallel Tracks:** Two continuous waving tracks stacked vertically; hop up and drop down all ride to dodge barricades, missing planks, and cruisers.
+3. **Gate Crasher** / _Portões do Terror_ — **`✔`/`✖` Gates:** Full switch-gate run with green check barrels opening doors, decoy red `✖` barrels, and _Barrel Tossers_ cruising ahead.
 
-### Rollercoaster Juice & Checkpoints
+### Zone 2: Canopy Jungle _(Exclusive: Barrel Cannons)_
 
-- **Lift-Hill Start:** Open every ride with a $1.05\text{ s}$ _clack-clack-clack_ ratchet as the car crests the starting hill and drops into gameplay.
-- **Halfway Ride-Photo Checkpoint:** Passing the checkpoint arch triggers a brief white camera flash and saves a **`CheckpointSnapshot`** (`coins`, `letters`, `golden`, `coinBonusClaimed`, `gateStates`).
-- **Fair Respawns (No Farming):** Falling into a pit resets you at the checkpoint immediately with zero menu lag—keeping everything collected _before_ the arch and resetting only items _after_ it so players cannot farm coins or letters.
-- **Sparks & Reactions:** Emit _rolimã_ wheel sparks along rails, throw both riders' hands up during big jumps/drops, and show deep vertical trestle support beams scrolling beneath the spline.
+4. **Canopy Bounce** / _Quique na Selva_ — **Bouncy Enemies:** Jungle gaps linked by chaining stomps across _Spring Cruisers_ and _Pacing Drifters_ for high arcs.
+5. **Blast-Off Vines** / _Canhões da Mata_ — **Barrel Cannons:** Chasms connected by auto-fire and rotating tap-to-aim **Barrel Cannons** blasting through coin rings.
+6. **Jungle Derby** / _Corrida na Selva_ — **First Rival Race:** 6-cart dash against friend pairs; stomp rivals for speed bursts, with optional high-line Barrel Cannon shortcuts.
 
----
+### Zone 3: Spooky Midway _(Exclusive: Phantom Chase)_
 
-## 4. Goals & The 4-Stamp Ride Card
+7. **Blackout Express** / _Expresso no Escuro_ — **Dark + Flashbulbs:** Dim indoor ride lit by your headlight cone and **Flare Barrels** that flash the whole tunnel bright for $4\text{ s}$.
+8. **Clocktower Swing** / _Pêndulo Maluco_ — **Swinging Pendulums:** Giant carnival hammers and pirate ships sweep across the rail; lean **Brake / Boost** to slip past cleanly.
+9. **Ghost Train** / _Trem Fantasma_ — **Yvolanda Chase:** Outrun Yvolanda's phantom on a countdown by grabbing `+` barrels and dodging `−` barrels.
 
-Every coaster displays a 4-stamp amusement-park card on the Park Map ($12 \times 4 = 48$ total stamps).
+### Zone 4: Sunset Canyon _(Exclusive: TNT Plungers)_
 
-| Stamp                       | Requirement                               | Notes                                                                                                                                                                                                                                    |
-| :-------------------------- | :---------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Ride Clear** _(Required)_ | Cross the finish arch                     | Unlocks the next ride. On **Derby (`race`)** rides, finishing **Top 3** clears; **1st place** upgrades the stamp to a Gold Trophy.                                                                                                       |
-| **100 Coins**               | Collect $\ge 100$ coins in one run        | Over-stock every ride with **$140\text{--}175$ coins** ($\sim 30\%$ wiggle room). Coins trace safe jump arcs on the main line and cluster on risky routes. Hitting 100 mid-run triggers a chime + buddy restore (or 1-hit spark shield). |
-| **`T-A-R-D-E`**             | Collect all 5 letters in one run          | Placed on riskier upper arcs, ceiling rails, or bounce chains. Plays rising musical notes as each letter is grabbed.                                                                                                                     |
-| **Golden Mug**              | Find the 1 hidden **Golden Flaviane Mug** | Tucked on a sneaky secret branch (e.g., upper shortcut, late drop, or behind a gate).                                                                                                                                                    |
+10. **Crumble Bridge** / _Ponte Caindo_ — **Collapsing Track:** Shuddering trestles drop away right under your wheels; keep pushing forward across canyon gaps.
+11. **Dynamite Run** / _Trilho Dinamite_ — **TNT Plungers:** Slam railside plungers to blow up giant boulder walls blocking the track and expose hidden `T-A-R-D-E` shortcuts.
+12. **Rush Hour** / _Hora do Rush_ — **Enemy Traffic Jam:** Packed downhill line of slow _Rail Cruisers_, _Spring Cruisers_, and _Barrel Tossers_ built for huge mid-air stomp combos (with occasional spiky cruisers to leap over).
 
----
+### Zone 5: Alpine Thrill _(Exclusive: Updraft Wind Columns)_
 
-## 5. Expandable Architecture: Themes, Gimmicks & Chunks
+13. **Glacier Glide** / _Vento Forte_ — **Updrafts / Float:** Giant glowing vertical gusts; hold **Jump** to glide your whole cart across wide snowy valleys, release to dive.
+14. **Avalanche Drop** / _Descida Avalanche_ — **Rolling Snowball:** A massive snowball chases you down steep icy drops; chain **Nitro Cans** and lean boost to stay ahead.
+15. **Frostbite Derby** / _Corrida no Gelo_ — **Switch-Arrow Race:** Second 6-cart rival derby featuring **Track-Switch Arrows** (`↗`/`↘`) that flip junctions onto faster upper ice rails.
 
-### A. 4 Reusable Park Settings (`themes.ts`)
+### Zone 6: Magma Foundry _(Exclusive: Inverted Ceiling Rails)_
 
-| ID          | Name (EN / PT-BR)                          | Track Style | Backdrop Motif & Palette                                                                        |
-| :---------- | :----------------------------------------- | :---------- | :---------------------------------------------------------------------------------------------- |
-| `boardwalk` | **Sunny Boardwalk** / _Calçadão do Parque_ | `wood`      | Daytime blue sky, warm wooden trestles, Ferris wheel & carnival tents.                          |
-| `midway`    | **Spooky Midway** / _Feira Sombria_        | `steel`     | Sunset-to-purple night sky, stars, spooky spires & orange midway lights.                        |
-| `alpine`    | **Alpine Thrill** / _Pico Gelado_          | `ice`       | Deep navy-to-cyan sky, stars, drifting snow, jagged snow peaks & icy beams.                     |
-| `neon_park` | **Neon Mega-Park** / _Mega-Parque Neon_    | `neon`      | Electric night skyline, magenta/gold rails (plus _Flaviane Mugs_ cameo billboards on Stage 10). |
+16. **Sky Hangar** / _Trilho Invertido_ — **Upside-Down Rails:** Long magnetic ceiling-rail stretches; jump up to flip over lava pits, tap **Drop** to detach past overhead spikes.
+17. **Eruption Line** / _Linha de Lava_ — **Flame Vents:** Timed lava geysers bursting from the rail on a steady glowing telegraph; hop or brake between cycles.
+18. **Piston Works** / _Trilhos Móveis_ — **Moving Elevators:** Heavy iron rail platforms bobbing up and down like hydraulic pistons above magma.
 
-### B. 8 Composable Gimmicks (`GimmickId`)
+### Zone 7: Neon Mega-Park _(Exclusive: Beat-Flip Rails)_
 
-1. **`gates`** — Hit green `✔` barrels to snap closed gates open; dodge red `✖` barrels so open gates don't slam shut.
-2. **`race`** — Derby against rival friend pairs; bounce off their roofs for a speed burst and to briefly stun them.
-3. **`ceiling`** — Overhead inverted rails; jump to latch, press Drop to fall back down.
-4. **`chase`** — Invulnerable villain (**Yvolanda** or **Kafladidristemarmaris**) chases you on a countdown (`14 s` start, `18 s` cap); grab `+` barrels (`+4.2 s`) and dodge `-` barrels (`-3.0 s`).
-5. **`dark`** — Dimmed indoor tunnel lit by the coaster's headlight beam, glowing switch signs, and neon arches.
-6. **`flames`** — Timed rising flame vents (`2.4 s` idle $\to$ `0.85 s` telegraph $\to$ `0.70 s` eruption).
-7. **`boosts`** — Glowing boost strips launching the car to $1.48\times$ speed.
-8. **`splits`** — Branching high/low rails with denser coin clusters and shortcuts up top.
-
-### C. 12 Named Chunk Recipes (`trackBuilder.ts`)
-
-Compose any level by chaining 7–8 parameterized chunks (`ch(kind, { letter?, golden?, buddy?, intensity? })`):
-
-- `warmup_hills`, `gap_hops`, `big_drop`, `gate_puzzle`, `ceiling_flip`, `split_shortcut`, `flame_run`, `boost_sprint`, `barrel_gauntlet`, `bounce_chain`, `chase_strip`, `finale_combo`.
-
-### D. How to Expand Later
-
-- **New level:** Append one `LevelSpec` entry to `LEVELS` in `src/engine/levels.ts`, picking any `theme`, `gimmicks`, and chunks carrying `T`, `A`, `R`, `D`, `E`, and `golden: true`.
-- **New setting:** Add an ID to `ThemeId` (`types.ts`) and a palette block in `themes.ts`.
-- **New chunk mechanic:** Add a name to `ChunkKind` (`types.ts`) and a builder branch in `appendChunk()` (`trackBuilder.ts`).
-
----
-
-## 6. The 12-Ride Campaign & Endless Mode
-
-|   \#   | Theme       | Ride Name (EN / PT-BR)                     | Gimmicks                                        | Vibe / Notes                                               |
-| :----: | :---------- | :----------------------------------------- | :---------------------------------------------- | :--------------------------------------------------------- |
-| **1**  | `boardwalk` | **Timber Drop** / _Queda de Madeira_       | —                                               | Warm-up hills, ramps, and coin-arc jumps.                  |
-| **2**  | `boardwalk` | **Gate Crasher** / _Portões do Terror_     | `gates`                                         | Introduces `✔` / `✖` switch gates and rolling barrels.     |
-| **3**  | `boardwalk` | **Trestle Derby** / _Corrida dos Trilhos_  | `race`                                          | Race against rival friend pairs; stomp roofs for speed.    |
-| **4**  | `midway`    | **Sky Hangar** / _Trilho Invertido_        | `ceiling`                                       | Introduces inverted overhead rails.                        |
-| **5**  | `midway`    | **Ghost Train** / _Trem Fantasma_          | `chase`                                         | Chased by **Yvolanda**; grab `+` / dodge `-` barrels.      |
-| **6**  | `midway`    | **Neon Tunnel** / _Túnel no Escuro_        | `dark`, `gates`                                 | Dark indoor ride with headlight beam and glowing switches. |
-| **7**  | `alpine`    | **Alpine Rush** / _Montanha Gelada_        | `splits`                                        | Steep snowy drops, bounce chains, and upper shortcuts.     |
-| **8**  | `alpine`    | **Canyon Split** / _Desfiladeiro Rolimã_   | `race`, `splits`                                | High-speed rival derby with branching high/low lines.      |
-| **9**  | `alpine`    | **Volcano Plunge** / _Vulcão em Chamas_    | `ceiling`, `flames`                             | Flip onto ceiling rails to dodge timed rising flame vents. |
-| **10** | `neon_park` | **Flaviane Express** / _Expresso Flaviane_ | `boosts`, `gates`                               | VIP neon coaster past _Flaviane Mugs_ billboards.          |
-| **11** | `neon_park` | **Phantom Grand Prix** / _GP Fantasma_     | `race`, `chase`                                 | Midnight derby while outrunning **Kafladidristemarmaris**. |
-| **12** | `neon_park` | **Starlight Colossus** / _Colosso Estelar_ | `gates`, `ceiling`, `boosts`, `chase`, `splits` | All-gimmick skyscraper finale into fireworks.              |
+19. **Flaviane Express** / _Expresso Flaviane_ — **VIP Turbo & Glass:** Gold-and-pink sponsored coaster ripping past _Flaviane Mugs_ billboards; chain **Boost Pads** and **Glitter Mugs** to smash through glass barriers.
+20. **Disco Flip** / _Trilho no Ritmo_ — **Pink/Cyan Beat Rails:** Dotted neon rails alternate solid and ghost on a steady **4-beat pulse** with crisp audio ticks.
+21. **Boss Bombardment** / _Chuva de Caixas_ — **Boss Air-Raid Finale:** Kafladidristemarmaris flies ahead painting glowing target reticles on the rail and dropping crates; dodge, stomp cruisers, and smash through with **Glitter Mugs** to the fireworks finish arch.
 
 ### Endless Coaster Mode
 
-Streams seeded chunks indefinitely with steadily ramping speed and no finish arch, tracking best distance in meters (and coins) for quick arcade high-score runs.
+The only mode that shuffles all 7 settings and gimmicks together, streaming seeded chunks indefinitely and cycling to a new park setting every $\sim 5$ chunks as speed steadily ramps up.
+
+---
+
+## 4. Spotlight: Forward-Moving Stompable Enemies
+
+Instead of brutal head-on closing speeds, these _Metralhadores_ mutants cruise **forward in the same direction** ahead of you so you overtake and stomp them (giving $2.5\text{--}4\text{ s}$ of runway across the $720\text{ px}$ view ahead of `CAMERA_LEAD_X = 240`).
+
+| `HazardKind`     | Name                                       | Speed ($\times$ base) | Lane            | On Stomp                                                                       |
+| :--------------- | :----------------------------------------- | :-------------------: | :-------------- | :----------------------------------------------------------------------------- |
+| `cruiser`        | **Rail Cruiser** _(e.g., Piaçava-Cart)_    | $\approx 0.45\times$  | Ground rail     | Flattens & tumbles off-track; standard bounce + **$2$ coins**.                 |
+| `spring_cruiser` | **Spring Cruiser** _(e.g., Tatu-Botijão)_  | $\approx 0.35\times$  | Ground rail     | Launches **$1.3\times$ higher** + **$3$ coins**, then tumbles.                 |
+| `drifter`        | **Pacing Drifter** _(e.g., Chinelo-Quero)_ | $\approx 0.40\times$  | Mid-air _(bob)_ | Defeated + standard bounce + **$2$ coins**.                                    |
+| `tosser`         | **Barrel Tosser** _(e.g., Micadeira)_      | $\approx 0.60\times$  | Ground rail     | Stays ahead tossing slow obstacles until squashed; mini boost + **$5$ coins**. |
+
+_(Keep spiky-topped **Ouriço-Ametista** cruisers at $\approx 0.40\times$ as **non-stompable** hazards for instant visual contrast between round tops you jump **on** and spiked tops you jump **over**.)_
+
+### Stomp & Spawn Rules
+
+- **Off-screen wake-up:** Keep cruisers parked and inactive until `baseX <= cameraX + VIEW_WIDTH + 40`, then start their forward speed (`level.baseSpeed * speedFactor`) so they never drift off early.
+- **Slope & gap handling:** Active ground cruisers sample `groundY(x)` and `groundAngle(x)`, performing a small automatic hop across gaps (matching Derby rivals).
+- **Forgiving stomp check:** Count as a stomp whenever `vy >= -40` **and** `prevY` was near or above the enemy's upper half.
+- **Hold-to-high-bounce:** Scale `BOUNCE_VELOCITY` (`-560`) by input—holding **Jump** on contact gives $\approx 1.15\times$ height; releasing gives a snappy $\approx 0.85\times$ low hop.
+- **Tumble-off death:** Flip stomped enemies upside down and kick them downward (`vx: -80`, `vy: -220`, gravity) with a puff of sparks.
+- **Mid-air stomp combos:** Chaining stomps without touching a rail escalates coin drops ($+2 \to +3 \to +5 \to +8$) with rising synth pitches.
+- **Role synergy:** **Acrobat**'s `bounceMult` springs higher; **Turbo** and **Heavy** trigger their `stompBoost` burst on enemy kills (not just Derby rivals); **Glamour**'s `magnetRadius` vacuums popped coins.
+- **Checkpoint reset:** Because `Hazard` tracks `baseX`, `baseY`, `defeated`, and `afterCheckpoint`, checkpoint respawns reset all post-checkpoint enemies cleanly.
+
+---
+
+## 5. Signature Mechanics & Bonus Power Barrels
+
+### A. Spotlight: Twin Rails (Stage 2)
+
+- Two continuous, parallel-ish tracks run the full length of the ride roughly one jump-height apart, waving gently to occasionally widen (full jump) or pinch close (rapid lane-weaving).
+- Tap **Jump** to hop up to the top rail; tap **Drop** (`S`/`↓`/`B`/touch button) to snap back down to the bottom rail. Add a **`dropBufferTimer` ($\approx 0.10\text{ s}$)** and a crisp downward snap velocity so switching lanes feels instant.
+- Escalate from alternating wooden barricades $\to$ single-rail missing planks $\to$ slow cruisers $\to$ occasional double-lane blockers you must jump _over_ (marked with a warning sign). Hide the Golden Mug on a brief secret _third_ rail above the top track.
+
+### B. Other Stage-Defining Entities
+
+- **Barrel Cannons:** Jump inside; either **auto-fire** along a fixed angle through a coin ring, or **rotate** until the player taps **Jump**.
+- **Flare / Flashbulb Barrels:** Smashing one floods a `dark` tunnel with bright light for $\approx 4\text{ s}$.
+- **Swinging Pendulums:** Sine-wave carnival hammers/pirate ships sweeping across the track.
+- **Crumbling Trestles:** Track segments that shudder and drop away shortly after the car touches them.
+- **TNT Plungers:** Triggering a railside plunger detonates a linked boulder wall ahead (clearing the main line or revealing a shortcut).
+- **Updraft Wind Columns:** Vertical glowing zones; holding **Jump** glides upward, releasing dives.
+- **Rolling Snowball:** Physical oversized hazard rolling behind the player down steep drops.
+- **Track-Switch Arrows (`↗`/`↘`):** Floating arrow sign toggling a junction ahead onto an upper or lower rail.
+- **Moving Pistons:** Vertical oscillating rail platforms.
+- **Smashable Glass Barriers:** Shattered safely while boosting on a **Boost Pad**, **Nitro Can**, or **Glitter Mug**.
+- **Beat-Flip Rails:** Dotted Pink/Cyan rails alternating solid/ghost on a steady **4-beat pulse** with an audio tick and visual flash on beat 4.
+- **Boss Reticles:** Kafladidristemarmaris flies ahead painting glowing target zones on the rail before dropping crates.
+
+### C. 5 Reusable Bonus Power Barrels
+
+Sprinkled lightly across rides via `LevelSpec.powerUps` for $3.5\text{--}5\text{ s}$ bursts of fun:
+
+| ID            | Barrel                             |    Duration    | Effect                                                                                            |
+| :------------ | :--------------------------------- | :------------: | :------------------------------------------------------------------------------------------------ |
+| `glitter_mug` | **Glitter Mug** _(Flaviane cameo)_ | $5.0\text{ s}$ | Sparkling invincibility; smash through closed gates, barrels, glass, and enemies for bonus coins. |
+| `magnet`      | **Magnet Barrel**                  | $5.0\text{ s}$ | Huge coin vacuum, placed before dense coin arcs.                                                  |
+| `nitro`       | **Nitro Can**                      | $3.0\text{ s}$ | Instant speed burst that smashes wooden barricades and glass barriers.                            |
+| `slow_mo`     | **Clock / Slow-Mo Barrel**         | $3.5\text{ s}$ | Slows world simulation to $\approx 65\%$ speed to thread tight jumps.                             |
+| `balloon`     | **Balloon Crate**                  | $4.0\text{ s}$ | Floaty, low-gravity air-time for wide gaps and high letters.                                      |
+
+---
+
+## 6. Clean Engine Deltas (Upgrading the 12-Ride Codebase)
+
+1. **`src/engine/types.ts` & `themes.ts`:**
+   - Extend `ThemeId` with `'jungle' | 'canyon' | 'volcano'`.
+   - Extend `ThemeMotif` with `'ruins' | 'mesa' | 'lava'`.
+   - Extend `TrackStyle` with `'bamboo' | 'iron'`.
+   - Update `LevelSpec`: replace `gimmicks: readonly GimmickId[]` with a single primary `gimmick: GimmickId` plus optional `powerUps?: readonly PowerUpId[]`.
+   - Extend `HazardKind` with `'cruiser' | 'spring_cruiser' | 'drifter' | 'tosser'`, adding optional `speedFactor`, `activated`, `vy`, `tossTimer`, and `tumble` visual state.
+2. **`src/engine/constants.ts`:**
+   - Update `GOLDEN_CAR_STAMPS` from `32` to **`56`** (out of $84$).
+   - Add `DROP_BUFFER_SEC = 0.10`, stomp combo coin table `[2, 3, 5, 8]`, and power-up durations.
+3. **`src/engine/trackBuilder.ts` & `levels.ts`:**
+   - Add continuous parallel-rail generation for **Twin Rails**.
+   - Organize dedicated chunk families per primary gimmick (intro, twist, climax, secret) so campaign rides stay strictly focused.
+   - Expand `LEVELS` from 12 to **21 entries** per Section 3 (each with $140\text{--}175$ coins, exact `T-A-R-D-E` set, and 1 Golden Flaviane Mug).
+4. **`src/ui/Menus.tsx` & `src/state/useSaveStore.ts`:**
+   - Update the Park Map grid to **7 horizontal rows of 3 ride cards** (each row titled with its setting name and exclusive mechanic badge).
+   - Update total stamp display to `X / 84` and keep existing `levelRecords` save data compatible.
 
 ---
 
 ## 7. Controls (Keyboard, Xbox & Phone/Touch)
 
-### In-Game Controls
-
-| Action                             | Keyboard                            | Xbox Controller                  | Phone / Touch                         |
-| :--------------------------------- | :---------------------------------- | :------------------------------- | :------------------------------------ |
-| **Jump** _(hold for higher arc)_   | `Space`, `W`, or `ArrowUp`          | `A` _(button `0`)_               | Tap & hold right half _(or anywhere)_ |
-| **Drop from ceiling / upper rail** | `S` or `ArrowDown`                  | `B` _(button `1`)_ or `Down`     | Compact bottom-left **Drop** button   |
-| **Lean Brake / Speed Boost**       | `A`/`D` or `ArrowLeft`/`ArrowRight` | Left stick / D-Pad               | Auto-run default _(optional)_         |
-| **Swap Front / Back Seat**         | `Shift`, `C`, or `E`                | `X` _(button `2`)_               | Compact bottom-left **Swap** button   |
-| **Pause / Resume**                 | `Esc` or `P`                        | `Start` / `Menu` _(`PAD_START`)_ | Top-right **Pause** button            |
-| **Mute / Unmute**                  | `M`                                 | `View` _(button `8`)_            | Top-right **Mute** button             |
-
-### Menus & Shared Wiring
-
-- Wire `@shared/controls` (`setControls`), `@shared/gamepad` (`connectedGamepad`, `padPressed`, `padDirections`, `PAD_START`), `@shared/useGamepadMenu`, and `@shared/HubLink`.
-- Include an **Unlock All (Test)** toggle on the Park Map (and respect `unlockAllPartyMode`).
-- Persist per-level stamps (`cleared`, `firstPlace`, `coins`, `tarde`, `golden`, `bestCoins`, `bestTimeSec`, `bestRank`), Endless best distance, selected pair, `equalStats`, and mute state in Zustand (`rolima-express:v1`).
+| Action                                                   | Keyboard                            | Xbox Controller                  | Phone / Touch                         |
+| :------------------------------------------------------- | :---------------------------------- | :------------------------------- | :------------------------------------ |
+| **Jump** _(hold for higher arc / glide / high bounce)_   | `Space`, `W`, or `ArrowUp`          | `A` _(button `0`)_               | Tap & hold right half _(or anywhere)_ |
+| **Drop** _(ceiling / upper rail / Twin Rails; buffered)_ | `S` or `ArrowDown`                  | `B` _(button `1`)_ or `Down`     | Compact bottom-left **Drop** button   |
+| **Lean Brake / Speed Boost**                             | `A`/`D` or `ArrowLeft`/`ArrowRight` | Left stick / D-Pad               | Auto-run default                      |
+| **Swap Front / Back Seat**                               | `Shift`, `C`, or `E`                | `X` _(button `2`)_               | Compact bottom-left **Swap** button   |
+| **Pause / Resume**                                       | `Esc` or `P`                        | `Start` / `Menu` _(`PAD_START`)_ | Top-right **Pause** button            |
+| **Mute / Unmute**                                        | `M`                                 | `View` _(button `8`)_            | Top-right **Mute** button             |
 
 ---
 
 ## 8. Ready-to-Paste Phased Copilot Prompts
 
-#### Phase 1 — Core Engine, Themes & Expandable Track Builder
+#### Phase 1 — 7 Settings, Types & Forward-Moving Enemies
 
-> Read `games/rolima-express/rolima_express_spec.md` (Sections 1, 2, 3, and 5).
+> Read `games/rolima-express/rolima_express_spec.md` (Sections 2, 4, and 6).
 >
-> 1. Scaffold `games/rolima-express/` using strict TypeScript `type` aliases (no `interface` declarations) and multi-line JSDoc comments.
-> 2. Create `src/engine/types.ts`, `src/engine/constants.ts`, `src/engine/prng.ts` (deterministic Mulberry32), `src/engine/characters.ts` (12 friends in 4 swappable roles + Extended Roster flag), and `src/engine/themes.ts` (4 reusable park settings: `boardwalk`, `midway`, `alpine`, `neon_park`).
-> 3. Create `src/engine/trackBuilder.ts` supporting piecewise track segments (`flat`, `hill`, `ramp`, `gap`, `boost`), auxiliary rails (`upper`, `ceiling`), warning signs, and the **12 named chunk recipes** (`warmup_hills` through `finale_combo`).
-> 4. Create `src/engine/levels.ts` defining all **12 rides** per Section 6, verifying each ride contains `140–175` coins, all 5 `T-A-R-D-E` letters, and 1 hidden Golden Flaviane Mug.
+> 1. In `src/engine/types.ts`, extend `ThemeId` (`jungle`, `canyon`, `volcano`), `ThemeMotif` (`ruins`, `mesa`, `lava`), and `TrackStyle` (`bamboo`, `iron`). Replace `LevelSpec.gimmicks` with a single primary `gimmick: GimmickId` and optional `powerUps?: readonly PowerUpId[]`.
+> 2. Add the 3 new park settings (`jungle`, `canyon`, `volcano`) to `src/engine/themes.ts` and update `src/renderer/gameRenderer.ts` to draw their motifs (`ruins`, `mesa`, `lava`) and track styles (`bamboo`, `iron`).
+> 3. Extend `HazardKind` with `'cruiser' | 'spring_cruiser' | 'drifter' | 'tosser'`. In `src/engine/simulation.ts`, implement off-screen wake-up (`baseX <= cameraX + VIEW_WIDTH + 40`), slope/gap auto-hop, forgiving stomp detection (`vy >= -40` and `prevY` near/above upper half), hold-to-high-bounce (`1.15x` vs `0.85x`), tumble-off death visuals, escalating mid-air stomp combos (`2 -> 3 -> 5 -> 8` coins), and role synergy (`Turbo`/`Heavy` `stompBoost` on enemy kills).
 
-#### Phase 2 — Whole-Cart Simulation, Gimmicks & Unit Tests
+#### Phase 2 — Twin Rails, Stage Mechanics & Bonus Power Barrels
 
-> Read `games/rolima-express/rolima_express_spec.md` (Sections 2, 3, 4, and 5B).
+> Read `games/rolima-express/rolima_express_spec.md` (Section 5).
 >
-> 1. Create `src/engine/simulation.ts` implementing fixed-timestep (`60 Hz`) whole-cart physics: `groundY(x)` spline sampling, slope angle, coyote time (`0.10 s`), jump buffering (`0.12 s`), variable jump height, lean brake/boost, boost pads, lift-hill ratchet intro (`1.05 s`), and upper/ceiling rail latching and dropping.
-> 2. Implement the 2-seat Buddy system (`2 HP`, parachute knockout, Buddy Barrels), mid-ride seat swapping with active front-seat role modifiers (and `equalStats` toggle), and the 100-coin mid-run buddy restore / 1-hit spark shield.
-> 3. Implement all 8 gimmicks (`gates`, `race`, `ceiling`, `chase`, `dark`, `flames`, `boosts`, `splits`), the halfway ride-photo checkpoint with snapshot restore (preventing post-checkpoint farming), and Endless Coaster chunk streaming.
-> 4. Add `src/engine/engine.test.ts` (Vitest) covering all 12 level invariants (coin count $\ge 140$, exact `T-A-R-D-E` set, 1 golden mug), spline sampling, jump/coyote/buffer, role swapping, and checkpoint anti-farming.
+> 1. Add `DROP_BUFFER_SEC = 0.10` and a crisp downward snap velocity for `Twin Rails`, plus continuous parallel-rail generation in `src/engine/trackBuilder.ts` (including double-lane blockers and the secret third rail for the Golden Mug).
+> 2. Implement the 5 reusable bonus power barrels (`glitter_mug`, `magnet`, `nitro`, `slow_mo`, `balloon`) in `simulation.ts` and render their active timers/auras in `gameRenderer.ts` and `Hud.tsx`.
+> 3. Implement modular handlers and procedural visuals for the zone-exclusive and spotlight mechanics: Barrel Cannons (auto & rotating), Flare Barrels ($4\text{ s}$ flash), Swinging Pendulums, Crumbling Trestles, TNT Plungers (linked boulder walls), Updraft Wind Columns, Rolling Snowball chase, Track-Switch Arrows (`↗`/`↘`), Moving Pistons, Smashable Glass Barriers, Beat-Flip Rails (4-beat Pink/Cyan pulse with audio tick), and Kafladidristemarmaris Boss Reticles.
 
-#### Phase 3 — Procedural Renderer, Audio & Unified Controls
+#### Phase 3 — The 21-Ride Campaign, Endless Mode & Map UI
 
-> Read `games/rolima-express/rolima_express_spec.md` (Sections 5A and 7).
+> Read `games/rolima-express/rolima_express_spec.md` (Sections 1, 3, and 6).
 >
-> 1. Create `src/renderer/gameRenderer.ts` (Canvas 2D, `960×540` logical stage) with parallax themed backdrops (`ferris`, `spooky`, `peaks`, `skyline` + _Flaviane Mugs_ billboards on Stage 10), deep trestle beams, 4 track styles (`wood`, `steel`, `ice`, `neon`), dark-tunnel headlight overlay, 2-seat coaster car (plus Golden Car skin), seated 3-frame rider portraits, wheel sparks, and ride-photo flash.
-> 2. Create `src/audio/soundEngine.ts` (Web Audio procedural SFX, including lift-hill ratchet and rising notes across `T-A-R-D-E`).
-> 3. Create `src/ui/GameCanvas.tsx` handling keyboard (`WASD`/Arrows, `Space`, `Shift`/`C`/`E`, `Esc`/`P`, `M`), Xbox controller (`@shared/gamepad` polling with `STICK_DEADZONE`, `A`/`B`/`X`/`Start`/`View`), and phone/touch input, updating `@shared/controls` automatically.
+> 1. Update `GOLDEN_CAR_STAMPS` to `56` in `src/engine/constants.ts`.
+> 2. Expand `src/engine/levels.ts` to all **21 rides** ($7$ zones $\times$ $3$ rides) per Section 3, using dedicated single-gimmick chunk families. Ensure every ride has `140–175` coins, exact `T-A-R-D-E` letters, and `1` Golden Flaviane Mug.
+> 3. Update Endless Coaster mode so it shuffles all 7 settings and gimmicks together, cycling to a new setting every `~5` chunks.
+> 4. Update the Park Map in `src/ui/Menus.tsx` to display **7 rows of 3 ride cards** with each zone's localized name and exclusive mechanic badge, showing `X / 84` stamps. Add EN + PT-BR strings in `src/i18n/content.ts` for all new settings, rides, enemies, and power barrels.
 
-#### Phase 4 — Menus, Persistence, i18n & Repo Registration
+#### Phase 4 — Tests & Verification
 
-> Read `games/rolima-express/rolima_express_spec.md` (Sections 2, 4, 6, and 7).
->
-> 1. Create `src/state/useSaveStore.ts` (Zustand, key `rolima-express:v1`) storing 4-stamp records per ride, Endless best distance, selected pair, `equalStats`, Golden Car unlock (`32/48` stamps), and Unlock All (Test) flag.
-> 2. Create `src/i18n/content.ts` (EN + PT-BR), `src/ui/Hud.tsx` (coins, `T-A-R-D-E` tracker, active pair/swap indicator, chase timer, race rank, and compact touch buttons), `src/ui/Menus.tsx` (Title, Pair Select, 12-Ride Park Map with 4-stamp cards, Pause, and Result screen), and `src/App.tsx`.
-> 3. Register `rolima-express` in `src/games.ts` (accent `#facc15`) and add its Vitest project entry in `vite.config.ts`.
-> 4. Run lint, typecheck, `yarn test`, and `yarn build` without committing yet.
+> 1. Update `src/engine/engine.test.ts` to verify all 21 rides (coin count $\ge 140$, exact `T-A-R-D-E` set, 1 golden mug, valid `theme` and `gimmick`), forward-moving enemy wake-up and stomp combos, `DROP_BUFFER_SEC` behavior, and `56 / 84` Golden Car unlock.
+> 2. Verify all 3 input methods (keyboard, Xbox controller, phone/touch) and ensure `yarn test`, typecheck, and `yarn build` pass without committing yet.

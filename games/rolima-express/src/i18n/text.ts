@@ -3,7 +3,7 @@ import type { Localized } from '@shared/i18n';
 /** Every player-facing string in Rolimã Express's UI. The title stays the same in both languages. */
 const en = {
   title: 'Rolimã Express',
-  tagline: 'Hold on tight: twelve rides across Parque TD',
+  tagline: 'Hold on tight: twenty-one rides across Parque TD',
   nameSelect: {
     heading: 'Who are you?',
     intro: 'Pick your name to start your ride card.',
@@ -48,6 +48,7 @@ const en = {
     locked: 'locked',
     lockedHint: 'Clear the ride before',
     unlockAll: 'Unlock All (Test)',
+    exclusive: (mechanic: string) => `Park exclusive: ${mechanic}`,
     classic: 'Classic ride',
     best: (time: string) => `Best ${time}`,
     rank: (rank: number) => `Best #${rank}`,
@@ -111,6 +112,17 @@ const en = {
     pause: 'Pause',
     mute: 'Mute',
     unmute: 'Unmute',
+    powers: {
+      glitter_mug: 'Glitter Mug',
+      magnet: 'Magnet',
+      nitro: 'Nitro',
+      slow_mo: 'Slow-Mo',
+      balloon: 'Balloon',
+    },
+    power: (name: string, seconds: string) => `${name}: ${seconds} s left`,
+    beat: (beat: number, color: string) => `Beat ${beat} of 4, ${color} rails solid`,
+    beatColors: { pink: 'pink', cyan: 'cyan' },
+    combo: (count: number) => `Stomp chain ×${count}`,
   },
   touch: {
     jump: 'Hold to jump',
@@ -156,11 +168,30 @@ const en = {
     roles: 'Driver roles',
     card: 'The ride card',
     cardText:
-      'Each ride has 4 stamps: clear, 100 coins, all five T-A-R-D-E letters and the hidden Golden Flaviane Mug. Collect 32 of the 48 to unlock the Golden Car.',
+      'Each ride has 4 stamps: clear, 100 coins, all five T-A-R-D-E letters and the hidden Golden Flaviane Mug. Collect 56 of the 84 to unlock the Golden Car.',
     gimmicks: 'Ride tricks',
+    enemies: 'Critters',
+    enemiesText:
+      'Critters sleep until you get close, then roll along the rail. Land on a round top to stomp it, and chain stomps in one jump for more coins.',
+    enemyList: {
+      cruiser: 'Cruiser: a slow cart. Stomp it.',
+      spring_cruiser: 'Spring Cruiser: stomp it for an extra-high bounce.',
+      drifter: 'Drifter: floats up and down. Time your stomp.',
+      tosser: 'Tosser: throws barrels at you. Stomp it to stop the barrage.',
+      spiky: 'Spiky: never stomp it! Jump right over.',
+    },
+    powers: 'Power barrels',
+    powersText: 'Smash a glowing barrel for a short burst. One at a time; the HUD shows how long it lasts.',
+    powerList: {
+      glitter_mug: 'Glitter Mug (5 s): invincible; smash gates, barrels, glass, crates and critters.',
+      magnet: 'Magnet (5 s): pulls in coins from far away.',
+      nitro: 'Nitro (3 s): a big speed burst that breaks glass and barricades.',
+      slow_mo: 'Slow-Mo (3.5 s): the whole world slows down so you can thread tight jumps.',
+      balloon: 'Balloon (4 s): floaty, low-gravity air time.',
+    },
     endless: 'Endless Coaster',
     endlessText:
-      'An endless track that keeps speeding up. One crash or pit ends the run: how far can you go?',
+      'An endless track that keeps speeding up and hops between all seven parks. One crash or pit ends the run: how far can you go?',
     done: 'Done',
   },
   /** Painted on the scenery: stays English in both languages. */
@@ -173,7 +204,7 @@ const en = {
 
 const pt: Localized<typeof en>['pt'] = {
   title: 'Rolimã Express',
-  tagline: 'Segura firme: doze brinquedos pelo Parque TD',
+  tagline: 'Segura firme: vinte e um brinquedos pelo Parque TD',
   nameSelect: {
     heading: 'Quem é você?',
     intro: 'Escolha seu nome para começar sua cartela.',
@@ -218,6 +249,7 @@ const pt: Localized<typeof en>['pt'] = {
     locked: 'bloqueado',
     lockedHint: 'Vença o brinquedo anterior',
     unlockAll: 'Liberar tudo (teste)',
+    exclusive: (mechanic) => `Exclusivo do parque: ${mechanic}`,
     classic: 'Brinquedo clássico',
     best: (time) => `Recorde ${time}`,
     rank: (rank) => `Melhor ${rank}º`,
@@ -281,6 +313,17 @@ const pt: Localized<typeof en>['pt'] = {
     pause: 'Pausar',
     mute: 'Silenciar',
     unmute: 'Ativar som',
+    powers: {
+      glitter_mug: 'Caneca Brilhante',
+      magnet: 'Ímã',
+      nitro: 'Nitro',
+      slow_mo: 'Câmera Lenta',
+      balloon: 'Balão',
+    },
+    power: (name, seconds) => `${name}: faltam ${seconds} s`,
+    beat: (beat, color) => `Tempo ${beat} de 4, trilhos ${color} sólidos`,
+    beatColors: { pink: 'rosa', cyan: 'ciano' },
+    combo: (count) => `Sequência de pisões ×${count}`,
   },
   touch: {
     jump: 'Segure para pular',
@@ -326,11 +369,31 @@ const pt: Localized<typeof en>['pt'] = {
     roles: 'Papéis do piloto',
     card: 'A cartela',
     cardText:
-      'Cada brinquedo tem 4 carimbos: vencer, 100 moedas, as cinco letras T-A-R-D-E e a Caneca Flaviane Dourada escondida. Junte 32 dos 48 para liberar o Carrinho Dourado.',
+      'Cada brinquedo tem 4 carimbos: vencer, 100 moedas, as cinco letras T-A-R-D-E e a Caneca Flaviane Dourada escondida. Junte 56 dos 84 para liberar o Carrinho Dourado.',
     gimmicks: 'Truques dos brinquedos',
+    enemies: 'Bichinhos',
+    enemiesText:
+      'Os bichinhos dormem até você chegar perto e aí saem rodando pelo trilho. Caia no topo redondo para pisar neles e emende pisões num pulo só para ganhar mais moedas.',
+    enemyList: {
+      cruiser: 'Carrinho: devagar e sempre. Pise nele.',
+      spring_cruiser: 'Carrinho-mola: pise para dar um quique bem alto.',
+      drifter: 'Flutuante: sobe e desce no ar. Calcule o pisão.',
+      tosser: 'Arremessador: joga barris em você. Pise nele para acabar com isso.',
+      spiky: 'Espinhento: nunca pise nele! Pule por cima.',
+    },
+    powers: 'Barris de poder',
+    powersText:
+      'Quebre um barril brilhante para um poder rápido. Um de cada vez; o painel mostra quanto falta.',
+    powerList: {
+      glitter_mug: 'Caneca Brilhante (5 s): invencível; quebra portões, barris, vidros, caixas e bichinhos.',
+      magnet: 'Ímã (5 s): puxa moedas de longe.',
+      nitro: 'Nitro (3 s): uma arrancada que quebra vidros e barricadas.',
+      slow_mo: 'Câmera Lenta (3,5 s): o mundo todo desacelera para você acertar pulos difíceis.',
+      balloon: 'Balão (4 s): pulos leves e flutuantes, com pouca gravidade.',
+    },
     endless: 'Montanha Sem Fim',
     endlessText:
-      'Um trilho sem fim que só acelera. Uma batida ou buraco encerra a corrida: até onde você vai?',
+      'Um trilho sem fim que só acelera e passa pelos sete parques. Uma batida ou buraco encerra a corrida: até onde você vai?',
     done: 'Pronto',
   },
   canvas: {

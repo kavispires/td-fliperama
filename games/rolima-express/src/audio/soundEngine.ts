@@ -1,4 +1,4 @@
-import type { GameEvent, GameState } from '../engine/types';
+import type { GameEvent, GameState, PowerUpId } from '../engine/types';
 import { createMusicPlayer } from './music';
 import type { TrackId } from './soundtrack';
 
@@ -8,10 +8,20 @@ type Wave = OscillatorType;
 const LETTER_NOTES = [523.25, 587.33, 659.25, 783.99, 880];
 /** The chase countdown ticks every second once it drops to this. */
 const CHASE_TICK_FROM = 5;
+/** Pitch multipliers for a stomp chain: a major scale climb (combo 0 = root). */
+const STOMP_STEPS = [1, 1.122, 1.26, 1.335, 1.498, 1.682, 1.888, 2];
+/** A short signature jingle per power barrel. */
+const POWER_JINGLE: Record<PowerUpId, readonly number[]> = {
+  glitter_mug: [784, 988, 1175, 1568, 1976],
+  magnet: [440, 554, 440, 659],
+  nitro: [330, 440, 659, 880],
+  slow_mo: [880, 659, 523, 392],
+  balloon: [523, 659, 784, 1047],
+};
 
 /**
  * Synthesized Web Audio effects for Rolimã Express (jumps, coins, the T-A-R-D-E climb, the lift-hill ratchet,
- * flames, gates, rivals, fanfares) plus the soundtrack, on separate music / effects gains under one master.
+ * flames, gates, rivals, stomp chains, cannons, power barrels, the beat-flip tick, fanfares) plus the soundtrack, on separate music / effects gains under one master.
  * No asset files.
  */
 export class SoundEngine {
@@ -215,14 +225,105 @@ export class SoundEngine {
           this.tone(200, 1200, 0.35, 'sawtooth', 0.1);
           this.hiss(0.35, 0.1, 1500);
           break;
-        case 'stomp':
-          this.tone(
-            e.target === 'bumper' ? 220 : 400,
-            e.target === 'bumper' ? 880 : 200,
-            0.15,
-            'square',
-            0.14,
-          );
+        case 'stomp': {
+          if (e.target === 'bumper') {
+            this.tone(220, 880, 0.15, 'square', 0.14);
+            break;
+          }
+          // Each link in a mid-air chain climbs a step up the major scale.
+          const step = STOMP_STEPS[Math.min(STOMP_STEPS.length - 1, e.combo)];
+          this.tone(440 * step, 220 * step, 0.12, 'square', 0.14);
+          this.tone(660 * step, 990 * step, 0.08, 'triangle', 0.08, 0.04);
+          if (e.high) this.tone(330 * step, 1320 * step, 0.2, 'sine', 0.06, 0.02);
+          if (e.coins > 0) this.arpeggio([1319, 1568], 0.04, 'square', 0.05);
+          break;
+        }
+        case 'enemyWake':
+          if (e.kind === 'spiky') this.tone(140, 220, 0.18, 'sawtooth', 0.08);
+          else this.tone(500, 800, 0.08, 'square', 0.06);
+          break;
+        case 'enemySmash':
+          this.hiss(0.12, 0.2, 1400);
+          this.tone(900, 200, 0.25, 'square', 0.12);
+          break;
+        case 'toss':
+          this.tone(260, 520, 0.12, 'triangle', 0.08);
+          this.hiss(0.08, 0.08, 1200);
+          break;
+        case 'powerStart':
+          this.arpeggio(POWER_JINGLE[e.power], 0.05, 'square', 0.12);
+          this.hiss(0.4, 0.05, 6000, 0, 'highpass');
+          break;
+        case 'powerEnd':
+          this.arpeggio([1047, 784, 523], 0.06, 'triangle', 0.1);
+          break;
+        case 'flare':
+          this.hiss(0.9, 0.16, 2600, 0, 'highpass');
+          this.tone(300, 1800, 0.5, 'sine', 0.1);
+          break;
+        case 'beat':
+          // Crisp hi-hat tick; the 4th beat (the warning before the swap) is accented.
+          this.hiss(0.03, e.beat === 3 ? 0.18 : 0.08, 7000, 0, 'highpass');
+          if (e.beat === 3) this.tone(1760, 1760, 0.05, 'square', 0.06);
+          break;
+        case 'cannonEnter':
+          this.tone(300, 120, 0.12, 'triangle', 0.14);
+          this.hiss(0.06, 0.1, 3000, 0, 'highpass');
+          break;
+        case 'cannonFire':
+          this.hiss(0.5, 0.35, 500, 0, 'lowpass');
+          this.tone(110, 40, 0.4, 'sawtooth', 0.2);
+          this.tone(400, 1600, 0.3, 'sine', 0.06, 0.05);
+          break;
+        case 'tntBlast':
+          this.hiss(0.9, 0.4, 350, 0, 'lowpass');
+          this.tone(80, 30, 0.7, 'sawtooth', 0.22);
+          this.hiss(0.3, 0.15, 2000, 0.1);
+          break;
+        case 'glassSmash':
+          this.hiss(0.35, 0.22, 6500, 0, 'highpass');
+          this.arpeggio([2637, 3136, 2349, 2794], 0.025, 'triangle', 0.06);
+          break;
+        case 'barricadeSmash':
+          this.hiss(0.25, 0.28, 800, 0, 'lowpass');
+          this.tone(180, 60, 0.22, 'square', 0.14);
+          break;
+        case 'crumble':
+          if (e.phase === 'shake') this.hiss(0.3, 0.1, 400, 0, 'lowpass');
+          else {
+            this.hiss(0.5, 0.22, 500, 0, 'lowpass');
+            this.tone(160, 50, 0.4, 'triangle', 0.12);
+          }
+          break;
+        case 'updraft':
+          this.hiss(0.6, 0.1, 1200);
+          this.tone(300, 600, 0.5, 'sine', 0.05);
+          break;
+        case 'snowball':
+          if (e.phase === 'start') this.tone(60, 90, 1.2, 'sawtooth', 0.12);
+          else {
+            this.hiss(0.6, 0.3, 1200, 0, 'lowpass');
+            this.tone(140, 50, 0.4, 'triangle', 0.16);
+          }
+          break;
+        case 'reticle':
+          this.tone(1320, 1320, 0.05, 'square', 0.06);
+          this.tone(1320, 1320, 0.05, 'square', 0.06, 0.1);
+          break;
+        case 'crateDrop':
+          this.tone(1400, 300, 0.35, 'sine', 0.06);
+          break;
+        case 'crateSmash':
+          this.hiss(0.22, 0.24, 900, 0, 'lowpass');
+          this.tone(240, 90, 0.15, 'square', 0.12);
+          break;
+        case 'switchFlip':
+          this.clack();
+          this.tone(e.up ? 600 : 900, e.up ? 900 : 600, 0.08, 'square', 0.08, 0.03);
+          break;
+        case 'parkChange':
+          this.arpeggio([392, 523, 659, 784, 1047], 0.07, 'triangle', 0.12);
+          this.hiss(0.6, 0.06, 5000, 0, 'highpass');
           break;
         case 'rivalStomp':
           this.tone(700, 1400, 0.1, 'square', 0.12);
@@ -254,7 +355,7 @@ export class SoundEngine {
           this.tone(500, 300, 0.06, 'square', 0.08);
           break;
         case 'milestone':
-          this.arpeggio([784, 988, 1175], 0.06, 'triangle', 0.12);
+          this.arpeggio([784, 988, 1175, 1568], 0.06, 'triangle', 0.12);
           break;
         case 'fail':
           this.arpeggio([392, 330, 262, 196], 0.11, 'square', 0.14);

@@ -1,18 +1,57 @@
 import { describe, expect, it } from 'vitest';
 import { LETTERS } from './constants';
 import { LEVEL_IDS, LEVELS } from './levels';
-import { THEMES } from './themes';
-import { buildLevelTrack, COIN_MAX, COIN_MIN, groundYAt, segmentY } from './trackBuilder';
+import { THEME_IDS, THEMES } from './themes';
+import { buildLevelTrack, COIN_MAX, COIN_MIN, EXCLUSIVE_CHUNKS, groundYAt, segmentY } from './trackBuilder';
+import type { GimmickId } from './types';
+
+const GIMMICKS: GimmickId[] = [
+  'classic',
+  'twin_rails',
+  'gates',
+  'bouncy',
+  'cannons',
+  'race',
+  'dark',
+  'pendulums',
+  'chase',
+  'crumble',
+  'tnt',
+  'traffic',
+  'updrafts',
+  'snowball',
+  'switch_race',
+  'ceiling',
+  'flames',
+  'pistons',
+  'glass',
+  'beat_flip',
+  'air_raid',
+];
 
 describe('levels', () => {
-  it('has 12 rides with unique ids in campaign order', () => {
-    expect(LEVELS).toHaveLength(12);
-    expect(new Set(LEVEL_IDS).size).toBe(12);
+  it('has 21 rides, one headline gimmick each, 3 per park in park order', () => {
+    expect(LEVELS).toHaveLength(21);
+    expect(new Set(LEVEL_IDS).size).toBe(21);
+    expect(LEVELS.map((level) => level.gimmick)).toEqual(GIMMICKS);
     LEVELS.forEach((level, index) => {
       expect(level.index).toBe(index);
       expect(THEMES[level.theme]).toBeDefined();
-      if (level.gimmicks.includes('chase')) expect(level.villain).toBeDefined();
+      expect(level.theme).toBe(THEME_IDS[Math.floor(index / 3)]);
+      expect(level.powerUps?.length ?? 0).toBeGreaterThan(0);
+      if (level.gimmick === 'chase' || level.gimmick === 'air_raid') expect(level.villain).toBeDefined();
     });
+  });
+
+  it('uses park-exclusive chunks only in their own park', () => {
+    for (const level of LEVELS) {
+      for (const chunk of level.chunks) {
+        const owner = EXCLUSIVE_CHUNKS[chunk.kind];
+        if (!owner) continue;
+        const park = THEME_IDS.find((id) => THEMES[id].exclusive === owner);
+        expect(park ?? level.theme).toBe(level.theme);
+      }
+    }
   });
 
   it.each(LEVELS.map((level) => [level.id, level] as const))(
@@ -27,6 +66,7 @@ describe('levels', () => {
       expect([...letters].sort()).toEqual([...LETTERS].sort());
       expect(count('golden')).toBe(1);
       expect(count('buddy')).toBe(2);
+      expect(count('power')).toBe(level.powerUps?.length ?? 0);
       expect(new Set(track.pickups.map((p) => p.id)).size).toBe(track.pickups.length);
 
       expect(track.checkpointX).not.toBeNull();

@@ -23,5 +23,12 @@ procedurally (`src/renderer/riders.ts`, looks in `src/renderer/looks.ts`), so ev
   (pixel 48, 112 in a 96×128 frame). The game draws each frame at 24×32 logical pixels with that point on the
   seat.
 
+## Templates
+
+Run `yarn templates:rolima-express` to regenerate the labeled #FF00FF guides in `_template/<id>.png`: a faint
+copy of the procedural art, the cell borders, the rail line (red) and the guides (cyan; the spiky hitbox is red).
+Paint over a copy, clear the magenta and the guides, and save it here as `<id>.png`. The game ignores
+`_template/`.
+
 New files are picked up automatically (`import.meta.glob`) and preloaded behind the loading screen. Restart
 the dev server after adding the first file to the folder.

@@ -3,7 +3,7 @@ import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { ALL_FRIEND_IDS, friendIds } from '../engine/characters';
-import { GOLDEN_CAR_STAMPS, STAMPS_PER_RIDE } from '../engine/constants';
+import { GOLDEN_CAR_STAMPS, RIVAL_COUNT, STAMPS_PER_RIDE } from '../engine/constants';
 import { LEVEL_IDS } from '../engine/levels';
 import type { EndlessResult, FriendId, LevelId, RideResult } from '../engine/types';
 
@@ -23,7 +23,7 @@ export type RideRecord = {
   bestCoins: number;
   /** Fastest clear, in seconds. */
   bestTimeSec: number | null;
-  /** Best race finish (1–4); null on non-race rides. */
+  /** Best race finish (1–6); null on non-race rides. */
   bestRank: number | null;
 };
 
@@ -109,14 +109,14 @@ export function rideStamps(record: RideRecord | undefined): number {
   return [record.cleared, record.coins, record.tarde, record.golden].filter(Boolean).length;
 }
 
-/** Stamps across the whole park (0–48). */
+/** Stamps across the whole park (0–84). */
 export function stampCount(rides: SaveData['rides']): number {
   return LEVEL_IDS.reduce((sum, id) => sum + rideStamps(rides[id]), 0);
 }
 
 export const TOTAL_STAMPS = LEVEL_IDS.length * STAMPS_PER_RIDE;
 
-/** The Golden Coaster Car skin unlocks at 32 of 48 stamps. */
+/** The Golden Coaster Car skin unlocks at 56 of 84 stamps. */
 export function goldenCarUnlocked(rides: SaveData['rides']): boolean {
   return stampCount(rides) >= GOLDEN_CAR_STAMPS;
 }
@@ -166,7 +166,7 @@ function sanitizeRide(raw: unknown): RideRecord | undefined {
     golden: saved.golden === true,
     bestCoins: count(saved.bestCoins),
     bestTimeSec: positiveOrNull(saved.bestTimeSec),
-    bestRank: rank === null ? null : Math.min(4, Math.max(1, Math.round(rank))),
+    bestRank: rank === null ? null : Math.min(RIVAL_COUNT + 1, Math.max(1, Math.round(rank))),
   };
 }
 

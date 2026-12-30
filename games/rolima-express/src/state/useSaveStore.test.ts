@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LEVEL_IDS } from '../engine/levels';
 import type { RideResult } from '../engine/types';
 import {
   applyRideResult,
@@ -7,6 +8,7 @@ import {
   isRideUnlocked,
   mergeSave,
   stampCount,
+  TOTAL_STAMPS,
   useSaveStore,
 } from './useSaveStore';
 
@@ -49,11 +51,11 @@ describe('ride cards', () => {
     });
   });
 
-  it('a 4th place race finish keeps mastery stamps but not the clear', () => {
+  it('a 4th place derby finish keeps mastery stamps but not the clear', () => {
     const card = applyRideResult(
       undefined,
       result({
-        levelId: 'trestle_derby',
+        levelId: 'jungle_derby',
         cleared: false,
         rank: 4,
         stamps: { clear: false, coins: true, tarde: false, golden: false },
@@ -61,7 +63,7 @@ describe('ride cards', () => {
     );
     expect(card).toMatchObject({ cleared: false, coins: true, bestRank: 4, bestTimeSec: null });
     expect(
-      applyRideResult(card, result({ levelId: 'trestle_derby', rank: 1, firstPlace: true })),
+      applyRideResult(card, result({ levelId: 'jungle_derby', rank: 1, firstPlace: true })),
     ).toMatchObject({
       cleared: true,
       firstPlace: true,
@@ -69,12 +71,12 @@ describe('ride cards', () => {
     });
   });
 
-  it('opens rides in order and unlocks the Golden Car at 32 stamps', () => {
+  it('opens rides in order and unlocks the Golden Car at 56 of 84 stamps', () => {
     const save = { rides: { timber_drop: applyRideResult(undefined, result()) }, unlockAll: false };
     expect(isRideUnlocked(save, 'timber_drop')).toBe(true);
-    expect(isRideUnlocked(save, 'gate_crasher')).toBe(true);
-    expect(isRideUnlocked(save, 'trestle_derby')).toBe(false);
-    expect(isRideUnlocked({ ...save, unlockAll: true }, 'starlight_colossus')).toBe(true);
+    expect(isRideUnlocked(save, 'twin_rails')).toBe(true);
+    expect(isRideUnlocked(save, 'gate_crasher')).toBe(false);
+    expect(isRideUnlocked({ ...save, unlockAll: true }, 'boss_bombardment')).toBe(true);
     const full = {
       cleared: true,
       firstPlace: false,
@@ -85,21 +87,11 @@ describe('ride cards', () => {
       bestTimeSec: 1,
       bestRank: null,
     };
-    const eight = Object.fromEntries(
-      [
-        'timber_drop',
-        'gate_crasher',
-        'trestle_derby',
-        'sky_hangar',
-        'ghost_train',
-        'neon_tunnel',
-        'alpine_rush',
-        'canyon_split',
-      ].map((id) => [id, full]),
-    );
-    expect(stampCount(eight)).toBe(32);
-    expect(goldenCarUnlocked(eight)).toBe(true);
-    expect(goldenCarUnlocked({ ...eight, canyon_split: { ...full, golden: false } })).toBe(false);
+    const fourteen = Object.fromEntries(LEVEL_IDS.slice(0, 14).map((id) => [id, full]));
+    expect(TOTAL_STAMPS).toBe(84);
+    expect(stampCount(fourteen)).toBe(56);
+    expect(goldenCarUnlocked(fourteen)).toBe(true);
+    expect(goldenCarUnlocked({ ...fourteen, timber_drop: { ...full, golden: false } })).toBe(false);
   });
 });
 
@@ -126,7 +118,7 @@ describe('mergeSave', () => {
         golden: false,
         bestCoins: 0,
         bestTimeSec: null,
-        bestRank: 4,
+        bestRank: 6,
       },
     });
     expect(merged.endless).toEqual({ bestDistanceM: 0, bestCoins: 0 });
@@ -134,6 +126,40 @@ describe('mergeSave', () => {
     expect(merged.playerId).toBeNull();
     expect(merged.musicVolume).toBe(100);
     expect(merged.rosterMode).toBe('classic');
+  });
+
+  it('keeps records only for rides that survived the 21-ride expansion', () => {
+    const record = {
+      cleared: true,
+      coins: true,
+      tarde: true,
+      golden: false,
+      bestCoins: 150,
+      bestTimeSec: 50,
+    };
+    const merged = mergeSave(
+      {
+        rides: {
+          timber_drop: record,
+          gate_crasher: record,
+          ghost_train: record,
+          sky_hangar: record,
+          flaviane_express: record,
+          trestle_derby: record,
+          neon_tunnel: record,
+          alpine_rush: record,
+          canyon_split: record,
+          volcano_plunge: record,
+          phantom_grand_prix: record,
+          starlight_colossus: record,
+        },
+      },
+      initialSave,
+    );
+    expect(Object.keys(merged.rides).sort()).toEqual(
+      ['flaviane_express', 'gate_crasher', 'ghost_train', 'sky_hangar', 'timber_drop'].sort(),
+    );
+    expect(merged.rides.ghost_train).toMatchObject({ cleared: true, bestCoins: 150, bestTimeSec: 50 });
   });
 });
 

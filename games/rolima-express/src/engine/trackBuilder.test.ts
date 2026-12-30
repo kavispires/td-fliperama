@@ -14,7 +14,7 @@ import {
 } from './trackBuilder';
 
 function sampleTrack() {
-  const b = createBuilder([], 150);
+  const b = createBuilder(null, 150);
   b.y = 250;
   flat(b, 100);
   ramp(b, 100, -40);

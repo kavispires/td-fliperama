@@ -6,7 +6,8 @@ export type TrackId = 'title' | ThemeId;
 
 /**
  * Original 16-bit coaster loops: a brassy fairground title march, a sunny boardwalk shuffle, a creaky spooky
- * midway waltz-feel, a twinkly alpine sprint and a driving neon-park synth run. Melody offsets are semitones
+ * midway waltz-feel, a bouncy jungle marimba, a twangy canyon
+ * gallop, a twinkly alpine sprint, a heavy Magma Foundry stomp and a driving neon-park synth run. Melody offsets are semitones
  * from `root`; `null` holds the previous note (or rests on a downbeat). None of these quote an existing song.
  */
 export const THEMES: Record<TrackId, Theme & { major: boolean }> = {
@@ -59,6 +60,39 @@ export const THEMES: Record<TrackId, Theme & { major: boolean }> = {
     chords: [0, 10, 8, 7],
     question: [0, 0, 12, 0, 10, 0, 7, 8],
     answer: [3, 5, 7, 10, 12, null, 10, 7],
+  },
+  jungle: {
+    // Bouncy marimba over a I–IV–vi–V shuffle; hopping pentatonic, all short strikes.
+    bpm: 156,
+    root: 62,
+    wave: 'triangle',
+    program: 12,
+    major: true,
+    chords: [0, 5, 9, 7],
+    question: [7, 4, 7, 9, 12, 9, 7, 4],
+    answer: [2, 4, 2, 0, null, -3, 0, null],
+  },
+  canyon: {
+    // A dusty minor gallop for twangy steel guitar: i–VI–VII–v, a big octave leap then a long fall.
+    bpm: 132,
+    root: 57,
+    wave: 'square',
+    program: 25,
+    major: false,
+    chords: [0, 8, 10, 7],
+    question: [0, 7, 12, null, 10, 7, 8, 7],
+    answer: [5, 3, 2, 3, 0, null, -5, null],
+  },
+  volcano: {
+    // Heavy foundry stomp: a Phrygian riff with a tritone hammer-blow on distorted guitar.
+    bpm: 148,
+    root: 50,
+    wave: 'sawtooth',
+    program: 30,
+    major: false,
+    chords: [0, 1, 5, 6],
+    question: [0, null, 0, 3, 1, null, 0, 6],
+    answer: [5, 3, 1, 0, 1, null, -1, 0],
   },
 };
 

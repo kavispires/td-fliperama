@@ -7,18 +7,29 @@ import clsx from 'clsx';
 import { Check, Coins, Dice5, Infinity as InfinityIcon, Lock, Map as MapIcon, Trophy } from 'lucide-react';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { CHARACTERS, friendIds, ROLE_IDS } from '../engine/characters';
-import { GOLDEN_CAR_STAMPS, LETTERS } from '../engine/constants';
+import { GOLDEN_CAR_STAMPS, LETTERS, STAMPS_PER_RIDE } from '../engine/constants';
 import { getLevel, LEVEL_IDS, LEVELS } from '../engine/levels';
-import { THEME_IDS } from '../engine/themes';
-import type { EndlessResult, FriendId, LevelId, RideResult, ThemeId } from '../engine/types';
+import { THEME_IDS, THEMES } from '../engine/themes';
+import type {
+  EndlessResult,
+  EnemyKind,
+  FriendId,
+  LevelId,
+  PowerUpId,
+  RideResult,
+  ThemeId,
+} from '../engine/types';
 import { gimmickText, parkName, rideName, roleText } from '../i18n/content';
 import { TEXT } from '../i18n/text';
+import { ENEMY_COLORS } from '../renderer/enemies';
 import { LETTER_COLORS } from '../renderer/gameRenderer';
+import { POWER_LOOK } from '../renderer/setPieces';
 import {
   clearedRideCount,
   goldenCarUnlocked,
   isRideUnlocked,
   type RideRecord,
+  rideStamps,
   type SaveData,
   stampCount,
   TOTAL_STAMPS,
@@ -395,8 +406,11 @@ export function PairSelect({
 
 const PARK_TINT: Record<ThemeId, string> = {
   boardwalk: 'from-sky-500/30',
+  jungle: 'from-emerald-500/30',
   midway: 'from-fuchsia-600/30',
+  canyon: 'from-orange-500/30',
   alpine: 'from-cyan-400/30',
+  volcano: 'from-red-600/30',
   neon_park: 'from-pink-500/30',
 };
 
@@ -445,7 +459,10 @@ interface MapProps {
   onUnlockAll?: (on: boolean) => void;
 }
 
-/** The 12 ride cards grouped by park, with their 4 stamps, locks and the Golden Car meter. */
+/**
+ * The 21 ride cards in 7 park rows of 3, each row badged with the park's exclusive mechanic and its stamp
+ * count, plus the 4 stamps per ride, locks and the Golden Car meter.
+ */
 export function ParkMap({ save, onPlay, onBack, onUnlockAll }: MapProps) {
   const t = useTranslation(TEXT).map;
   const language = useLanguage();
@@ -490,87 +507,99 @@ export function ParkMap({ save, onPlay, onBack, onUnlockAll }: MapProps) {
           )}
         </div>
       </div>
-      <div className="grid w-full gap-4 lg:grid-cols-2">
-        {THEME_IDS.map((theme) => (
-          <section
-            key={theme}
-            className={clsx(
-              'rounded-2xl border border-white/10 bg-gradient-to-br to-ink/90 p-3 backdrop-blur-sm',
-              PARK_TINT[theme],
-            )}
-            aria-labelledby={`rx-park-${theme}`}
-          >
-            <h3 id={`rx-park-${theme}`} className="mb-2 font-display text-lg font-black text-white">
-              {parkName(theme, language)}
-            </h3>
-            <ul className="grid grid-cols-3 gap-2">
-              {LEVELS.filter((level) => level.theme === theme).map((level) => {
-                const open = isRideUnlocked(save, level.id);
-                const record = save.rides[level.id];
-                const race = level.gimmicks.includes('race');
-                const name = rideName(level.id, language);
-                const lockId = `rx-lock-${level.id}`;
-                return (
-                  <li key={level.id} className="h-full">
-                    <button
-                      type="button"
-                      disabled={!open}
-                      // biome-ignore lint/a11y/noAutofocus: the newest open ride starts focused
-                      autoFocus={level.id === firstOpen}
-                      onClick={() => onPlay(level.id)}
-                      aria-describedby={open ? undefined : lockId}
-                      className={clsx(
-                        'group relative flex h-full w-full flex-col overflow-hidden rounded-xl border text-left transition focus-visible:outline-2 focus-visible:outline-accent-bright',
-                        open
-                          ? 'border-white/15 bg-ink/70 hover:-translate-y-0.5 hover:border-accent-bright/70'
-                          : 'cursor-not-allowed border-white/5 bg-ink/60',
-                      )}
-                    >
-                      <span className="relative block aspect-[16/7] overflow-hidden">
-                        <ParkScene
-                          theme={theme}
-                          billboards={level.billboards}
-                          cameraX={level.index * 410}
-                          className={clsx('size-full object-cover', !open && 'opacity-40 grayscale')}
-                        />
-                        <span className="absolute top-1 left-1.5 rounded bg-black/60 px-1.5 text-[0.6875rem] font-black text-white">
-                          {t.ride(level.index + 1)}
-                        </span>
-                        {!open && (
-                          <Lock
-                            className="absolute top-1/2 left-1/2 size-6 -translate-1/2 text-white/80"
-                            aria-hidden="true"
+      <div className="flex w-full flex-col gap-3">
+        {THEME_IDS.map((theme) => {
+          const rides = LEVELS.filter((level) => level.theme === theme);
+          const parkStamps = rides.reduce((sum, level) => sum + rideStamps(save.rides[level.id]), 0);
+          return (
+            <section
+              key={theme}
+              className={clsx(
+                'rounded-2xl border border-white/10 bg-gradient-to-br to-ink/90 p-3 backdrop-blur-sm',
+                PARK_TINT[theme],
+              )}
+              aria-labelledby={`rx-park-${theme}`}
+            >
+              <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h3 id={`rx-park-${theme}`} className="font-display text-lg font-black text-white">
+                  {parkName(theme, language)}
+                </h3>
+                <span className="rounded-full border border-amber-300/50 bg-black/45 px-2 py-0.5 text-[0.6875rem] font-bold text-amber-200">
+                  {t.exclusive(gimmickText(THEMES[theme].exclusive, language).name)}
+                </span>
+                <span className="ml-auto font-mono text-xs text-white/70">
+                  {t.stamps(parkStamps, rides.length * STAMPS_PER_RIDE)}
+                </span>
+              </div>
+              <ul className="grid grid-cols-3 gap-2">
+                {rides.map((level) => {
+                  const open = isRideUnlocked(save, level.id);
+                  const record = save.rides[level.id];
+                  const race = level.gimmick === 'race' || level.gimmick === 'switch_race';
+                  const name = rideName(level.id, language);
+                  const lockId = `rx-lock-${level.id}`;
+                  return (
+                    <li key={level.id} className="h-full">
+                      <button
+                        type="button"
+                        disabled={!open}
+                        // biome-ignore lint/a11y/noAutofocus: the newest open ride starts focused
+                        autoFocus={level.id === firstOpen}
+                        onClick={() => onPlay(level.id)}
+                        aria-describedby={open ? undefined : lockId}
+                        className={clsx(
+                          'group relative flex h-full w-full flex-col overflow-hidden rounded-xl border text-left transition focus-visible:outline-2 focus-visible:outline-accent-bright',
+                          open
+                            ? 'border-white/15 bg-ink/70 hover:-translate-y-0.5 hover:border-accent-bright/70'
+                            : 'cursor-not-allowed border-white/5 bg-ink/60',
+                        )}
+                      >
+                        <span className="relative block aspect-[16/6] overflow-hidden">
+                          <ParkScene
+                            theme={theme}
+                            billboards={level.billboards}
+                            cameraX={level.index * 410}
+                            className={clsx('size-full object-cover', !open && 'opacity-40 grayscale')}
                           />
-                        )}
-                      </span>
-                      <span className="flex flex-col gap-1 p-2">
-                        <span className="font-display text-sm leading-tight font-black text-white">
-                          {name}
-                        </span>
-                        <span className="text-[0.6875rem] leading-tight text-white/60">
-                          {level.gimmicks.map((g) => gimmickText(g, language).name).join(' · ') || t.classic}
-                        </span>
-                        {open ? (
-                          <StampRow record={record} race={race} />
-                        ) : (
-                          <span id={lockId} className="text-[0.6875rem] text-white/50">
-                            {t.lockedHint}
+                          <span className="absolute top-1 left-1.5 rounded bg-black/60 px-1.5 text-[0.6875rem] font-black text-white">
+                            {t.ride(level.index + 1)}
                           </span>
-                        )}
-                        {record?.bestTimeSec != null && (
-                          <span className="text-[0.625rem] text-white/50 tabular-nums">
-                            {t.best(formatTime(record.bestTimeSec))}
-                            {record.bestRank !== null && ` · ${t.rank(record.bestRank)}`}
+                          {!open && (
+                            <Lock
+                              className="absolute top-1/2 left-1/2 size-6 -translate-1/2 text-white/80"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </span>
+                        <span className="flex flex-col gap-1 p-2">
+                          <span className="font-display text-sm leading-tight font-black text-white">
+                            {name}
                           </span>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
+                          <span className="text-[0.6875rem] leading-tight text-white/60">
+                            {gimmickText(level.gimmick, language).name}
+                          </span>
+                          {open ? (
+                            <StampRow record={record} race={race} />
+                          ) : (
+                            <span id={lockId} className="text-[0.6875rem] text-white/50">
+                              {t.lockedHint}
+                            </span>
+                          )}
+                          {record?.bestTimeSec != null && (
+                            <span className="text-[0.625rem] text-white/50 tabular-nums">
+                              {t.best(formatTime(record.bestTimeSec))}
+                              {record.bestRank !== null && ` · ${t.rank(record.bestRank)}`}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
       </div>
       <MenuButton icon="back" back onClick={onBack}>
         {t.back}
@@ -730,6 +759,9 @@ export function EndlessResults({ result, outcome, bestDistanceM, onRetry, onHome
 // How to play
 // ---------------------------------------------------------------------------------------------------------
 
+const ENEMY_KINDS: readonly EnemyKind[] = ['cruiser', 'spring_cruiser', 'drifter', 'tosser', 'spiky'];
+const POWER_IDS: readonly PowerUpId[] = ['glitter_mug', 'magnet', 'nitro', 'slow_mo', 'balloon'];
+
 export function HowToPlay({ onClose }: { onClose: () => void }) {
   const t = useTranslation(TEXT).howTo;
   const language = useLanguage();
@@ -743,7 +775,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
     return () => dialog.close();
   }, []);
   const h3 = 'font-display text-lg font-bold text-white';
-  const gimmicks = [...new Set(LEVELS.flatMap((level) => level.gimmicks))];
+  const gimmicks = [...new Set(LEVELS.map((level) => level.gimmick))];
   return (
     <dialog
       data-pad-modal
@@ -768,6 +800,36 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           <p>{t.pairText}</p>
           <h3 className={h3}>{t.card}</h3>
           <p>{t.cardText}</p>
+          <h3 className={h3}>{t.enemies}</h3>
+          <p>{t.enemiesText}</p>
+          <ul className="flex flex-col gap-1">
+            {ENEMY_KINDS.map((kind) => (
+              <li key={kind} className="flex items-start gap-2">
+                <span
+                  className="mt-1 size-3 shrink-0 rounded-t-full"
+                  style={{ background: ENEMY_COLORS[kind] }}
+                  aria-hidden="true"
+                />
+                <span>{t.enemyList[kind]}</span>
+              </li>
+            ))}
+          </ul>
+          <h3 className={h3}>{t.powers}</h3>
+          <p>{t.powersText}</p>
+          <ul className="flex flex-col gap-1">
+            {POWER_IDS.map((id) => (
+              <li key={id} className="flex items-start gap-2">
+                <span
+                  className="flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-black text-black"
+                  style={{ background: POWER_LOOK[id].color }}
+                  aria-hidden="true"
+                >
+                  {POWER_LOOK[id].glyph}
+                </span>
+                <span>{t.powerList[id]}</span>
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="flex flex-col gap-2">
           <h3 className={h3}>{t.roles}</h3>

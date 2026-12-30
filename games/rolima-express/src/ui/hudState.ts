@@ -1,5 +1,13 @@
 import { distanceMeters, rideProgress } from '../engine/simulation';
-import type { FriendId, GameResult, GameState, Letter, VillainId } from '../engine/types';
+import type {
+  BeatColor,
+  FriendId,
+  GameResult,
+  GameState,
+  Letter,
+  PowerUpId,
+  VillainId,
+} from '../engine/types';
 import type { RideRecordUpdate } from '../state/useSaveStore';
 
 /** What the React HUD shows, pushed only when something changed (rounded so it doesn't churn every frame). */
@@ -23,6 +31,15 @@ export type HudSnapshot = {
   /** 0–1000 (per-mille) along the ride. */
   progress: number;
   meters: number;
+  /** The active power barrel, its time left in tenths of a second and its full duration in tenths. */
+  power: PowerUpId | null;
+  powerLeft: number;
+  powerTotal: number;
+  /** Beat-flip clock (0–3) and the solid colour, or null off beat-flip stretches. */
+  beat: number | null;
+  beatSolid: BeatColor | null;
+  /** Stomps chained in the current jump. */
+  combo: number;
 };
 
 export function hudSnapshot(state: GameState, paused: boolean): HudSnapshot {
@@ -45,6 +62,12 @@ export function hudSnapshot(state: GameState, paused: boolean): HudSnapshot {
     racers: state.rivals.length + 1,
     progress: state.mode === 'ride' ? Math.round(rideProgress(state) * 1000) : 0,
     meters: Math.floor(distanceMeters(state)),
+    power: state.power?.id ?? null,
+    powerLeft: state.power ? Math.ceil(state.power.timer * 10) : 0,
+    powerTotal: state.power ? Math.round(state.power.duration * 10) : 0,
+    beat: state.beat?.beat ?? null,
+    beatSolid: state.beat?.solid ?? null,
+    combo: state.car.stompCombo,
   };
 }
 

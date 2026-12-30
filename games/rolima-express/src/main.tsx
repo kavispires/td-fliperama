@@ -5,10 +5,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './index.css';
+import { CAR_SPRITE_URLS } from './renderer/cars';
+import { ENEMY_SPRITE_URLS } from './renderer/enemies';
 import { RIDER_SPRITE_URLS } from './renderer/riders';
 
-/** Every image the game draws: only the optional rider sprite sheets (the rest is procedural). */
-const ASSET_URLS: readonly string[] = RIDER_SPRITE_URLS;
+/** Every image the game draws: only the optional car and rider sheets and enemy sprites (the rest is procedural). */
+const ASSET_URLS: readonly string[] = [...CAR_SPRITE_URLS, ...RIDER_SPRITE_URLS, ...ENEMY_SPRITE_URLS];
 
 applyDocumentLanguage();
 watchControlInput();

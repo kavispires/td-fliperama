@@ -1,7 +1,8 @@
 /**
- * The four parks' parallax backdrops. Each theme paints a fixed sky plus far (×0.08), mid (×0.25) and near
+ * The seven parks' parallax backdrops. Each theme paints a fixed sky plus far (×0.08), mid (×0.25) and near
  * (×0.55) layers once into offscreen canvases; per frame only the cached tiles are blitted, plus a few live
- * touches (the turning Ferris wheel, drifting snow, neon searchlights and blinking bulbs).
+ * touches (the turning Ferris wheel, drifting snow, neon searchlights, blinking bulbs, jungle sunbeams and
+ * pollen, canyon dust, foundry smoke and embers).
  */
 import { VIEW_HEIGHT, VIEW_WIDTH } from '../engine/constants';
 import { THEMES, type ThemeSpec } from '../engine/themes';
@@ -65,6 +66,11 @@ function ridgeY(x: number, base: number, height: number, seed: number, jag: numb
     height * 0.2 * Math.sin(u * 7 + seed * 2) -
     r * jag
   );
+}
+
+/** A 0–1 hash for a column, for grass and fern heights. */
+function hashY(x: number): number {
+  return rng(Math.round(x) + 5)();
 }
 
 function ridge(ctx: Ctx2D, base: number, height: number, seed: number, jag: number, fill: string, step = 8) {
@@ -201,6 +207,157 @@ function building(
       }
 }
 
+/** A broad rainforest tree: a dark trunk under clustered canopy puffs. */
+function jungleTree(ctx: Ctx2D, x: number, base: number, h: number, leaf: string, seed: number) {
+  const r = rng(seed);
+  poly(ctx, [x - 4, base, x - 2, base - h * 0.7, x + 2, base - h * 0.7, x + 4, base], dark(leaf, 0.55));
+  const top = base - h;
+  for (let i = 0; i < 7; i++) {
+    const px = x + (r() - 0.5) * h * 0.7;
+    const py = top + r() * h * 0.28;
+    const pr = h * (0.13 + r() * 0.1);
+    circle(ctx, px, py + 2, pr, dark(leaf, 0.25));
+    circle(ctx, px, py, pr, leaf);
+    circle(ctx, px - pr * 0.3, py - pr * 0.35, pr * 0.45, light(leaf, 0.12));
+  }
+}
+
+/** A drooping vine hanging from `y` with little leaves. */
+function vine(ctx: Ctx2D, x: number, y: number, len: number, color: string, seed: number) {
+  const r = rng(seed);
+  const sway = (r() - 0.5) * 18;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + sway, y + len * 0.6, x + sway * 0.4, y + len);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  for (let t = 0.15; t < 1; t += 0.12) {
+    const vx = x + sway * 2 * t * (1 - t) + sway * 0.4 * t * t;
+    const vy = y + len * t;
+    oval(ctx, vx + (t * 10 > 5 ? 2.5 : -2.5), vy, 3, 1.5, light(color, 0.1), t * 10 > 5 ? 0.5 : -0.5);
+  }
+}
+
+/** A stepped temple ruin with a dark doorway; `cracked` knocks a chunk off the top. */
+function temple(ctx: Ctx2D, x: number, base: number, w: number, h: number, stone: string, cracked: boolean) {
+  const steps = 5;
+  for (let i = 0; i < steps; i++) {
+    const sw = w * (1 - i * 0.16);
+    const sy = base - ((i + 1) * h) / steps;
+    rect(ctx, x - sw / 2, sy, sw, h / steps + 0.5, i % 2 ? stone : dark(stone, 0.08));
+    rect(ctx, x - sw / 2, sy, sw, 1.2, light(stone, 0.18));
+    rect(ctx, x + sw / 2 - 3, sy, 3, h / steps, dark(stone, 0.25));
+  }
+  const top = base - h;
+  rect(ctx, x - w * 0.12, top - h * 0.18, w * 0.24, h * 0.18, stone);
+  roundRect(ctx, x - w * 0.05, top - h * 0.14, w * 0.1, h * 0.14, 2, dark(stone, 0.6));
+  if (cracked)
+    poly(
+      ctx,
+      [x + w * 0.06, top - h * 0.18, x + w * 0.13, top - h * 0.18, x + w * 0.13, top - h * 0.05],
+      dark(stone, 0.7),
+    );
+  roundRect(ctx, x - w * 0.07, base - h * 0.28, w * 0.14, h * 0.28, 3, dark(stone, 0.6));
+}
+
+/** A flat-topped mesa with banded strata. */
+function mesa(ctx: Ctx2D, x: number, base: number, w: number, h: number, rock: string, seed: number) {
+  const r = rng(seed);
+  const top = base - h;
+  const cap = w * (0.55 + r() * 0.2);
+  const pts = [
+    x - w / 2,
+    base,
+    x - cap / 2 - 4,
+    top + 6,
+    x - cap / 2,
+    top,
+    x + cap / 2,
+    top,
+    x + cap / 2 + 6,
+    top + 10,
+    x + w / 2,
+    base,
+  ];
+  poly(ctx, pts, rock);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+  ctx.closePath();
+  ctx.clip();
+  for (let k = 0; k < 5; k++) {
+    const by = top + 8 + k * (h / 5) + r() * 4;
+    rect(ctx, x - w / 2, by, w, 2 + r() * 3, alpha(k % 2 ? light(rock, 0.18) : dark(rock, 0.18), 0.8));
+  }
+  poly(
+    ctx,
+    [x + cap * 0.1, top, x + cap / 2, top, x + cap / 2 + 6, top + 10, x + w / 2, base, x + w * 0.15, base],
+    alpha(dark(rock, 0.3), 0.6),
+  );
+  ctx.restore();
+}
+
+/** A saguaro cactus with two arms. */
+function saguaro(ctx: Ctx2D, x: number, base: number, h: number, color: string) {
+  const w = h * 0.14;
+  roundRect(ctx, x - w / 2, base - h, w, h, w / 2, color);
+  roundRect(ctx, x - w * 1.9, base - h * 0.62, w * 0.8, h * 0.3, w * 0.4, color);
+  rect(ctx, x - w * 1.9, base - h * 0.38, w * 1.6, w * 0.7, color);
+  roundRect(ctx, x + w * 1.1, base - h * 0.78, w * 0.8, h * 0.34, w * 0.4, color);
+  rect(ctx, x + w * 0.3, base - h * 0.5, w * 1.6, w * 0.7, color);
+  rect(ctx, x - w * 0.15, base - h + 2, w * 0.25, h - 4, alpha(light(color, 0.3), 0.6));
+}
+
+/** A rusted iron trestle bridge silhouette (X-braced spans). */
+function ironBridge(ctx: Ctx2D, x0: number, x1: number, deck: number, base: number, color: string) {
+  rect(ctx, x0, deck - 3, x1 - x0, 4, color);
+  for (let x = x0; x < x1; x += 24) {
+    rect(ctx, x, deck, 2.5, base - deck, color);
+    line(ctx, x, deck, x + 24, base, alpha(color, 0.85), 1.2);
+    line(ctx, x + 24, deck, x, base, alpha(color, 0.85), 1.2);
+  }
+}
+
+/** A foundry smokestack with a glowing band near the top. */
+function smokestack(ctx: Ctx2D, x: number, base: number, w: number, h: number, body: string, glowC: string) {
+  poly(ctx, [x - w / 2, base, x - w * 0.38, base - h, x + w * 0.38, base - h, x + w / 2, base], body);
+  rect(ctx, x - w * 0.45, base - h - 3, w * 0.9, 4, dark(body, 0.3));
+  for (let k = 1; k < 4; k++)
+    rect(ctx, x - w * 0.44, base - h + k * (h / 4), w * 0.88, 1.2, dark(body, 0.35));
+  glow(ctx, x, base - h - 2, w * 1.2, glowC, 0.35);
+}
+
+/** A glowing lava fall pouring from a ledge at (`x`, `top`) into a pool at `bottom`. */
+function lavaFall(ctx: Ctx2D, x: number, top: number, bottom: number, w: number) {
+  glow(ctx, x, (top + bottom) / 2, w * 3, '#f97316', 0.35);
+  const g = ctx.createLinearGradient(0, top, 0, bottom);
+  g.addColorStop(0, '#fde047');
+  g.addColorStop(0.4, '#f97316');
+  g.addColorStop(1, '#dc2626');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(x - w * 0.4, top);
+  ctx.quadraticCurveTo(x - w * 0.55, (top + bottom) / 2, x - w * 0.5, bottom);
+  ctx.lineTo(x + w * 0.5, bottom);
+  ctx.quadraticCurveTo(x + w * 0.55, (top + bottom) / 2, x + w * 0.4, top);
+  ctx.closePath();
+  ctx.fill();
+  for (let k = 0; k < 3; k++)
+    line(
+      ctx,
+      x - w * 0.25 + k * w * 0.25,
+      top + 4,
+      x - w * 0.3 + k * w * 0.3,
+      bottom - 4,
+      alpha('#fef08a', 0.55),
+      0.8,
+    );
+  oval(ctx, x, bottom, w * 1.6, 4, '#f97316');
+  glow(ctx, x, bottom, w * 2.4, '#fde047', 0.5);
+}
+
 // --- Sky ---------------------------------------------------------------------------------------------------
 
 function paintSky(ctx: Ctx2D, theme: ThemeSpec) {
@@ -273,6 +430,86 @@ function paintSky(ctx: Ctx2D, theme: ThemeSpec) {
         line(ctx, 0, 160 + i * 18, VIEW_WIDTH, 160 + i * 18, alpha('#f0abfc', 0.05 + i * 0.02), 1);
       circle(ctx, 80, 64, 16, '#fdf4ff');
       glow(ctx, 80, 64, 50, '#f0abfc', 0.35);
+      break;
+    }
+    case 'jungle': {
+      // A hazy sun through the canopy with god-ray shafts.
+      glow(ctx, 360, 40, 170, '#fef9c3', 0.5);
+      circle(ctx, 360, 40, 20, '#fefce8');
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const [dx, w] of [
+        [-150, 26],
+        [-80, 16],
+        [-20, 34],
+        [60, 18],
+        [130, 28],
+      ] as const) {
+        const g = ctx.createLinearGradient(360, 40, 360 + dx * 1.8, 360);
+        g.addColorStop(0, alpha('#fef9c3', 0.24));
+        g.addColorStop(1, alpha('#fef9c3', 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(360, 40);
+        ctx.lineTo(360 + dx * 1.8 - w, 380);
+        ctx.lineTo(360 + dx * 1.8 + w, 380);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      // Parrots crossing the haze.
+      for (const [bx, by, c] of [
+        [90, 80, '#ef4444'],
+        [116, 92, '#2563eb'],
+        [210, 60, '#facc15'],
+      ] as const) {
+        poly(ctx, [bx - 5, by, bx, by - 4, bx + 6, by - 1, bx, by + 2], c);
+        poly(ctx, [bx - 1, by - 1, bx - 6, by - 7, bx + 2, by - 2], dark(c, 0.25));
+      }
+      break;
+    }
+    case 'canyon': {
+      // A huge low sun in the dust, thin streaky clouds and circling vultures.
+      glow(ctx, 300, 230, 220, '#fde68a', 0.45);
+      glow(ctx, 300, 230, 70, '#fef3c7', 0.75);
+      circle(ctx, 300, 230, 34, '#fff7ed');
+      for (const [x, y, w] of [
+        [60, 70, 140],
+        [240, 110, 180],
+        [380, 50, 110],
+        [120, 150, 90],
+      ] as const) {
+        oval(ctx, x + w / 2, y, w / 2, 3.5, alpha('#fdba74', 0.55));
+        oval(ctx, x + w / 2 + 10, y + 3, w / 2.6, 2, alpha('#7c2d12', 0.25));
+      }
+      for (const [bx, by] of [
+        [150, 60],
+        [176, 74],
+        [420, 96],
+      ] as const) {
+        ctx.beginPath();
+        ctx.moveTo(bx - 7, by - 1);
+        ctx.quadraticCurveTo(bx - 3, by - 5, bx, by);
+        ctx.quadraticCurveTo(bx + 3, by - 5, bx + 7, by - 1);
+        ctx.strokeStyle = '#431407';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+      vgrad(ctx, 0, 200, VIEW_WIDTH, 180, [alpha('#fbbf24', 0), alpha('#fed7aa', 0.45)]);
+      break;
+    }
+    case 'volcano': {
+      // Charcoal smoke banks lit red from below.
+      const r = rng(66);
+      for (let i = 0; i < 14; i++) {
+        const x = r() * VIEW_WIDTH;
+        const y = 20 + r() * 150;
+        const s = 24 + r() * 40;
+        oval(ctx, x, y + 6, s * 1.4, s * 0.45, alpha('#7f1d1d', 0.3));
+        oval(ctx, x, y, s * 1.3, s * 0.4, alpha('#1c1917', 0.55));
+      }
+      glow(ctx, 240, 380, 320, '#ef4444', 0.45);
+      glow(ctx, 120, 360, 160, '#f97316', 0.3);
       break;
     }
   }
@@ -381,6 +618,73 @@ function paintFar(ctx: Ctx2D, theme: ThemeSpec) {
           x += w + 2;
         }
         rect(ctx, 0, 288, TILE, 200, '#0b1028');
+      });
+      break;
+    case 'jungle':
+      tiled(ctx, () => {
+        // Rolling canopy domes and a stepped temple poking out of the mist.
+        const back = mix(theme.farLayer, theme.sky[1], 0.45);
+        const r = rng(31);
+        for (let x = -20; x < TILE + 20; x += 26 + r() * 16)
+          circle(ctx, x, 236 + r() * 14, 22 + r() * 16, back);
+        temple(ctx, 640, 238, 120, 92, mix('#57534e', theme.sky[1], 0.45), true);
+        temple(ctx, 210, 242, 70, 52, mix('#57534e', theme.sky[1], 0.55), false);
+        rect(ctx, 0, 240, TILE, 200, back);
+        const front = mix(theme.farLayer, theme.sky[1], 0.2);
+        for (let x = -10; x < TILE + 10; x += 22 + r() * 12)
+          circle(ctx, x, 262 + r() * 10, 18 + r() * 12, front);
+        rect(ctx, 0, 264, TILE, 200, front);
+        vgrad(ctx, 0, 222, TILE, 50, [alpha('#ecfccb', 0), alpha('#ecfccb', 0.3), alpha('#ecfccb', 0)]);
+      });
+      break;
+    case 'canyon':
+      tiled(ctx, () => {
+        // Distant mesas in the dust haze.
+        const haze = mix(theme.farLayer, theme.sky[2], 0.45);
+        for (const [x, w, h, seed] of [
+          [80, 180, 90, 1],
+          [330, 120, 60, 2],
+          [560, 220, 110, 3],
+          [820, 150, 75, 4],
+        ] as const)
+          mesa(ctx, x, 272, w, h, haze, seed);
+        rect(ctx, 0, 270, TILE, 200, mix(theme.farLayer, theme.sky[2], 0.35));
+        vgrad(ctx, 0, 230, TILE, 50, [alpha('#fde68a', 0), alpha('#fde68a', 0.25)]);
+      });
+      break;
+    case 'volcano':
+      tiled(ctx, () => {
+        // The volcano: a dark cone with a glowing crater and lava rivers.
+        const c = theme.farLayer;
+        const cx = 480;
+        poly(ctx, [cx - 300, 290, cx - 46, 120, cx + 46, 120, cx + 300, 290], c);
+        poly(ctx, [cx, 120, cx + 46, 120, cx + 300, 290, cx + 60, 290], dark(c, 0.3));
+        glow(ctx, cx, 116, 90, '#f97316', 0.6);
+        oval(ctx, cx, 121, 44, 5, '#fb923c');
+        for (const [dx, ex] of [
+          [-20, -120],
+          [14, 70],
+          [30, 190],
+        ] as const) {
+          ctx.beginPath();
+          ctx.moveTo(cx + dx, 123);
+          ctx.quadraticCurveTo(cx + (dx + ex) / 2 + 20, 200, cx + ex, 290);
+          ctx.strokeStyle = alpha('#f97316', 0.85);
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.strokeStyle = alpha('#fde047', 0.6);
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+        // Far foundry stacks on the flats.
+        for (const [x, h] of [
+          [60, 90],
+          [100, 120],
+          [820, 100],
+          [870, 70],
+        ] as const)
+          smokestack(ctx, x, 290, 16, h, mix(c, '#000000', 0.2), '#ef4444');
+        rect(ctx, 0, 286, TILE, 200, dark(c, 0.35));
       });
       break;
   }
@@ -512,6 +816,123 @@ function paintMid(ctx: Ctx2D, theme: ThemeSpec) {
         rect(ctx, 0, 298, TILE, 200, '#0b1028');
       });
       break;
+    case 'jungle':
+      tiled(ctx, () => {
+        // Broken colonnade and an archway swallowed by trees.
+        const stone = '#78716c';
+        for (const [x, h] of [
+          [120, 70],
+          [150, 52],
+          [180, 64],
+          [210, 30],
+        ] as const) {
+          rect(ctx, x - 7, 300 - h, 14, h, stone);
+          rect(ctx, x - 9, 300 - h - 4, 18, 5, light(stone, 0.1));
+          rect(ctx, x + 3, 300 - h, 4, h, dark(stone, 0.25));
+          for (let y = 300 - h + 8; y < 300; y += 12) rect(ctx, x - 7, y, 14, 1, dark(stone, 0.3));
+        }
+        rect(ctx, 113, 226, 82, 8, stone);
+        // Arch.
+        const ax = 520;
+        rect(ctx, ax - 40, 210, 16, 90, stone);
+        rect(ctx, ax + 24, 210, 16, 90, stone);
+        ctx.beginPath();
+        ctx.arc(ax, 214, 40, Math.PI, 0);
+        ctx.arc(ax, 214, 24, 0, Math.PI, true);
+        ctx.closePath();
+        ctx.fillStyle = stone;
+        ctx.fill();
+        circle(ctx, ax, 186, 6, '#facc15');
+        circle(ctx, ax, 186, 3, '#065f46');
+        const r = rng(41);
+        for (const x of [40, 300, 400, 660, 760, 900]) jungleTree(ctx, x, 300, 110 + r() * 50, '#15803d', x);
+        for (let i = 0; i < 10; i++) vine(ctx, r() * TILE, 140 + r() * 40, 60 + r() * 50, '#166534', i + 3);
+        rect(ctx, 0, 296, TILE, 200, '#14532d');
+        for (let x = 0; x < TILE; x += 9)
+          poly(ctx, [x, 298, x + 4, 288 - hashY(x) * 8, x + 8, 298], '#166534');
+      });
+      break;
+    case 'canyon':
+      tiled(ctx, () => {
+        // Hoodoos, a rusted mining trestle, a water tower and a windmill.
+        const rock = '#9a3412';
+        mesa(ctx, 160, 300, 200, 120, rock, 11);
+        mesa(ctx, 760, 300, 160, 90, dark(rock, 0.08), 12);
+        for (const [x, h] of [
+          [330, 80],
+          [352, 54],
+          [620, 66],
+        ] as const) {
+          poly(ctx, [x - 8, 300, x - 5, 300 - h, x + 5, 300 - h, x + 8, 300], dark(rock, 0.12));
+          oval(ctx, x, 300 - h, 9, 5, light(rock, 0.08));
+        }
+        ironBridge(ctx, 380, 600, 220, 300, '#57534e');
+        // Water tower.
+        const wx = 900;
+        for (const dx of [-14, 14]) line(ctx, wx + dx, 300, wx + dx * 0.6, 200, '#44403c', 2);
+        line(ctx, wx - 14, 260, wx + 14, 230, '#44403c', 1);
+        line(ctx, wx + 14, 260, wx - 14, 230, '#44403c', 1);
+        roundRect(ctx, wx - 18, 172, 36, 30, 3, '#78350f');
+        poly(ctx, [wx - 20, 172, wx + 20, 172, wx, 158], '#57534e');
+        for (let k = 0; k < 4; k++) rect(ctx, wx - 18, 178 + k * 7, 36, 1, '#451a03');
+        // Windmill.
+        const mx = 50;
+        line(ctx, mx - 8, 300, mx, 200, '#44403c', 1.6);
+        line(ctx, mx + 8, 300, mx, 200, '#44403c', 1.6);
+        for (let i = 0; i < 8; i++) {
+          const a = (i * TAU) / 8;
+          line(ctx, mx, 200, mx + Math.cos(a) * 18, 200 + Math.sin(a) * 18, '#57534e', 2.2);
+        }
+        circle(ctx, mx, 200, 3, '#292524');
+        rect(ctx, 0, 298, TILE, 200, '#c2410c');
+        for (let x = 0; x < TILE; x += 30) oval(ctx, x + 15, 300, 12, 2, alpha('#7c2d12', 0.35));
+      });
+      break;
+    case 'volcano':
+      tiled(ctx, () => {
+        // The foundry: sheds with glowing windows, a pouring crucible and lava falls off a basalt ledge.
+        const steel = '#1c1917';
+        const ledge = '#292524';
+        poly(ctx, [580, 300, 600, 170, 760, 160, 800, 300], ledge);
+        poly(ctx, [700, 163, 760, 160, 800, 300, 720, 300], dark(ledge, 0.3));
+        lavaFall(ctx, 640, 172, 300, 16);
+        lavaFall(ctx, 724, 166, 300, 11);
+        for (const [x, w, h] of [
+          [80, 120, 80],
+          [300, 150, 100],
+          [860, 90, 70],
+        ] as const) {
+          rect(ctx, x, 300 - h, w, h, steel);
+          poly(ctx, [x - 4, 300 - h, x + w + 4, 300 - h, x + w / 2, 300 - h - 22], dark(steel, 0.2));
+          for (let wx = x + 8; wx < x + w - 10; wx += 16) {
+            rect(ctx, wx, 300 - h + 16, 8, 12, '#f97316');
+            glow(ctx, wx + 4, 300 - h + 22, 12, '#f97316', 0.35);
+          }
+          rect(ctx, x + w - 4, 300 - h, 4, h, '#0c0a09');
+        }
+        smokestack(ctx, 140, 220, 18, 70, '#292524', '#f97316');
+        smokestack(ctx, 400, 200, 22, 80, '#292524', '#ef4444');
+        // Gantry crane and a tilted crucible pouring a molten ribbon.
+        rect(ctx, 470, 130, 110, 6, '#44403c');
+        rect(ctx, 474, 136, 5, 164, '#44403c');
+        line(ctx, 540, 136, 540, 170, '#57534e', 1);
+        ctx.save();
+        ctx.translate(540, 182);
+        ctx.rotate(0.5);
+        roundRect(ctx, -14, -12, 28, 24, 4, '#44403c');
+        oval(ctx, 0, -12, 14, 3, '#fde047');
+        ctx.restore();
+        ctx.beginPath();
+        ctx.moveTo(548, 170);
+        ctx.quadraticCurveTo(560, 210, 556, 300);
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        glow(ctx, 556, 240, 30, '#f97316', 0.35);
+        rect(ctx, 0, 298, TILE, 200, '#0c0a09');
+        for (let x = 0; x < TILE; x += 40) rect(ctx, x, 298, 30, 1.5, alpha('#f97316', 0.4));
+      });
+      break;
   }
 }
 
@@ -636,6 +1057,82 @@ function paintNear(ctx: Ctx2D, theme: ThemeSpec, billboards: boolean) {
         for (let x = 0; x < TILE; x += 24) rect(ctx, x, 336, 12, 2, alpha('#e879f9', 0.6));
       });
       break;
+    case 'jungle':
+      tiled(ctx, () => {
+        // Giant trunks with hanging vines, ferns and broad leaves along the floor.
+        const r = rng(52);
+        for (const x of [70, 430, 810]) {
+          rect(ctx, x - 9, -PAD, 18, 400, '#3f2a14');
+          rect(ctx, x + 3, -PAD, 5, 400, '#2b1d0e');
+          for (let k = 0; k < 3; k++) vine(ctx, x + (k - 1) * 20, -PAD, 120 + r() * 120, '#15803d', x + k);
+        }
+        for (let i = 0; i < 8; i++) vine(ctx, r() * TILE, -PAD, 70 + r() * 80, '#166534', 90 + i);
+        for (let x = 0; x < TILE; x += 34) {
+          const h = 22 + r() * 22;
+          for (const a of [-1.1, -0.6, -0.2, 0.2, 0.6, 1.1])
+            oval(ctx, x + Math.sin(a) * h * 0.6, 336 - Math.cos(a) * h * 0.55, h * 0.5, 4, '#166534', a);
+        }
+        rect(ctx, 0, 334, TILE, 120, '#052e16');
+        for (let x = 10; x < TILE; x += 90) {
+          oval(ctx, x, 330, 16, 6, '#15803d', -0.3);
+          line(ctx, x - 14, 334, x + 14, 326, '#4ade80', 0.6);
+        }
+      });
+      break;
+    case 'canyon':
+      tiled(ctx, () => {
+        // Saguaros, boulders and a split-rail fence on the sand.
+        for (const [x, h] of [
+          [90, 64],
+          [360, 46],
+          [600, 72],
+          [880, 52],
+        ] as const)
+          saguaro(ctx, x, 338, h, '#3f6212');
+        for (const [x, s] of [
+          [220, 14],
+          [470, 10],
+          [740, 18],
+        ] as const) {
+          oval(ctx, x, 336, s * 1.3, s * 0.8, '#7c2d12');
+          oval(ctx, x - s * 0.3, 333 - s * 0.2, s * 0.6, s * 0.3, alpha('#fdba74', 0.4));
+        }
+        for (let x = 0; x < TILE; x += 48) rect(ctx, x, 312, 3, 26, '#78350f');
+        rect(ctx, 0, 318, TILE, 2, '#78350f');
+        rect(ctx, 0, 328, TILE, 2, '#78350f');
+        rect(ctx, 0, 336, TILE, 120, '#b45309');
+        for (let x = 0; x < TILE; x += 18) rect(ctx, x, 340 + (x % 5), 6, 1, alpha('#7c2d12', 0.5));
+      });
+      break;
+    case 'volcano':
+      tiled(ctx, () => {
+        // Heavy pipework, hanging chains and a molten pool.
+        for (const [y, c] of [
+          [262, '#44403c'],
+          [284, '#292524'],
+        ] as const) {
+          rect(ctx, 0, y, TILE, 9, c);
+          rect(ctx, 0, y, TILE, 2, light(c, 0.15));
+          for (let x = 30; x < TILE; x += 120) {
+            rect(ctx, x - 3, y - 2, 6, 13, dark(c, 0.4));
+            for (let k = 0; k < 4; k++)
+              circle(ctx, x - 1.5 + (k % 2) * 3, y + 1 + (k > 1 ? 7 : 0), 0.7, '#78716c');
+          }
+        }
+        for (const x of [160, 520, 860]) {
+          rect(ctx, x - 5, 200, 10, 140, '#1c1917');
+          for (let y = -PAD; y < 200; y += 6) oval(ctx, x + 20, y, 2, 3, '#57534e');
+          roundRect(ctx, x + 14, 200, 12, 10, 2, '#44403c');
+        }
+        const g = ctx.createLinearGradient(0, 330, 0, 400);
+        g.addColorStop(0, '#f97316');
+        g.addColorStop(0.3, '#dc2626');
+        g.addColorStop(1, '#450a0a');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 330, TILE, 120);
+        for (let x = 0; x < TILE; x += 26) oval(ctx, x + 13, 332, 10, 2, alpha('#fde047', 0.55));
+      });
+      break;
   }
 }
 
@@ -753,6 +1250,64 @@ function searchlights(ctx: Ctx2D, time: number) {
   ctx.restore();
 }
 
+/** Floating motes: jungle pollen, canyon dust or foundry embers. */
+function motes(
+  ctx: Ctx2D,
+  cameraX: number,
+  time: number,
+  seed: number,
+  count: number,
+  color: string,
+  rise: number,
+  drift: number,
+) {
+  const r = rng(seed);
+  for (let i = 0; i < count; i++) {
+    const bx = r() * 520;
+    const by = r() * 400;
+    const par = 0.3 + r() * 0.5;
+    const x = ((((bx - cameraX * par + time * drift + Math.sin(time + i) * 6) % 520) + 520) % 520) - 20;
+    const y = ((((by - time * rise * (0.6 + r() * 0.8)) % 400) + 400) % 400) - 20;
+    const tw = 0.5 + 0.5 * Math.sin(time * 3 + i * 1.7);
+    circle(ctx, x, y, 0.7 + r() * 0.9, alpha(color, 0.35 + tw * 0.5));
+  }
+}
+
+/** Slow-breathing god rays over the jungle canopy. */
+function sunbeams(ctx: Ctx2D, time: number) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) {
+    const a = 0.06 + 0.05 * Math.sin(time * 0.6 + i * 1.9);
+    const x = 70 + i * 110;
+    const g = ctx.createLinearGradient(x, 0, x - 60, 360);
+    g.addColorStop(0, alpha('#fef9c3', a));
+    g.addColorStop(1, alpha('#fef9c3', 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x - 12, 0);
+    ctx.lineTo(x + 12, 0);
+    ctx.lineTo(x - 30, 360);
+    ctx.lineTo(x - 90, 360);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Smoke wisps drifting over the foundry and a pulsing lava glow along the bottom. */
+function foundryAir(ctx: Ctx2D, cameraX: number, time: number) {
+  const pulse = 0.28 + 0.08 * Math.sin(time * 1.6);
+  vgrad(ctx, 0, 250, VIEW_WIDTH, 110, [alpha('#ef4444', 0), alpha('#f97316', pulse)]);
+  const r = rng(88);
+  for (let i = 0; i < 7; i++) {
+    const bx = r() * 600;
+    const y = 30 + r() * 120;
+    const x = ((((bx - cameraX * 0.15 - time * (8 + r() * 10)) % 600) + 600) % 600) - 60;
+    oval(ctx, x, y, 50 + r() * 40, 10 + r() * 8, alpha('#0c0a09', 0.35));
+  }
+}
+
 function twinkle(ctx: Ctx2D, time: number) {
   const r = rng(77);
   for (let i = 0; i < 14; i++) {
@@ -793,6 +1348,14 @@ export function drawBackdrop(
     }
   }
   if (spec.snow) snowfall(ctx, cameraX, time);
+  if (theme === 'jungle') {
+    sunbeams(ctx, time);
+    motes(ctx, cameraX, time, 61, 26, '#fef08a', 6, -4);
+  } else if (theme === 'canyon') motes(ctx, cameraX, time, 62, 34, '#fed7aa', -3, -22);
+  else if (theme === 'volcano') {
+    foundryAir(ctx, cameraX, time);
+    motes(ctx, cameraX, time, 63, 30, '#fb923c', 26, -6);
+  }
 }
 
 /** Forget the cached tiles (e.g. after a resize or in tests). */

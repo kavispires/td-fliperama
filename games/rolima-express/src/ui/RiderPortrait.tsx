@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { VIEW_HEIGHT, VIEW_WIDTH } from '../engine/constants';
 import type { FriendId, ThemeId, VillainId } from '../engine/types';
 import { drawBackdrop } from '../renderer/backdrops';
-import { drawCoasterCar, PLAYER_CAR } from '../renderer/gameRenderer';
+import { PLAYER_CAR } from '../renderer/carArt';
+import { drawCoasterCar } from '../renderer/gameRenderer';
 import { drawRider, RIDER_CELL, type RiderFrame } from '../renderer/riders';
 
 /** Draws into a canvas sized `width`×`height` CSS px at device resolution, with a logical `scale`. */
@@ -88,6 +89,7 @@ export function CarPreview({
         frame: 1,
         body: PLAYER_CAR,
         golden,
+        sheet: 'player',
         wheelSpin: 0.4,
         clock: 0.3,
       }),

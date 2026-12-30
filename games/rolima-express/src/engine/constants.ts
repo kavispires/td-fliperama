@@ -111,11 +111,12 @@ export const FLAME_CYCLE_SEC = FLAME_IDLE_SEC + FLAME_TELEGRAPH_SEC + FLAME_ERUP
 export const FLAME_WIDTH = 20;
 export const FLAME_HEIGHT = 48;
 
-export const RIVAL_COUNT = 3;
+/** 6-cart Derby: the car plus 5 rival pairs. */
+export const RIVAL_COUNT = 5;
 /** Rival cruise speeds relative to the ride's base speed. */
-export const RIVAL_SPEED_MULTS = [1.02, 1.08, 1.14] as const;
+export const RIVAL_SPEED_MULTS = [1.0, 1.04, 1.08, 1.12, 1.15] as const;
 /** Rivals start this far ahead of the car, by index. */
-export const RIVAL_HEAD_STARTS = [70, 150, 230] as const;
+export const RIVAL_HEAD_STARTS = [50, 100, 150, 200, 250] as const;
 export const RIVAL_STUN_SEC = 1.0;
 export const RIVAL_STUN_MULT = 0.45;
 /** Top this place or better clears a race. */
@@ -123,6 +124,11 @@ export const RACE_CLEAR_RANK = 3;
 
 // Respawn and results.
 export const RESPAWN_SEC = 0.6;
+/** Seconds the crash plays out (the car tumbling off) before the respawn or the Endless results. */
+export const CRASH_SEC = 2;
+/** Upward pop (px/s) and spin (rad/s) of a crashed car; pit falls just keep falling. */
+export const CRASH_POP_VY = -260;
+export const CRASH_SPIN = 7;
 export const ENDLESS_SPEED_START = 150;
 /** Endless speed grows by this fraction per 1000 m, capped at `ENDLESS_SPEED_MAX_MULT`. */
 export const ENDLESS_SPEED_PER_KM = 0.35;
@@ -132,13 +138,115 @@ export const ENDLESS_BUILD_AHEAD = 1400;
 /** Endless forgets track this far behind the car. */
 export const ENDLESS_PRUNE_BEHIND = 700;
 
-/** Stamps per ride and in total (12 rides × 4). */
+/** Stamps per ride (21 rides × 4 = 84 in total). */
 export const STAMPS_PER_RIDE = 4;
-/** Total stamps for the Golden Coaster Car skin. */
-export const GOLDEN_CAR_STAMPS = 32;
+/** Total stamps for the Golden Coaster Car skin (two-thirds of 84). */
+export const GOLDEN_CAR_STAMPS = 56;
 
 export const LETTERS = ['T', 'A', 'R', 'D', 'E'] as const;
 
 /** Ground stays inside this band so rides fit the 360 px stage. */
 export const TRACK_MIN_Y = 170;
 export const TRACK_MAX_Y = 290;
+
+// Forward-moving enemies (spec §4, ×0.5).
+/** Enemies wake when `baseX` is within the view's right edge plus this margin. */
+export const ENEMY_WAKE_MARGIN = 20;
+export const ENEMY_SPEED_FACTORS = {
+  cruiser: 0.45,
+  spring_cruiser: 0.35,
+  drifter: 0.4,
+  tosser: 0.6,
+  spiky: 0.4,
+} as const;
+/** Coins a stomp pops by kind (spiky can't be stomped). */
+export const ENEMY_COINS = { cruiser: 2, spring_cruiser: 3, drifter: 2, tosser: 5, spiky: 0 } as const;
+/** Escalating coins per mid-air stomp in a chain (2 → 3 → 5 → 8, then stays at 8). */
+export const STOMP_COMBO_COINS = [2, 3, 5, 8] as const;
+/** Enemy body half-size (a 26×20 box). */
+export const ENEMY_HALF_W = 13;
+export const ENEMY_HALF_H = 10;
+/** Stomps count while the car's vy is at least this (i.e. falling or barely rising). */
+export const STOMP_MIN_VY = -40;
+/** Bounce height multipliers: Jump held on contact vs released. */
+export const HIGH_BOUNCE_MULT = 1.15;
+export const LOW_BOUNCE_MULT = 0.85;
+/** Spring cruisers launch this much higher (peak multiplier). */
+export const SPRING_BOUNCE_PEAK = 1.3;
+/** Tumble-off kick (px/s) and how long the tumble is drawn. */
+export const TUMBLE_VX = -40;
+export const TUMBLE_VY = -110;
+export const TUMBLE_SEC = 1.6;
+/** Small automatic hop enemies use to clear gaps. */
+export const ENEMY_HOP_VELOCITY = -230;
+/** Drifters bob this much (px) around `baseY` with this period. */
+export const DRIFTER_BOB = 10;
+export const DRIFTER_BOB_SEC = 1.4;
+/** Seconds between a tosser's barrels, and the most it throws. */
+export const TOSS_SEC = 2.2;
+export const TOSS_MAX = 3;
+/** Popped coins hang in the air this long before vanishing. */
+export const POPPED_COIN_SEC = 2.5;
+/** Glamour's extra reach for popped coins on top of its magnet. */
+export const GLAMOUR_POPPED_REACH = 30;
+
+// Twin Rails and lane walls.
+/** A Drop press stays buffered this long. */
+export const DROP_BUFFER_SEC = 0.1;
+/** Downward snap speed when dropping off an upper rail. */
+export const DROP_SNAP_VY = 200;
+export const BARRICADE_HEIGHT = 34;
+export const WALL_HALF_W = 6;
+
+// Power barrels.
+export const POWER_SEC = {
+  glitter_mug: 5,
+  magnet: 5,
+  nitro: 3,
+  slow_mo: 3.5,
+  balloon: 4,
+} as const;
+/** Magnet barrel extra coin reach. */
+export const MAGNET_REACH = 70;
+export const NITRO_MULT = 1.55;
+/** Slow-Mo world speed. */
+export const SLOW_MO_MULT = 0.65;
+export const BALLOON_GRAVITY_MULT = 0.55;
+export const BALLOON_FALL_MULT = 0.5;
+/** Coins popped when the Glitter Mug smashes an enemy. */
+export const GLITTER_SMASH_COINS = 2;
+
+// Set pieces.
+/** Distance (px) from a cannon's mouth that loads the car. */
+export const CANNON_RADIUS = 22;
+export const CANNON_AUTO_SEC = 0.3;
+export const CANNON_IGNORE_SEC = 0.4;
+/** A rotating cannon fires on its own after this long (so it can never trap the car). */
+export const CANNON_ROTATE_MAX_SEC = 4;
+/** Seconds a Flare barrel lights a dark ride. */
+export const FLARE_SEC = 4;
+/** Crumbling trestles drop this long after being touched. */
+export const CRUMBLE_DELAY_SEC = 0.45;
+/** Updraft lift: vy eases toward `UPDRAFT_RISE` while Jump is held in the column. */
+export const UPDRAFT_RISE = -150;
+export const UPDRAFT_ACCEL = 1600;
+/** Rolling Snowball. */
+export const SNOWBALL_RADIUS = 34;
+/** Starts this far behind the car; rubber-bands so it never trails further than `SNOWBALL_MAX_GAP`. */
+export const SNOWBALL_START_GAP = 130;
+export const SNOWBALL_MAX_GAP = 170;
+export const SNOWBALL_SPEED_MULT = 1.0;
+/** Catching the car costs a hit and shoves the snowball back this far. */
+export const SNOWBALL_PUSHBACK = 110;
+/** Switch-race upper ice rails are fast. */
+export const FAST_RAIL_MULT = 1.25;
+/** Beat-flip clock. */
+export const BEAT_SEC = 0.5;
+export const BEATS_PER_BAR = 4;
+/** Boss air raid. */
+export const RETICLE_SEC = 1.2;
+export const RETICLE_EVERY_SEC = 1.6;
+/** Reticles are painted this many seconds of travel ahead of the car. */
+export const RETICLE_LEAD_SEC = 1.5;
+export const CRATE_HALF = 11;
+export const CRATE_FALL_VY = 260;

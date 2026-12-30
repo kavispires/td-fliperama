@@ -55,6 +55,22 @@ describe('hudSnapshot', () => {
     stepGame(state);
     expect(hudSnapshot(state, false).phase).toBe('finished');
   });
+
+  it('shows the active power in tenths, the beat clock and the stomp chain', () => {
+    const state = createGame({ mode: 'ride', levelId: 'timber_drop', pair: ['kavis', 'bia'], seed: 1 });
+    expect(hudSnapshot(state, false)).toMatchObject({ power: null, beat: null, combo: 0 });
+    state.power = { id: 'magnet', timer: 3.21, duration: 8 };
+    state.beat = { beat: 3, bar: 2, solid: 'pink' };
+    state.car.stompCombo = 2;
+    expect(hudSnapshot(state, false)).toMatchObject({
+      power: 'magnet',
+      powerLeft: 33,
+      powerTotal: 80,
+      beat: 3,
+      beatSolid: 'pink',
+      combo: 2,
+    });
+  });
 });
 
 it('formats ride times as m:ss.cc', () => {

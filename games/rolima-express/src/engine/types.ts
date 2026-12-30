@@ -5,32 +5,75 @@ import type { RosterMode } from '@shared/rosterMode';
  * +y points down (screen space), so a smaller y is higher up.
  */
 
-/** The 4 reusable park settings (see `themes.ts`). */
-export type ThemeId = 'boardwalk' | 'midway' | 'alpine' | 'neon_park';
+/** The 7 park settings, in Park Map order (see `themes.ts`). */
+export type ThemeId = 'boardwalk' | 'jungle' | 'midway' | 'canyon' | 'alpine' | 'volcano' | 'neon_park';
 
 /** How the rails and trestles are drawn. */
-export type TrackStyle = 'wood' | 'steel' | 'ice' | 'neon';
+export type TrackStyle = 'wood' | 'bamboo' | 'steel' | 'iron' | 'ice' | 'neon';
 
-/** The parallax backdrop motif behind a theme. */
-export type BackdropMotif = 'ferris' | 'spooky' | 'peaks' | 'skyline';
+/** The parallax backdrop motif behind a theme (the spec's `ThemeMotif`). */
+export type BackdropMotif = 'ferris' | 'ruins' | 'spooky' | 'mesa' | 'peaks' | 'lava' | 'skyline';
 
-/** The 8 composable mechanics a ride can switch on. */
-export type GimmickId = 'gates' | 'race' | 'ceiling' | 'chase' | 'dark' | 'flames' | 'boosts' | 'splits';
+/**
+ * Each ride's single headline mechanic, one per ride (21). A park's exclusive mechanic (`ThemeSpec.exclusive`)
+ * never appears in the other parks' rides.
+ */
+export type GimmickId =
+  | 'classic'
+  | 'twin_rails'
+  | 'gates'
+  | 'bouncy'
+  | 'cannons'
+  | 'race'
+  | 'dark'
+  | 'pendulums'
+  | 'chase'
+  | 'crumble'
+  | 'tnt'
+  | 'traffic'
+  | 'updrafts'
+  | 'snowball'
+  | 'switch_race'
+  | 'ceiling'
+  | 'flames'
+  | 'pistons'
+  | 'glass'
+  | 'beat_flip'
+  | 'air_raid';
 
-/** The 12 named, parameterized track chunks (see `trackBuilder.ts`). */
+/** The 5 bonus power barrels (`POWER_SEC` holds their durations). */
+export type PowerUpId = 'glitter_mug' | 'magnet' | 'nitro' | 'slow_mo' | 'balloon';
+
+/** The named, parameterized track chunks (see `trackBuilder.ts`): shared staples plus one family per mechanic. */
 export type ChunkKind =
   | 'warmup_hills'
   | 'gap_hops'
   | 'big_drop'
-  | 'gate_puzzle'
-  | 'ceiling_flip'
-  | 'split_shortcut'
-  | 'flame_run'
-  | 'boost_sprint'
-  | 'barrel_gauntlet'
   | 'bounce_chain'
+  | 'barrel_gauntlet'
+  | 'boost_sprint'
+  | 'finale_run'
+  | 'cruiser_run'
+  | 'twin_rails'
+  | 'gate_puzzle'
+  | 'stomp_chain'
+  | 'cannon_vault'
+  | 'cannon_shortcut'
+  | 'dark_tunnel'
+  | 'pendulum_alley'
   | 'chase_strip'
-  | 'finale_combo';
+  | 'crumble_bridge'
+  | 'tnt_run'
+  | 'traffic_jam'
+  | 'updraft_valley'
+  | 'avalanche_run'
+  | 'switch_junction'
+  | 'ceiling_flip'
+  | 'flame_run'
+  | 'piston_works'
+  | 'glass_run'
+  | 'beat_rails'
+  | 'air_raid';
 
 /** The 4 front-seat roles; only the front rider's perk is active. */
 export type RoleId = 'acrobat' | 'turbo' | 'heavy' | 'glamour';
@@ -50,26 +93,35 @@ export type FriendId =
   | 'mariana'
   | 'liana';
 
-/** The chase villains: invulnerable, they only end a run when the countdown hits zero. */
+/** The villains: Yvolanda chases on `chase` rides; Kafladidristemarmaris leads the `air_raid` finale. */
 export type VillainId = 'yvolanda' | 'kafladidristemarmaris';
 
 /** The collectible ride-card letters, in order. */
 export type Letter = 'T' | 'A' | 'R' | 'D' | 'E';
 
-/** The 12 campaign rides, in order (see `levels.ts`). */
+/** The 21 campaign rides, in order (see `levels.ts`): 7 parks × 3 (Intro, Twist, Finale). */
 export type LevelId =
   | 'timber_drop'
+  | 'twin_rails'
   | 'gate_crasher'
-  | 'trestle_derby'
-  | 'sky_hangar'
+  | 'canopy_bounce'
+  | 'blast_off_vines'
+  | 'jungle_derby'
+  | 'blackout_express'
+  | 'clocktower_swing'
   | 'ghost_train'
-  | 'neon_tunnel'
-  | 'alpine_rush'
-  | 'canyon_split'
-  | 'volcano_plunge'
+  | 'crumble_bridge'
+  | 'dynamite_run'
+  | 'rush_hour'
+  | 'glacier_glide'
+  | 'avalanche_drop'
+  | 'frostbite_derby'
+  | 'sky_hangar'
+  | 'eruption_line'
+  | 'piston_works'
   | 'flaviane_express'
-  | 'phantom_grand_prix'
-  | 'starlight_colossus';
+  | 'disco_flip'
+  | 'boss_bombardment';
 
 /** A friend's data: display name, front-seat role and a signature color for the renderer/HUD. */
 export type CharacterSpec = {
@@ -118,13 +170,16 @@ export type LevelSpec = {
   index: number;
   name: string;
   theme: ThemeId;
-  gimmicks: readonly GimmickId[];
+  /** The ride's single headline mechanic. */
+  gimmick: GimmickId;
+  /** Bonus power barrels, placed in order near the start of chunks 1, 3, 5… (see `buildLevelTrack`). */
+  powerUps?: readonly PowerUpId[];
   /** Cruising speed in px/s before lean, boosts and slopes. */
   baseSpeed: number;
   chunks: readonly ChunkSpec[];
-  /** Who chases on `chase` rides. */
+  /** Who chases on `chase` rides / flies the `air_raid`. */
   villain?: VillainId;
-  /** Show the Flaviane Mugs billboards (Stage 10). */
+  /** Show the Flaviane Mugs billboards. */
   billboards?: boolean;
 };
 
@@ -133,7 +188,8 @@ export type SegmentKind = 'flat' | 'hill' | 'ramp' | 'gap' | 'boost';
 
 /**
  * A main-line piece from `x0` to `x1`. Ground height eases from `y0` to `y1` (`hill`: cosine ease minus a
- * `amp`·sin bump; `ramp`: linear). For a `gap`, `y0` is the lip and `y1` the landing height.
+ * `amp`·sin bump; `ramp`: linear). For a `gap`, `y0` is the lip and `y1` the landing height. A segment with
+ * `crumbleId` is a crumbling trestle (replaced by a gap once it falls).
  */
 export type Segment = {
   kind: SegmentKind;
@@ -142,12 +198,19 @@ export type Segment = {
   y0: number;
   y1: number;
   amp: number;
+  crumbleId?: number;
 };
 
 /** `upper`: a one-way elevated rail (Drop falls through). `ceiling`: an overhead rail the car latches under. */
 export type RailKind = 'upper' | 'ceiling';
 
-/** A straight auxiliary rail from (`x0`, `y0`) to (`x1`, `y1`). */
+/** Beat-flip rail colors: one is solid while the other is a ghost, swapping every 4 beats. */
+export type BeatColor = 'pink' | 'cyan';
+
+/**
+ * A straight auxiliary rail from (`x0`, `y0`) to (`x1`, `y1`). Rails that touch end-to-start at the same
+ * height carry the car straight on (Twin Rails' top lane is a chain of them).
+ */
 export type Rail = {
   id: number;
   kind: RailKind;
@@ -155,22 +218,36 @@ export type Rail = {
   x1: number;
   y0: number;
   y1: number;
+  /** Renderer hint: Twin Rails top lane, the secret third rail, or a switch-race upper ice rail. */
+  lane?: 'twin' | 'secret' | 'switch';
+  /** Riding it multiplies the target speed by `FAST_RAIL_MULT` (switch-race upper ice rails). */
+  fast?: boolean;
+  /** Beat-flip rail: solid only while `beatAt(time).solid` is this color. */
+  beat?: BeatColor;
+  /** Moving piston: the whole rail bobs `amp`·sin(2π·t/`period` + `phase`) px vertically. */
+  bob?: { amp: number; period: number; phase: number };
 };
 
 /** Fields every pickup shares. `taken` flips when the car grabs or smashes it. */
 type PickupBase = { id: number; x: number; y: number; taken: boolean };
 
 /**
- * Things the car collects or smashes by touching them: coins, the T-A-R-D-E letters, the Golden Flaviane Mug,
- * Buddy Barrels, chase `+`/`-` barrels and gate switch barrels (green `open` ✔ / red `close` ✖).
+ * Things the car collects or touches: coins (stocked, or `popped` out of a stomp/smash and expiring at
+ * `expiresAt`), the T-A-R-D-E letters, the Golden Flaviane Mug, Buddy Barrels, chase `+`/`-` barrels, gate
+ * switch barrels (green `open` ✔ / red `close` ✖), power barrels, Flare barrels, TNT plungers (blast wall
+ * `wallId`) and track-switch arrows (`up` ↗ / `down` ↘ for junction `switchId`).
  */
 export type Pickup =
-  | (PickupBase & { kind: 'coin' })
+  | (PickupBase & { kind: 'coin'; popped?: boolean; expiresAt?: number })
   | (PickupBase & { kind: 'letter'; letter: Letter })
   | (PickupBase & { kind: 'golden' })
   | (PickupBase & { kind: 'buddy' })
   | (PickupBase & { kind: 'chase'; sign: 1 | -1 })
-  | (PickupBase & { kind: 'switch'; action: 'open' | 'close'; gateId: number });
+  | (PickupBase & { kind: 'switch'; action: 'open' | 'close'; gateId: number })
+  | (PickupBase & { kind: 'power'; power: PowerUpId })
+  | (PickupBase & { kind: 'flare' })
+  | (PickupBase & { kind: 'plunger'; wallId: number })
+  | (PickupBase & { kind: 'arrow'; dir: 'up' | 'down'; switchId: number });
 
 export type PickupKind = Pickup['kind'];
 
@@ -197,7 +274,7 @@ export type FlameVent = {
 /** The phase of a flame vent at a moment, and the seconds left in it. */
 export type FlamePhase = { phase: 'idle' | 'telegraph' | 'erupt'; remaining: number };
 
-/** A small barrel that starts rolling toward the car when it comes into view. */
+/** A small barrel rolling toward the car (it wakes when the car comes near, or a Barrel Tosser throws it). */
 export type RollingBarrel = {
   id: number;
   spawnX: number;
@@ -208,6 +285,8 @@ export type RollingBarrel = {
   active: boolean;
   /** Smashed, stomped or fallen into a pit. */
   done: boolean;
+  /** Thrown by a Barrel Tosser at runtime (removed on respawn). */
+  tossed?: boolean;
 };
 
 /**
@@ -216,8 +295,134 @@ export type RollingBarrel = {
  */
 export type Bumper = { id: number; x: number; y: number; width: number; speed: number };
 
+/**
+ * The forward-moving enemies (generic, no character names): round-topped `cruiser`, `spring_cruiser`,
+ * `drifter` (mid-air) and `tosser` are stompable; the spiky-topped `spiky` cruiser is not.
+ */
+export type EnemyKind = 'cruiser' | 'spring_cruiser' | 'drifter' | 'tosser' | 'spiky';
+
+/**
+ * An enemy. It waits parked at (`baseX`, `baseY`) until it scrolls near the view, then cruises forward at
+ * `speedFactor` × the ride speed, following the ground (or the Twin Rails top lane) and hopping gaps.
+ * `y` is its center. Stomped/smashed enemies tumble off-track (`tumble`).
+ */
+export type Enemy = {
+  id: number;
+  kind: EnemyKind;
+  baseX: number;
+  baseY: number;
+  x: number;
+  y: number;
+  vy: number;
+  speedFactor: number;
+  lane: 'ground' | 'upper';
+  /** The lane it was parked in (restored on respawn; an upper-lane enemy drops to the ground at a missing plank). */
+  baseLane: 'ground' | 'upper';
+  activated: boolean;
+  defeated: boolean;
+  airborne: boolean;
+  /** Tilt in radians (follows slopes / hops). */
+  angle: number;
+  /** Seconds until a tosser's next throw. */
+  tossTimer: number;
+  tosses: number;
+  /** Tumble-off visual state once defeated (null while alive, or once it fell off-screen). */
+  tumble: { vx: number; vy: number; spin: number; age: number } | null;
+};
+
+/** Lane-blocking walls: wooden `barricade`s (Twin Rails), `glass` barriers and TNT `boulder` walls. */
+export type WallKind = 'barricade' | 'glass' | 'boulder';
+
+/** A wall standing on the surface at (`x`, `y`) and `height` px tall. Hitting an unbroken wall costs a hit. */
+export type Wall = { id: number; kind: WallKind; x: number; y: number; height: number; broken: boolean };
+
+/**
+ * A Barrel Cannon. The car enters by touching it; `auto` fires after `CANNON_AUTO_SEC` along `angle`,
+ * `rotate` swings `angle ± sweep` (period `period`) until Jump fires it. Angles are radians, 0 = forward,
+ * negative = upward. Launch speed is `power` px/s.
+ */
+export type Cannon = {
+  id: number;
+  x: number;
+  y: number;
+  mode: 'auto' | 'rotate';
+  angle: number;
+  sweep: number;
+  period: number;
+  power: number;
+};
+
+/** What the track builder supplies for a cannon. */
+export type CannonInit = Omit<Cannon, 'id'>;
+
+/** A swinging carnival hammer / pirate ship: a bob of `radius` on a `length` arm from the pivot. */
+export type Pendulum = {
+  id: number;
+  pivotX: number;
+  pivotY: number;
+  length: number;
+  /** Max swing in radians. */
+  amp: number;
+  period: number;
+  phase: number;
+  radius: number;
+  style: 'hammer' | 'ship';
+};
+
+/** A crumbling trestle: it shudders once touched (`touchedAt`) and drops away `CRUMBLE_DELAY_SEC` later. */
+export type Crumble = {
+  id: number;
+  x0: number;
+  x1: number;
+  y: number;
+  touchedAt: number | null;
+  fallen: boolean;
+};
+
+/** A vertical wind column: holding Jump while airborne inside it rises toward `top`; releasing dives. */
+export type Updraft = { id: number; x0: number; x1: number; top: number; bottom: number };
+
+/** A track-switch junction at `x`: when `up`, a car on the ground there is lifted onto rail `railId`. */
+export type TrackSwitch = {
+  id: number;
+  x: number;
+  y: number;
+  railId: number;
+  up: boolean;
+  initialUp: boolean;
+};
+
+/** A stretch where Kafladidristemarmaris paints reticles and drops crates. */
+export type RaidZone = { x0: number; x1: number };
+
+/** A painted target zone: a crate lands there when `timer` runs out. */
+export type Reticle = { id: number; x: number; y: number; timer: number };
+
+/** A dropped crate: falls, then sits on the rail (stomp it, jump it, or smash it with a Glitter Mug). */
+export type Crate = { id: number; x: number; y: number; vy: number; landed: boolean; done: boolean };
+
+/** Endless: the park setting changes from `x` on. */
+export type ThemeZone = { x: number; theme: ThemeId };
+
 /** Scenery warnings before tricky bits (visual only). */
-export type SignKind = 'gap' | 'ceiling' | 'gate' | 'flame' | 'split' | 'boost' | 'barrel';
+export type SignKind =
+  | 'gap'
+  | 'ceiling'
+  | 'gate'
+  | 'flame'
+  | 'split'
+  | 'boost'
+  | 'barrel'
+  | 'blocker'
+  | 'cannon'
+  | 'pendulum'
+  | 'crumble'
+  | 'tnt'
+  | 'wind'
+  | 'glass'
+  | 'beat'
+  | 'raid'
+  | 'enemy';
 
 export type Sign = { x: number; y: number; kind: SignKind };
 
@@ -231,6 +436,15 @@ export type Track = {
   barrels: RollingBarrel[];
   bumpers: Bumper[];
   signs: Sign[];
+  enemies: Enemy[];
+  walls: Wall[];
+  cannons: Cannon[];
+  pendulums: Pendulum[];
+  crumbles: Crumble[];
+  updrafts: Updraft[];
+  switches: TrackSwitch[];
+  raidZones: RaidZone[];
+  themeZones: ThemeZone[];
   /** Where the car starts its lift-hill climb. */
   startX: number;
   checkpointX: number | null;
@@ -241,8 +455,8 @@ export type Track = {
   length: number;
 };
 
-/** Which surface the car is riding; `air` while jumping or falling. */
-export type Surface = 'ground' | 'upper' | 'ceiling' | 'air';
+/** Which surface the car is riding; `air` while jumping or falling, `cannon` while loaded in a Barrel Cannon. */
+export type Surface = 'ground' | 'upper' | 'ceiling' | 'air' | 'cannon';
 
 /**
  * The coaster car. (`x`, `y`) is the center of its body (`CAR_WIDTH`×`CAR_HEIGHT`); on a ceiling rail the
@@ -264,6 +478,8 @@ export type Car = {
   coyote: number;
   /** Seconds a jump press stays buffered. */
   jumpBuffer: number;
+  /** Seconds a Drop press stays buffered (`DROP_BUFFER_SEC`). */
+  dropBuffer: number;
   /** True while a jump is rising and can still be cut short by releasing. */
   jumpRising: boolean;
   /** Seconds before upper rails can catch the car again (after Drop). */
@@ -280,6 +496,17 @@ export type Car = {
   airTime: number;
   /** Seconds the riders keep their hands up (big jumps and drops). */
   handsUp: number;
+  /** The Barrel Cannon the car is loaded in, and for how long. */
+  cannonId: number | null;
+  cannonHeld: number;
+  /** Seconds before a cannon can load the car again. */
+  cannonIgnore: number;
+  /** True from a cannon shot until the next landing: the car sails over rival roofs. */
+  cannonFlight: boolean;
+  /** Stomps chained since the wheels last touched a rail (0 = none yet). */
+  stompCombo: number;
+  /** The updraft column lifting the car right now (Jump held inside it), if any. */
+  updraftId: number | null;
 };
 
 /** The two seats. `back` is null after the front rider was knocked out. */
@@ -295,7 +522,7 @@ export type Seats = {
 /** A knocked-out rider drifting down under a cartoon parachute (cosmetic, for the renderer). */
 export type Parachute = { riderId: FriendId; x: number; y: number; age: number };
 
-/** A rival pair in a Derby (`race`) ride. */
+/** A rival pair in a Derby (`race` / `switch_race`) ride. */
 export type Rival = {
   index: number;
   pair: readonly [FriendId, FriendId];
@@ -317,6 +544,18 @@ export type ChaseState = {
   villainY: number;
 };
 
+/** The active bonus power barrel and its seconds left (real time, unaffected by Slow-Mo). */
+export type PowerState = { id: PowerUpId; timer: number; duration: number };
+
+/** The Rolling Snowball behind the car (`snowball` rides). */
+export type SnowballState = { x: number; y: number; radius: number; speed: number; spin: number };
+
+/** Kafladidristemarmaris flying ahead on `air_raid` stretches. `nextReticle` counts down to the next paint. */
+export type BossState = { x: number; y: number; nextReticle: number; active: boolean };
+
+/** The beat-flip clock: `beat` 0–3 within `bar`; `solid` is the color currently solid. */
+export type BeatState = { beat: number; bar: number; solid: BeatColor };
+
 /** The ride-photo checkpoint snapshot: what survives a respawn. */
 export type CheckpointSnapshot = {
   x: number;
@@ -329,6 +568,14 @@ export type CheckpointSnapshot = {
   /** Pickups taken before the arch (everything after it resets). */
   takenIds: number[];
   rivals: { x: number; finishTime: number | null }[];
+  /** Walls already broken (TNT, smashes) at the arch. */
+  brokenWallIds: number[];
+  /** Track-switch id → up, as they stood at the arch. */
+  switchStates: Record<number, boolean>;
+  /** Trestles already fallen at the arch. */
+  fallenCrumbleIds: number[];
+  /** Enemies already defeated at the arch (every other enemy resets to its parked spot). */
+  defeatedEnemyIds: number[];
 };
 
 /** Endless Coaster bookkeeping: where the next chunk goes and how many have streamed. */
@@ -340,10 +587,13 @@ export type EndlessState = {
   lastChunk: ChunkKind | null;
   /** Last 100 m milestone announced. */
   milestone: number;
+  /** The seeded park order for the current cycle of 7, and where in it the stream is. */
+  parkOrder: ThemeId[];
+  parkIndex: number;
 };
 
 /** The game's phase. `respawn` is the short freeze after a fail; `over` ends an Endless run. */
-export type Phase = 'lift' | 'ride' | 'respawn' | 'finished' | 'over';
+export type Phase = 'lift' | 'ride' | 'crashed' | 'respawn' | 'finished' | 'over';
 
 /** A finished campaign ride. Stamps: clear, 100 coins, T-A-R-D-E, golden mug. */
 export type RideResult = {
@@ -354,7 +604,7 @@ export type RideResult = {
   coins: number;
   letters: Letter[];
   golden: boolean;
-  /** Race finishing position (1–4), null on non-race rides. */
+  /** Race finishing position (1–6), null on non-race rides. */
   rank: number | null;
   firstPlace: boolean;
   stamps: { clear: boolean; coins: boolean; tarde: boolean; golden: boolean };
@@ -375,7 +625,21 @@ export type GameResult = RideResult | EndlessResult;
 export type FailCause = 'pit' | 'crash' | 'caught';
 
 /** What hit the car. */
-export type HitCause = 'barrel' | 'flame' | 'gate';
+export type HitCause =
+  | 'barrel'
+  | 'flame'
+  | 'gate'
+  | 'enemy'
+  | 'spiky'
+  | 'barricade'
+  | 'glass'
+  | 'boulder'
+  | 'pendulum'
+  | 'crate'
+  | 'snowball';
+
+/** What a stomp landed on. */
+export type StompTarget = 'barrel' | 'rival' | 'bumper' | 'enemy' | 'crate';
 
 /**
  * Engine events, drained by the UI each frame (`drainEvents`) to drive sounds, effects and HUD callouts.
@@ -402,7 +666,20 @@ export type GameEvent =
   | { type: 'gateClose'; gateId: number }
   | { type: 'gateSmash'; gateId: number }
   | { type: 'boost'; x: number; y: number }
-  | { type: 'stomp'; target: 'barrel' | 'rival' | 'bumper'; x: number; y: number }
+  /**
+   * A stomp. `combo` is the 0-based index in the current mid-air chain (enemies and crates), `coins` how many
+   * coins popped out, `high` whether Jump was held (high bounce), `enemy` the kind for enemy stomps.
+   */
+  | {
+      type: 'stomp';
+      target: StompTarget;
+      x: number;
+      y: number;
+      combo: number;
+      coins: number;
+      high: boolean;
+      enemy?: EnemyKind;
+    }
   | { type: 'barrelSmash'; x: number; y: number }
   | { type: 'rivalStomp'; rivalIndex: number }
   | { type: 'rankChange'; rank: number }
@@ -413,6 +690,28 @@ export type GameEvent =
   | { type: 'ceilingDrop'; x: number; y: number }
   | { type: 'upperLand'; x: number; y: number }
   | { type: 'dropThrough' }
+  | { type: 'enemyWake'; enemyId: number; kind: EnemyKind }
+  /** An enemy knocked out without a stomp (Glitter Mug) — it tumbles off like a stomped one. */
+  | { type: 'enemySmash'; enemyId: number; kind: EnemyKind; x: number; y: number }
+  | { type: 'toss'; enemyId: number; x: number; y: number }
+  | { type: 'powerStart'; power: PowerUpId; duration: number; x: number; y: number }
+  | { type: 'powerEnd'; power: PowerUpId }
+  /** Every beat on beat-flip stretches; `beat === 3` is the flash before the colors swap. */
+  | { type: 'beat'; beat: number; bar: number; solid: BeatColor }
+  | { type: 'cannonEnter'; cannonId: number; x: number; y: number }
+  | { type: 'cannonFire'; cannonId: number; x: number; y: number; angle: number }
+  | { type: 'flare'; x: number; y: number }
+  | { type: 'tntBlast'; wallId: number; x: number; y: number }
+  | { type: 'glassSmash'; wallId: number; x: number; y: number }
+  | { type: 'barricadeSmash'; wallId: number; x: number; y: number }
+  | { type: 'crumble'; crumbleId: number; x: number; phase: 'shake' | 'fall' }
+  | { type: 'updraft'; updraftId: number; x: number; y: number }
+  | { type: 'snowball'; phase: 'start' | 'hit'; x: number; y: number }
+  | { type: 'reticle'; reticleId: number; x: number; y: number }
+  | { type: 'crateDrop'; crateId: number; x: number; y: number }
+  | { type: 'crateSmash'; crateId: number; x: number; y: number }
+  | { type: 'switchFlip'; switchId: number; up: boolean }
+  | { type: 'parkChange'; theme: ThemeId }
   | { type: 'milestone'; meters: number }
   | { type: 'fail'; cause: FailCause }
   | { type: 'respawn'; x: number }
@@ -423,9 +722,9 @@ export type GameEvent =
  * (a jump press is buffered, Drop and Swap fire on press).
  */
 export type InputFrame = {
-  /** Jump held (hold for a higher arc). */
+  /** Jump held (hold for a higher arc, a high bounce or an updraft glide; press fires a rotating cannon). */
   jump: boolean;
-  /** Drop held: falls from a ceiling rail or through an upper rail. */
+  /** Drop held: falls from a ceiling rail or through an upper rail (buffered). */
   drop: boolean;
   /** -1 brake, 0 cruise, 1 lean boost. */
   lean: -1 | 0 | 1;
@@ -455,10 +754,14 @@ export type GameConfig = {
 export type GameState = {
   mode: GameMode;
   level: LevelSpec | null;
+  /** The park drawn right now (changes along the run in Endless). */
   theme: ThemeId;
-  gimmicks: readonly GimmickId[];
-  /** `dark` gimmick: the renderer dims the scene and draws a headlight beam. */
+  /** The ride's headline mechanic (null in Endless). */
+  gimmick: GimmickId | null;
+  /** `dark` rides: the renderer dims the scene and draws a headlight beam. */
   dark: boolean;
+  /** Seconds a Flare barrel keeps the dark ride lit (`FLARE_SEC`). */
+  flareTimer: number;
   track: Track;
   car: Car;
   seats: Seats;
@@ -475,7 +778,7 @@ export type GameState = {
   phase: Phase;
   /** Seconds spent in the current phase. */
   phaseTime: number;
-  /** Ride time in seconds (excludes the lift hill). */
+  /** Ride time in seconds (excludes the lift hill; runs at ×`SLOW_MO_MULT` during Slow-Mo). */
   time: number;
   /** Fixed steps simulated. */
   tick: number;
@@ -484,8 +787,20 @@ export type GameState = {
   /** Current race position (1 = leading), null outside races. */
   rank: number | null;
   chase: ChaseState | null;
+  /** The active power barrel, or null. */
+  power: PowerState | null;
+  snowball: SnowballState | null;
+  boss: BossState | null;
+  reticles: Reticle[];
+  crates: Crate[];
+  /** The beat-flip clock on rides/stretches with beat rails, else null. */
+  beat: BeatState | null;
+  /** Counter for runtime-spawned things (popped coins, tossed barrels, reticles, crates). */
+  fxId: number;
   endless: EndlessState | null;
   deaths: number;
+  /** Where the car crashed, while the `crashed` phase plays out (distance stops counting there). */
+  crashX: number | null;
   result: GameResult | null;
   /** Mulberry32 state. */
   rngState: number;

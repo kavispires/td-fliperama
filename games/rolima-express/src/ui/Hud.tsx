@@ -6,7 +6,8 @@ import { CHARACTERS } from '../engine/characters';
 import { LETTERS } from '../engine/constants';
 import { roleText, villainName } from '../i18n/content';
 import { TEXT } from '../i18n/text';
-import { LETTER_COLORS } from '../renderer/gameRenderer';
+import { BEAT_COLORS, LETTER_COLORS } from '../renderer/gameRenderer';
+import { POWER_LOOK } from '../renderer/setPieces';
 import { useRolimaControls } from './controls';
 import { type HudSnapshot, hudLetters } from './hudState';
 import { RiderPortrait } from './RiderPortrait';
@@ -69,6 +70,7 @@ export function Hud({
   const role = CHARACTERS[hud.front].role;
   const perksOff = equalStats;
   const chaseSeconds = hud.chase === null ? null : hud.chase / 10;
+  const { beat, beatSolid } = hud;
   return (
     <div className="pointer-events-none absolute inset-0 z-10 font-display text-[clamp(10px,2.6cqw,20px)] text-white select-none [text-shadow:0_1px_3px_#000]">
       <div className="absolute top-[2.5%] left-[2%] flex flex-col items-start gap-[0.8cqw]">
@@ -132,6 +134,53 @@ export function Hud({
             {t.distance(hud.meters.toLocaleString(language === 'pt' ? 'pt-BR' : 'en-US'))}
           </div>
         )}
+        {hud.power && (
+          <div
+            className={clsx(PILL, 'gap-[1cqw]', hud.powerLeft <= 20 && 'rx-pulse')}
+            style={{ borderColor: POWER_LOOK[hud.power].color }}
+            role="timer"
+            aria-label={t.power(t.powers[hud.power], (hud.powerLeft / 10).toFixed(1))}
+          >
+            <span
+              className="flex size-[3.4cqw] items-center justify-center rounded-full text-[2.2cqw] leading-none font-black text-black"
+              style={{ background: POWER_LOOK[hud.power].color }}
+              aria-hidden="true"
+            >
+              {POWER_LOOK[hud.power].glyph}
+            </span>
+            <span className="text-[2.2cqw] font-black">{t.powers[hud.power]}</span>
+            <span
+              className="relative h-[1cqw] w-[10cqw] overflow-hidden rounded-full bg-white/20"
+              aria-hidden="true"
+            >
+              <span
+                className="absolute inset-y-0 left-0 rounded-full"
+                style={{
+                  width: `${(100 * hud.powerLeft) / Math.max(1, hud.powerTotal)}%`,
+                  background: POWER_LOOK[hud.power].color,
+                }}
+              />
+            </span>
+          </div>
+        )}
+        {beat !== null && beatSolid && (
+          <div className={PILL} role="img" aria-label={t.beat(beat + 1, t.beatColors[beatSolid])}>
+            {[0, 1, 2, 3].map((i) => {
+              const lit = i <= beat;
+              const warn = i === 3 && beat === 3;
+              // The 4th dot warns in the colour about to turn solid.
+              const color = BEAT_COLORS[warn ? (beatSolid === 'pink' ? 'cyan' : 'pink') : beatSolid];
+              return (
+                <span
+                  key={i}
+                  className={clsx('size-[2.2cqw] rounded-full border border-white/40', warn && 'scale-125')}
+                  style={{ background: lit ? color : 'transparent' }}
+                  aria-hidden="true"
+                />
+              );
+            })}
+          </div>
+        )}
         {chaseSeconds !== null && hud.villain && (
           <div
             className={clsx(
@@ -170,6 +219,16 @@ export function Hud({
           <Pause className="size-1/2" aria-hidden="true" />
         </button>
       </div>
+      {hud.combo > 1 && (
+        <div
+          key={hud.combo}
+          className="rx-callout absolute top-[20%] left-[2%] text-[4cqw] font-black text-amber-300 italic"
+          role="status"
+          aria-label={t.combo(hud.combo)}
+        >
+          ×{hud.combo}
+        </div>
+      )}
       {hud.rank !== null && (
         <div
           className="absolute top-[13%] right-[2%] rounded-xl border border-white/25 bg-black/55 px-[1.6cqw] py-[0.2cqw] text-[4.4cqw] font-black italic"

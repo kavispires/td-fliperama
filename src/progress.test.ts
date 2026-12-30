@@ -126,7 +126,7 @@ describe('campaignProgress', () => {
       gate_crasher: { cleared: false, coins: true },
       bogus: { cleared: true },
     };
-    expect(fraction(rolimaExpress({ rides }))).toBeCloseTo(1 / 12);
+    expect(fraction(rolimaExpress({ rides }))).toBeCloseTo(1 / 21);
     expect(rolimaExpress({ rides: { gate_crasher: { cleared: false } } })).toBeNull();
     const all = Object.fromEntries(PROGRESS_RIDE_IDS.map((id) => [id, { cleared: true }]));
     expect(rolimaExpress({ rides: all })?.complete).toBe(true);

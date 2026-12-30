@@ -6,6 +6,8 @@ import {
   CHASE_PLUS_SEC,
   CHASE_START_SEC,
   COIN_LIFT,
+  CRASH_SEC,
+  FIXED_DT,
   GRAVITY,
   JUMP_VELOCITY,
   LEAN_BOOST,
@@ -34,7 +36,7 @@ function sandbox(
   equalStats = false,
 ) {
   const state = createGame({ mode: 'ride', levelId: 'timber_drop', pair, equalStats });
-  const b = createBuilder([], 150);
+  const b = createBuilder(null, 150);
   b.y = GROUND;
   flat(b, 200);
   build(b);
@@ -163,10 +165,15 @@ describe('jumping', () => {
     expect(jumpedAt - landedAt).toBeLessThanOrEqual(1);
   });
 
-  it('falls into a pit when nothing is pressed (no checkpoint: back to the lift)', () => {
+  it('falls into a pit when nothing is pressed, crashes for 2 s, then goes back to the lift', () => {
     const state = sandbox((b) => gap(b, 400));
-    const events = run(state, 120);
+    let events: GameEvent[] = [];
+    for (let frame = 0; frame < 300 && state.phase !== 'crashed'; frame++) events = run(state, 1);
     expect(events.find((e) => e.type === 'fail')).toEqual({ type: 'fail', cause: 'pit' });
+    const crashFrames = Math.round(CRASH_SEC / FIXED_DT);
+    run(state, crashFrames - 2);
+    expect(state.phase).toBe('crashed');
+    run(state, 2);
     expect(state.phase).toBe('lift');
   });
 });
@@ -278,15 +285,22 @@ describe('checkpoint', () => {
     state.car.surface = 'air';
     state.car.y = state.track.deathY + 40;
     stepGame(state);
+    expect(state.phase).toBe('crashed');
+    while (state.phase === 'crashed') stepGame(state);
     expect(state.coins).toBe(snapshot.coins);
     expect(state.car.x).toBe(cx);
     expect(state.phase).toBe('respawn');
     for (const id of later) expect(state.track.pickups.find((p) => p.id === id)?.taken).toBe(false);
     for (const id of snapshot.takenIds)
       expect(state.track.pickups.find((p) => p.id === id)?.taken).toBe(true);
-    while (!state.result) stepGame(state, pilot(state));
-    const total = state.track.pickups.filter((p) => p.kind === 'coin').length;
-    expect(state.result?.coins).toBeLessThanOrEqual(total);
+    drainEvents(state);
+    let stompCoins = 0;
+    while (!state.result) {
+      stepGame(state, pilot(state));
+      for (const e of drainEvents(state)) if (e.type === 'stomp') stompCoins += e.coins;
+    }
+    const stocked = state.track.pickups.filter((p) => p.kind === 'coin' && !p.popped).length;
+    expect(state.result?.coins).toBeLessThanOrEqual(stocked + stompCoins);
   });
 });
 
@@ -299,6 +313,7 @@ describe('gimmicks', () => {
     if (state.chase) state.chase.timer = 0.05;
     const events = run(state, 5);
     expect(events).toContainEqual({ type: 'fail', cause: 'caught' });
+    run(state, Math.round(CRASH_SEC / FIXED_DT));
     expect(state.chase?.timer).toBe(CHASE_START_SEC);
     expect(CHASE_PLUS_SEC).toBeGreaterThan(0);
   });
@@ -311,36 +326,46 @@ describe('gimmicks', () => {
     expect(flamePhase(vent, 4.0).phase).toBe('idle');
   });
 
-  it('race: rival pairs never include the player pair and finishing ranks them', () => {
-    const state = createGame({ mode: 'ride', levelId: 'trestle_derby', pair: ['bia', 'kavis'] });
-    expect(state.rivals).toHaveLength(3);
+  it('race: 6 carts (5 rival pairs) that never include the player pair', () => {
+    const state = createGame({ mode: 'ride', levelId: 'jungle_derby', pair: ['bia', 'kavis'] });
+    expect(state.rivals).toHaveLength(5);
     for (const rival of state.rivals) {
       expect(rival.pair).not.toContain('bia');
       expect(rival.pair).not.toContain('kavis');
       expect(friendIds('classic')).toEqual(expect.arrayContaining([...rival.pair]));
     }
-    expect(state.rank).toBe(4);
+    expect(state.rank).toBe(6);
   });
 
   it('dark rides flag the renderer', () => {
-    expect(createGame({ mode: 'ride', levelId: 'neon_tunnel', pair: ['bia', 'kavis'] }).dark).toBe(true);
+    expect(createGame({ mode: 'ride', levelId: 'blackout_express', pair: ['bia', 'kavis'] }).dark).toBe(true);
     expect(createGame({ mode: 'ride', levelId: 'timber_drop', pair: ['bia', 'kavis'] }).dark).toBe(false);
   });
 });
 
 describe('autopilot', () => {
-  const featured: Partial<Record<LevelId, GameEvent['type'][]>> = {
+  const featured: Record<LevelId, GameEvent['type'][]> = {
+    timber_drop: ['stomp', 'enemyWake'],
+    twin_rails: ['upperLand', 'dropThrough'],
     gate_crasher: ['gateOpen'],
-    trestle_derby: ['rankChange'],
-    sky_hangar: ['ceilingLatch', 'ceilingDrop'],
+    canopy_bounce: ['stomp'],
+    blast_off_vines: ['cannonEnter', 'cannonFire'],
+    jungle_derby: ['rankChange', 'cannonFire'],
+    blackout_express: ['flare'],
+    clocktower_swing: ['land'],
     ghost_train: ['chaseTime'],
-    neon_tunnel: ['gateOpen'],
-    alpine_rush: ['upperLand'],
-    canyon_split: ['upperLand', 'rankChange'],
-    volcano_plunge: ['flameTelegraph', 'flameErupt', 'ceilingLatch'],
-    flaviane_express: ['boost', 'gateOpen'],
-    phantom_grand_prix: ['chaseTime', 'rankChange'],
-    starlight_colossus: ['boost', 'ceilingLatch', 'chaseTime', 'upperLand'],
+    crumble_bridge: ['crumble'],
+    dynamite_run: ['tntBlast'],
+    rush_hour: ['stomp', 'toss'],
+    glacier_glide: ['updraft'],
+    avalanche_drop: ['snowball'],
+    frostbite_derby: ['switchFlip', 'rankChange'],
+    sky_hangar: ['ceilingLatch', 'ceilingDrop'],
+    eruption_line: ['flameTelegraph', 'flameErupt'],
+    piston_works: ['upperLand'],
+    flaviane_express: ['boost', 'glassSmash'],
+    disco_flip: ['beat', 'upperLand'],
+    boss_bombardment: ['reticle', 'crateDrop'],
   };
 
   it.each(LEVEL_IDS.map((id) => [id]))('clears %s and meets its gimmicks', (id) => {
@@ -350,7 +375,7 @@ describe('autopilot', () => {
     expect(state.result.cleared).toBe(true);
     expect(state.result.timeSec).toBeLessThan(90);
     expect(state.phase).toBe('finished');
-    for (const type of featured[id] ?? []) expect(types.has(type)).toBe(true);
+    for (const type of [...featured[id], 'powerStart' as const]) expect(types.has(type)).toBe(true);
     if (id === 'timber_drop') {
       expect(state.result.deaths).toBe(0);
       expect(state.result.letters).toHaveLength(5);
@@ -360,7 +385,7 @@ describe('autopilot', () => {
 
 describe('cheatWin', () => {
   it('finishes the ride in first place through the normal results flow', () => {
-    const state = createGame({ mode: 'ride', levelId: 'trestle_derby', pair: ['bia', 'kavis'] });
+    const state = createGame({ mode: 'ride', levelId: 'jungle_derby', pair: ['bia', 'kavis'] });
     expect(cheatWin(state)).toBe(true);
     expect(state.result).toMatchObject({ kind: 'ride', cleared: true, rank: 1, firstPlace: true });
     expect(drainEvents(state).some((e) => e.type === 'finish')).toBe(true);
@@ -404,9 +429,13 @@ describe('endless', () => {
     run(state, 90);
     state.car.surface = 'air';
     state.car.y = state.track.deathY + 40;
-    const events = run(state, 1);
+    const meters = distanceMeters(state);
+    run(state, 1);
+    expect(state.phase).toBe('crashed');
+    expect(state.result).toBeNull();
+    const events = run(state, Math.round(CRASH_SEC / FIXED_DT));
     expect(state.phase).toBe('over');
-    expect(state.result).toMatchObject({ kind: 'endless' });
+    expect(state.result).toMatchObject({ kind: 'endless', distanceM: meters });
     expect(events.some((e) => e.type === 'finish')).toBe(true);
   });
 });
