@@ -1,8 +1,24 @@
 import type { Language } from '@shared/i18n';
-import { CHARACTERS, VILLAIN_NAMES } from '../engine/characters';
+import {
+  CHARACTERS,
+  NEUTRAL_PERKS,
+  riderPerks,
+  rolePerks,
+  SECRET_RIDER,
+  VILLAIN_NAMES,
+} from '../engine/characters';
 import { getLevel } from '../engine/levels';
 import { THEMES } from '../engine/themes';
-import type { FriendId, GimmickId, LevelId, RoleId, ThemeId, VillainId } from '../engine/types';
+import type {
+  FriendId,
+  GimmickId,
+  LevelId,
+  RiderId,
+  RoleId,
+  RolePerks,
+  ThemeId,
+  VillainId,
+} from '../engine/types';
 
 /**
  * Portuguese names for the parks and rides (English lives in the engine's data modules), plus the role and
@@ -43,30 +59,96 @@ const RIDE_PT: Record<LevelId, string> = {
   boss_bombardment: 'Chuva de Caixas',
 };
 
-type RoleText = { name: string; perk: string; best: string };
+type RoleText = { name: string; best: string };
 
 const ROLE_TEXT: Record<Language, Record<RoleId, RoleText>> = {
   en: {
-    acrobat: { name: 'Acrobat', perk: '+7% jump, +14% bounce', best: 'High letter arcs, ceiling flips' },
-    turbo: { name: 'Turbo', perk: '+10% lean boost, 0.70 s stomp burst', best: 'Derbies and chases' },
-    heavy: { name: 'Heavy', perk: 'Smashes rolling barrels, 0.85 s stomp burst', best: 'Crowded tracks' },
-    glamour: {
-      name: 'Glamour',
-      perk: 'Wider pickup magnet, extra coyote time',
-      best: 'First clears, 50 coins',
-    },
+    acrobat: { name: 'Acrobat', best: 'High letter arcs, ceiling flips' },
+    turbo: { name: 'Turbo', best: 'Derbies and chases' },
+    heavy: { name: 'Heavy', best: 'Crowded tracks' },
+    glamour: { name: 'Glamour', best: 'First clears, 50 coins' },
+    wild: { name: 'Wild', best: 'Everything, all at once' },
   },
   pt: {
-    acrobat: { name: 'Acrobata', perk: '+7% pulo, +14% quique', best: 'Letras no alto, trilhos invertidos' },
-    turbo: { name: 'Turbo', perk: '+10% no embalo, arrancada de 0,70 s', best: 'Corridas e perseguições' },
-    heavy: { name: 'Pesado', perk: 'Quebra barris rolando, arrancada de 0,85 s', best: 'Trilhos lotados' },
-    glamour: {
-      name: 'Glamour',
-      perk: 'Ímã de itens maior, pulo atrasado mais longo',
-      best: 'Primeiras vitórias, 50 moedas',
-    },
+    acrobat: { name: 'Acrobata', best: 'Letras no alto, trilhos invertidos' },
+    turbo: { name: 'Turbo', best: 'Corridas e perseguições' },
+    heavy: { name: 'Pesado', best: 'Trilhos lotados' },
+    glamour: { name: 'Glamour', best: 'Primeiras vitórias, 50 moedas' },
+    wild: { name: 'Selvagem', best: 'Tudo, ao mesmo tempo' },
   },
 };
+
+/** Each friend's twist on their role, as a short label (the numbers come from `perkLines`). */
+const TWIST_TEXT: Record<Language, Record<FriendId, string>> = {
+  en: {
+    bia: 'Highest jump',
+    astephanie: 'Biggest bounces',
+    alessia: 'Quick feet: extra late-jump time',
+    kavis: 'Fastest lean boost',
+    didigo: 'Longer stomp burst',
+    drica: 'Witchy charm: a small pickup magnet',
+    marcelo: 'Longest stomp burst',
+    maris: 'Boxer footwork: a small lean boost',
+    mateus: 'Springy stomps: a little extra bounce',
+    flaviane: 'Strongest magnet',
+    mariana: 'Longest late-jump time',
+    liana: 'Sugar rush: a little extra jump',
+  },
+  pt: {
+    bia: 'Pulo mais alto',
+    astephanie: 'Quiques maiores',
+    alessia: 'Pés ligeiros: pulo atrasado mais longo',
+    kavis: 'Embalo mais rápido',
+    didigo: 'Arrancada mais longa',
+    drica: 'Charme de bruxa: um ímã pequeno',
+    marcelo: 'A arrancada mais longa',
+    maris: 'Gingado de boxe: um pouco de embalo',
+    mateus: 'Pisões elásticos: um pouco mais de quique',
+    flaviane: 'O ímã mais forte',
+    mariana: 'O pulo atrasado mais longo',
+    liana: 'Açúcar no sangue: um pouco mais de pulo',
+  },
+};
+
+const pct = (mult: number) => `+${Math.round((mult - 1) * 100)}%`;
+const secs = (s: number, language: Language) =>
+  language === 'pt' ? s.toFixed(2).replace('.', ',') : s.toFixed(2);
+
+/** One short line per non-neutral stat in `perks`, in a fixed order. */
+export function perkLines(perks: RolePerks, language: Language): string[] {
+  const pt = language === 'pt';
+  const lines: string[] = [];
+  if (perks.jumpPeakMult !== 1) lines.push(`${pct(perks.jumpPeakMult)} ${pt ? 'pulo' : 'jump'}`);
+  if (perks.bouncePeakMult !== 1) lines.push(`${pct(perks.bouncePeakMult)} ${pt ? 'quique' : 'bounce'}`);
+  if (perks.leanBoostMult !== 1) lines.push(`${pct(perks.leanBoostMult)} ${pt ? 'no embalo' : 'lean boost'}`);
+  if (perks.stompBurstSec !== NEUTRAL_PERKS.stompBurstSec) {
+    const s = secs(perks.stompBurstSec, language);
+    lines.push(pt ? `arrancada de ${s} s` : `${s} s stomp burst`);
+  }
+  if (perks.smashesBarrels) lines.push(pt ? 'quebra barris rolando' : 'smashes rolling barrels');
+  if (perks.magnetBonus)
+    lines.push(pt ? `ímã de itens +${perks.magnetBonus} px` : `+${perks.magnetBonus} px pickup magnet`);
+  if (perks.coyoteBonus) {
+    const s = secs(perks.coyoteBonus, language);
+    lines.push(pt ? `+${s} s de pulo atrasado` : `+${s} s late-jump time`);
+  }
+  return lines;
+}
+
+/** A role's base perks as one line (How to Play). */
+export function rolePerkText(id: RoleId, language: Language): string {
+  return perkLines(rolePerks(id), language).join(', ');
+}
+
+/** A rider's live perks as one line (their role's set plus their twist). */
+export function riderPerkText(id: RiderId, language: Language): string {
+  return perkLines(riderPerks(id), language).join(', ');
+}
+
+/** A friend's twist label; undefined for the secret rider (Wild has no single twist). */
+export function twistText(id: RiderId, language: Language): string | undefined {
+  return id === SECRET_RIDER ? undefined : TWIST_TEXT[language][id];
+}
 
 const GIMMICK_TEXT: Record<Language, Record<GimmickId, { name: string; summary: string }>> = {
   en: {

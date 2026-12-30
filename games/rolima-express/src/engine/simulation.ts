@@ -1,4 +1,4 @@
-import { friendIds, roleOf, rolePerks } from './characters';
+import { friendIds, riderPerks } from './characters';
 import {
   BALLOON_FALL_MULT,
   BALLOON_GRAVITY_MULT,
@@ -355,7 +355,7 @@ function emit(state: GameState, event: GameEvent): void {
 
 /** The active front-seat perks (neutral with `equalStats`). */
 export function activePerks(state: GameState): RolePerks {
-  return rolePerks(roleOf(state.seats.front), state.equalStats);
+  return riderPerks(state.seats.front, state.equalStats);
 }
 
 /** A flame vent's phase at ride time `time`. */

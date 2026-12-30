@@ -33,13 +33,13 @@ export const CHARACTERS: Readonly<Record<FriendId, CharacterSpec>> = {
 /** The secret playable rider (unlocked by the golden-mug stamp on all 21 rides). */
 export const SECRET_RIDER = 'kafladidristemarmaris' satisfies RiderId;
 
-/** Everyone who can sit in the car: the friends plus the secret rider (a Glamour). */
+/** Everyone who can sit in the car: the friends plus the secret rider (Wild: every role's power at once). */
 export const RIDERS: Readonly<Record<RiderId, CharacterSpec>> = {
   ...CHARACTERS,
   kafladidristemarmaris: {
     id: SECRET_RIDER,
     name: 'Kafladidristemarmaris',
-    role: 'glamour',
+    role: 'wild',
     color: '#A855F7',
   },
 };
@@ -47,7 +47,7 @@ export const RIDERS: Readonly<Record<RiderId, CharacterSpec>> = {
 /** Every friend, grouped by role (Acrobat, Turbo, Heavy, Glamour). */
 export const ALL_FRIEND_IDS: readonly FriendId[] = Object.keys(CHARACTERS) as FriendId[];
 
-/** The roles in display order. */
+/** The friend roles in display order (`wild` is the secret rider's and never listed). */
 export const ROLE_IDS: readonly RoleId[] = ['acrobat', 'turbo', 'heavy', 'glamour'];
 
 /** The chase villains' display names. */
@@ -87,6 +87,7 @@ export const NEUTRAL_PERKS: RolePerks = {
  * - Turbo: +10% lean-boost speed, 0.70 s stomp burst.
  * - Heavy: smashes small rolling barrels safely, 0.85 s stomp burst.
  * - Glamour: +17 px pickup magnet, +0.04 s coyote time.
+ * - Wild (secret): a bigger dose of all four at once.
  */
 export function rolePerks(role: RoleId, equalStats = false): RolePerks {
   if (equalStats) return NEUTRAL_PERKS;
@@ -99,5 +100,41 @@ export function rolePerks(role: RoleId, equalStats = false): RolePerks {
       return { ...NEUTRAL_PERKS, smashesBarrels: true, stompBurstSec: HEAVY_BURST_SEC };
     case 'glamour':
       return { ...NEUTRAL_PERKS, magnetBonus: GLAMOUR_MAGNET, coyoteBonus: GLAMOUR_COYOTE };
+    case 'wild':
+      return {
+        jumpPeakMult: 1.1,
+        bouncePeakMult: 1.2,
+        leanBoostMult: 1.12,
+        stompBurstSec: 0.9,
+        smashesBarrels: true,
+        magnetBonus: 24,
+        coyoteBonus: 0.06,
+      };
   }
+}
+
+/**
+ * Each friend's twist on their role: one stat nudged up, or a small extra borrowed from another role. Kafla has
+ * none (Wild already stacks everything).
+ */
+export const RIDER_TWISTS: Readonly<Record<FriendId, Partial<RolePerks>>> = {
+  bia: { jumpPeakMult: 1.11 },
+  astephanie: { bouncePeakMult: 1.22 },
+  alessia: { coyoteBonus: 0.04 },
+  kavis: { leanBoostMult: 1.15 },
+  didigo: { stompBurstSec: 0.9 },
+  drica: { magnetBonus: 10 },
+  marcelo: { stompBurstSec: 1.05 },
+  maris: { leanBoostMult: 1.05 },
+  mateus: { bouncePeakMult: 1.08 },
+  flaviane: { magnetBonus: 26 },
+  mariana: { coyoteBonus: 0.08 },
+  liana: { jumpPeakMult: 1.05 },
+};
+
+/** The driver's live perks: their role's set plus their personal twist (neutral with Pure Skins). */
+export function riderPerks(id: RiderId, equalStats = false): RolePerks {
+  if (equalStats) return NEUTRAL_PERKS;
+  const twist = id === SECRET_RIDER ? {} : RIDER_TWISTS[id];
+  return { ...rolePerks(roleOf(id)), ...twist };
 }

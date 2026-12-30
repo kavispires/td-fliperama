@@ -76,7 +76,8 @@ export type ChunkKind =
   | 'air_raid';
 
 /** The 4 front-seat roles; only the front rider's perk is active. */
-export type RoleId = 'acrobat' | 'turbo' | 'heavy' | 'glamour';
+/** The four friend roles, plus `wild` for the secret rider (all four powers at once). */
+export type RoleId = 'acrobat' | 'turbo' | 'heavy' | 'glamour' | 'wild';
 
 /** The 12 friends (Alessia, Liana and Mateus only in the Extended Roster). */
 export type FriendId =

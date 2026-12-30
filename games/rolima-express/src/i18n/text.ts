@@ -29,10 +29,10 @@ const en = {
     endlessHeading: 'Endless Coaster: pick your pair',
     front: 'Driver (front)',
     back: 'Co-pilot (back)',
-    frontHint: 'Only the driver’s role perk is active. Swap mid-ride to switch seats.',
+    frontHint: 'Only the driver’s perks are active. Swap mid-ride to switch seats.',
     random: 'Random pair',
     swapSeats: 'Swap seats',
-    pureSkins: 'Pure Skins (no role perks)',
+    pureSkins: 'Pure Skins (no perks)',
     pureSkinsOn: 'Pure Skins: every role rides the same.',
     goldenCar: 'Golden Car',
     goldenLocked: (have: number, need: number) => `Golden Car: ${have}/${need} stamps`,
@@ -199,6 +199,7 @@ const en = {
     pairText:
       'Two friends share the car. A hit pops the driver out in a parachute and the co-pilot takes over; one more hit and you restart at the checkpoint. Smash a Buddy Barrel, or reach 50 coins, to bring them back (or earn a spark shield).',
     roles: 'Driver roles',
+    rolesNote: 'Each friend adds a small twist of their own on top of their role (shown in the pair picker).',
     friends: 'Friends',
     friendsText:
       'You start solo. Clear the Tutorial and a friend joins you; the others hide in mystery boxes on the rides. Break a box, then clear that ride, to bring them into the crew.',
@@ -435,6 +436,7 @@ const pt: Localized<typeof en>['pt'] = {
     pairText:
       'Dois amigos dividem o carrinho. Uma batida joga o piloto de paraquedas e o copiloto assume; mais uma e você volta ao checkpoint. Quebre um Barril Amigo, ou junte 50 moedas, para trazer o amigo de volta (ou ganhar um escudo de faíscas).',
     roles: 'Papéis do piloto',
+    rolesNote: 'Cada amigo soma um toque próprio ao seu papel (aparece na escolha da dupla).',
     friends: 'Amigos',
     friendsText:
       'Você começa sozinho. Vença o Tutorial e um amigo se junta a você; os outros se escondem em caixas-surpresa nos brinquedos. Quebre uma caixa e vença aquele brinquedo para trazer o amigo para a turma.',

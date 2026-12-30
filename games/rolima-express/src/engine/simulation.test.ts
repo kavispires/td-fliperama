@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createAutopilot } from './autopilot';
-import { friendIds, rolePerks } from './characters';
+import { friendIds, riderPerks, roleOf, rolePerks, SECRET_RIDER } from './characters';
 import {
   CAR_HALF_H,
   CAR_HALF_W,
@@ -80,7 +80,7 @@ function jumpPeak(state: GameState, holdFrames: number): number {
   return startY - top;
 }
 
-function autopilotRun(levelId: LevelId, pair: [FriendId, FriendId] = ['bia', 'kavis'], maxSec = 200) {
+function autopilotRun(levelId: LevelId, pair: [FriendId, FriendId] = ['alessia', 'kavis'], maxSec = 200) {
   const state = createGame({ mode: 'ride', levelId, pair });
   const pilot = createAutopilot();
   const events: GameEvent[] = [];
@@ -186,7 +186,7 @@ describe('jumping', () => {
 
 describe('lean and roles', () => {
   it('leaning forward speeds up (Turbo +10%), leaning back brakes', () => {
-    const forward = sandbox(() => {}, ['kavis', 'bia']);
+    const forward = sandbox(() => {}, ['didigo', 'bia']);
     run(forward, 120, { ...IDLE_INPUT, lean: 1 });
     expect(forward.car.speed).toBeCloseTo(150 * LEAN_BOOST * TURBO_LEAN_BOOST, 0);
     const pure = sandbox(() => {}, ['kavis', 'bia'], true);
@@ -212,6 +212,24 @@ describe('lean and roles', () => {
     expect(rolePerks('heavy').smashesBarrels).toBe(true);
     expect(rolePerks('glamour').magnetBonus).toBeGreaterThan(0);
     expect(rolePerks('heavy', true)).toEqual(rolePerks('acrobat', true));
+  });
+
+  it('gives every friend a distinct twist on their role, and Kafla all four powers', () => {
+    const all = friendIds('extended');
+    const looks = new Set(all.map((id) => JSON.stringify(riderPerks(id))));
+    expect(looks.size).toBe(all.length);
+    for (const id of all) {
+      const base = rolePerks(roleOf(id));
+      const mine = riderPerks(id);
+      expect(mine).not.toEqual(base);
+      expect(mine.smashesBarrels).toBe(base.smashesBarrels);
+    }
+    const kafla = riderPerks(SECRET_RIDER);
+    expect(kafla.jumpPeakMult).toBeGreaterThan(1);
+    expect(kafla.leanBoostMult).toBeGreaterThan(1);
+    expect(kafla.smashesBarrels).toBe(true);
+    expect(kafla.magnetBonus).toBeGreaterThan(0);
+    expect(riderPerks('bia', true)).toEqual(riderPerks(SECRET_RIDER, true));
   });
 
   it('Glamour front seat pulls in coins from farther away', () => {

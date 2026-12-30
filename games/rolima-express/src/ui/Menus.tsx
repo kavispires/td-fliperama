@@ -21,7 +21,15 @@ import type {
   ThemeId,
 } from '../engine/types';
 import { availableFriends, playablePair } from '../engine/unlocks';
-import { gimmickText, parkName, rideName, roleText } from '../i18n/content';
+import {
+  gimmickText,
+  parkName,
+  rideName,
+  riderPerkText,
+  rolePerkText,
+  roleText,
+  twistText,
+} from '../i18n/content';
 import { TEXT } from '../i18n/text';
 import { ENEMY_COLORS } from '../renderer/enemies';
 import { LETTER_COLORS } from '../renderer/gameRenderer';
@@ -252,8 +260,8 @@ interface PairProps {
 }
 
 /**
- * Pick the front (driver) and back (co-pilot) riders. Only the driver's role perk is live, so each roster card
- * shows its role, and the summary shows what the driver's role does (unless Pure Skins is on).
+ * Pick the front (driver) and back (co-pilot) riders. Only the driver's perks are live, so each roster card
+ * shows its role, and the summary shows the driver's role, personal twist and numbers (unless Pure Skins is on).
  */
 export function PairSelect({
   mode,
@@ -350,7 +358,10 @@ export function PairSelect({
             ) : (
               <>
                 <p className="font-display font-black text-accent-bright">{role.name}</p>
-                <p>{role.perk}</p>
+                {twistText(front, language) && (
+                  <p className="text-xs font-bold text-amber-200">★ {twistText(front, language)}</p>
+                )}
+                <p>{riderPerkText(front, language)}</p>
                 <p className="mt-1 text-xs text-white/60">
                   {t.bestFor}: {role.best}
                 </p>
@@ -785,7 +796,7 @@ function CrewIntro({ crew, actions }: { crew: readonly [FriendId, FriendId]; act
                 <span className="font-bold text-white">{RIDERS[id].name}</span>
                 <span className="text-white/60"> · </span>
                 <span className="font-bold text-amber-200">{role.name}</span>
-                <span className="block text-xs text-white/75">{role.perk}</span>
+                <span className="block text-xs text-white/75">{riderPerkText(id, language)}</span>
               </span>
               <span
                 className={clsx(
@@ -1048,12 +1059,13 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         </div>
         <div className="flex flex-col gap-2">
           <h3 className={h3}>{t.roles}</h3>
+          <p>{t.rolesNote}</p>
           <ul className="flex flex-col gap-1">
             {ROLE_IDS.map((id) => {
               const role = roleText(id, language);
               return (
                 <li key={id}>
-                  <b className="text-white">{role.name}.</b> {role.perk}
+                  <b className="text-white">{role.name}.</b> {rolePerkText(id, language)}
                 </li>
               );
             })}
