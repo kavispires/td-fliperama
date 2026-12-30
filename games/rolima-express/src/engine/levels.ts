@@ -418,7 +418,32 @@ export const LEVEL_IDS: readonly LevelId[] = LEVELS.map((level) => level.id);
 /** Rides in the campaign (21). */
 export const LEVEL_COUNT = LEVELS.length;
 
+/**
+ * The solo onboarding ride before Timber Drop: a plain, slow boardwalk run with gentle gaps, coins, the
+ * T-A-R-D-E letters and a golden mug, with prompts (`callout`) before each new idea. Not part of the campaign:
+ * it stays out of `LEVELS`/`LEVEL_IDS`, so stamps, the Golden Car and hub progress ignore it.
+ */
+export const TUTORIAL_LEVEL: LevelSpec = {
+  id: 'tutorial',
+  index: -1,
+  name: 'Tutorial',
+  theme: 'boardwalk',
+  gimmick: 'classic',
+  baseSpeed: 130,
+  chunks: [
+    ch('warmup_hills', { callout: 'coins', intensity: 0 }),
+    ch('gap_hops', { callout: 'jump', intensity: 0 }),
+    ch('warmup_hills', { callout: 'letters', letter: 'T', intensity: 0 }),
+    ch('gap_hops', { letter: 'A', intensity: 0 }),
+    ch('big_drop', { callout: 'lean', letter: 'R', intensity: 0 }),
+    ch('warmup_hills', { callout: 'mug', letter: 'D', golden: true, intensity: 0 }),
+    ch('gap_hops', { letter: 'E', intensity: 0 }),
+    ch('finale_run', { intensity: 0 }),
+  ],
+};
+
 export function getLevel(id: LevelId): LevelSpec {
+  if (id === 'tutorial') return TUTORIAL_LEVEL;
   const level = LEVELS.find((entry) => entry.id === id);
   if (!level) throw new Error(`Unknown ride: ${id}`);
   return level;

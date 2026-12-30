@@ -146,6 +146,18 @@ export class SoundEngine {
         case 'liftDone':
           this.hiss(0.5, 0.08, 900, 0, 'lowpass');
           break;
+        case 'countdown':
+          if (e.value === 0) this.tone(1047, 1047, 0.45, 'square', 0.14);
+          else this.tone(523, 523, 0.16, 'square', 0.12);
+          break;
+        case 'callout':
+          this.tone(880, 1175, 0.1, 'triangle', 0.1);
+          break;
+        case 'boxBreak':
+          this.hiss(0.22, 0.24, 800, 0, 'lowpass');
+          this.tone(240, 90, 0.15, 'triangle', 0.16);
+          this.arpeggio([523, 659, 784, 1047], 0.07, 'triangle', 0.14);
+          break;
         case 'jump':
           this.tone(300, 720, 0.14, 'square', 0.12);
           break;

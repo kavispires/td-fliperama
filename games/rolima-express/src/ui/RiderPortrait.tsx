@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { VIEW_HEIGHT, VIEW_WIDTH } from '../engine/constants';
-import type { FriendId, ThemeId, VillainId } from '../engine/types';
+import type { RiderId, ThemeId, VillainId } from '../engine/types';
 import { drawBackdrop } from '../renderer/backdrops';
 import { PLAYER_CAR } from '../renderer/carArt';
 import { drawCoasterCar } from '../renderer/gameRenderer';
@@ -35,11 +35,14 @@ export function RiderPortrait({
   id,
   size,
   frame = 0,
+  silhouette = false,
   className,
 }: {
-  id: FriendId | VillainId;
+  id: RiderId | VillainId;
   size: number;
   frame?: RiderFrame;
+  /** A locked friend: just a dark shape. */
+  silhouette?: boolean;
   className?: string;
 }) {
   const scale = size / RIDER_CELL.height;
@@ -48,8 +51,15 @@ export function RiderPortrait({
     width,
     size,
     scale,
-    (ctx) => drawRider(ctx, id, frame, RIDER_CELL.hipX, RIDER_CELL.hipY),
-    [id, frame],
+    (ctx) => {
+      drawRider(ctx, id, frame, RIDER_CELL.hipX, RIDER_CELL.hipY);
+      if (!silhouette) return;
+      ctx.globalCompositeOperation = 'source-in';
+      ctx.fillStyle = '#1e1b2e';
+      ctx.fillRect(0, 0, RIDER_CELL.width, RIDER_CELL.height);
+      ctx.globalCompositeOperation = 'source-over';
+    },
+    [id, frame, silhouette],
   );
   return (
     <span aria-hidden="true" className="contents">
@@ -66,8 +76,8 @@ export function CarPreview({
   width,
   className,
 }: {
-  front: FriendId;
-  back: FriendId;
+  front: RiderId;
+  back: RiderId | null;
   golden: boolean;
   width: number;
   className?: string;

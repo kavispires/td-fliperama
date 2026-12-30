@@ -35,25 +35,11 @@ import {
   TAU,
   text,
 } from './draw';
+import { barrelBody, drawObjectArt, POWER_LOOK } from './objectArt';
+import { drawObjectCell } from './objects';
 import { drawRider, RIDER_FRAME } from './riders';
 
-/** Accent colour and label glyph of each power barrel (shared with the HUD). */
-export const POWER_LOOK: Record<PowerUpId, { color: string; glyph: string }> = {
-  glitter_mug: { color: '#f472b6', glyph: '★' },
-  magnet: { color: '#ef4444', glyph: 'U' },
-  nitro: { color: '#f97316', glyph: 'N' },
-  slow_mo: { color: '#38bdf8', glyph: '◷' },
-  balloon: { color: '#e879f9', glyph: '●' },
-};
-
-/** A wooden barrel body (no spin) used by the pickup barrels. */
-function barrelBody(ctx: Ctx2D, x: number, y: number, body: string, rim = '#451a03') {
-  const r = BARREL_RADIUS;
-  roundRect(ctx, x - r, y - r, r * 2, r * 2, r * 0.45, body, rim);
-  rect(ctx, x - r, y - r * 0.55, r * 2, 1.4, alpha(rim, 0.8));
-  rect(ctx, x - r, y + r * 0.45, r * 2, 1.4, alpha(rim, 0.8));
-  rect(ctx, x - r * 0.6, y - r + 1, 1.4, r * 2 - 2, alpha('#ffffff', 0.25));
-}
+export { POWER_LOOK } from './objectArt';
 
 // --- Walls -------------------------------------------------------------------------------------------------
 
@@ -339,13 +325,10 @@ export function drawReticle(ctx: Ctx2D, r: Reticle, clock: number, reducedMotion
 
 export function drawCrate(ctx: Ctx2D, c: Crate) {
   const h = CRATE_HALF;
-  roundRect(ctx, c.x - h, c.y - h, h * 2, h * 2, 2, '#b45309', '#451a03');
-  rect(ctx, c.x - h, c.y - h, h * 2, 2.5, '#d97706');
-  line(ctx, c.x - h + 2, c.y - h + 2, c.x + h - 2, c.y + h - 2, '#78350f', 2);
-  line(ctx, c.x + h - 2, c.y - h + 2, c.x - h + 2, c.y + h - 2, '#78350f', 2);
-  ctx.strokeStyle = '#78350f';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(c.x - h + 2, c.y - h + 2, h * 2 - 4, h * 2 - 4);
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  if (!drawObjectCell(ctx, 'crate')) drawObjectArt(ctx, 'crate');
+  ctx.restore();
   if (!c.landed) {
     // A little parachute-less fall trail.
     for (let i = 1; i < 4; i++)
@@ -397,54 +380,13 @@ export function drawSnowball(ctx: Ctx2D, s: SnowballState) {
 
 // --- Pickups -----------------------------------------------------------------------------------------------
 
-/** The glyph icon of a power, centred on (`x`, `y`). Shared by the barrel and the HUD-side canvas. */
-export function drawPowerIcon(ctx: Ctx2D, id: PowerUpId, x: number, y: number, s = 1) {
-  switch (id) {
-    case 'glitter_mug':
-      roundRect(ctx, x - 4 * s, y - 4 * s, 7 * s, 8 * s, 1.5 * s, '#facc15', '#a16207');
-      ctx.beginPath();
-      ctx.arc(x + 3 * s, y, 2.2 * s, -Math.PI / 2, Math.PI / 2);
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 1.4 * s;
-      ctx.stroke();
-      star(ctx, x + 4 * s, y - 5 * s, 2 * s, '#ffffff');
-      break;
-    case 'magnet':
-      ctx.beginPath();
-      ctx.arc(x, y - 0.5 * s, 4 * s, Math.PI, 0);
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 3 * s;
-      ctx.stroke();
-      rect(ctx, x - 5.5 * s, y - 0.5 * s, 3 * s, 4 * s, '#ef4444');
-      rect(ctx, x + 2.5 * s, y - 0.5 * s, 3 * s, 4 * s, '#ef4444');
-      rect(ctx, x - 5.5 * s, y + 2 * s, 3 * s, 1.6 * s, '#e5e7eb');
-      rect(ctx, x + 2.5 * s, y + 2 * s, 3 * s, 1.6 * s, '#e5e7eb');
-      break;
-    case 'nitro':
-      roundRect(ctx, x - 3 * s, y - 4 * s, 6 * s, 9 * s, 1.5 * s, '#f97316', '#7c2d12');
-      rect(ctx, x - 1.5 * s, y - 6 * s, 3 * s, 2 * s, '#94a3b8');
-      poly(ctx, [x, y - 2 * s, x + 2 * s, y + 1 * s, x, y + 3 * s, x - 2 * s, y + 1 * s], '#fde047');
-      break;
-    case 'slow_mo':
-      circle(ctx, x, y, 4.6 * s, '#e0f2fe', '#0369a1', 1.2 * s);
-      line(ctx, x, y, x, y - 3 * s, '#0369a1', 1.2 * s);
-      line(ctx, x, y, x + 2.2 * s, y + 1 * s, '#0369a1', 1.2 * s);
-      break;
-    case 'balloon':
-      oval(ctx, x, y - 1.5 * s, 3.8 * s, 4.6 * s, '#e879f9');
-      oval(ctx, x - 1.2 * s, y - 3 * s, 1.2 * s, 1.6 * s, alpha('#ffffff', 0.6));
-      poly(ctx, [x - 1 * s, y + 3 * s, x + 1 * s, y + 3 * s, x, y + 4.4 * s], '#c026d3');
-      line(ctx, x, y + 4.4 * s, x + 1 * s, y + 6 * s, '#f5f5f4', 0.8);
-      break;
-  }
-}
-
 export function drawPowerBarrel(ctx: Ctx2D, x: number, y: number, id: PowerUpId, clock: number) {
   const c = POWER_LOOK[id].color;
   glow(ctx, x, y, 20, c, 0.4 + 0.15 * Math.sin(clock * 5));
-  barrelBody(ctx, x, y, dark(c, 0.25), dark(c, 0.65));
-  circle(ctx, x, y, BARREL_RADIUS * 0.68, '#0f172a');
-  drawPowerIcon(ctx, id, x, y, 0.9);
+  ctx.save();
+  ctx.translate(x, y);
+  if (!drawObjectCell(ctx, `power_${id}`)) drawObjectArt(ctx, `power_${id}`);
+  ctx.restore();
   const tw = (Math.sin(clock * 6 + x) + 1) / 2;
   star(ctx, x + BARREL_RADIUS - 1, y - BARREL_RADIUS + 1, 1.2 + tw * 1.4, '#ffffff');
 }

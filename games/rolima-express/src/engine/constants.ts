@@ -44,10 +44,20 @@ export const SPEED_ACCEL = 260;
 /** How much slopes speed the car up (downhill) or slow it (uphill). */
 export const SLOPE_SPEED_FACTOR = 0.22;
 
-// Lift-hill intro.
+// Lift-hill intro. Every start (Ride, derby, Endless) climbs the long lift from off-screen with a 3-2-1-GO!;
+// a respawn with no checkpoint yet uses the short lift (no countdown).
 export const LIFT_SEC = 1.05;
 export const LIFT_SPEED = 40;
+export const LIFT_LONG_SEC = 3;
+export const LIFT_LONG_SPEED = 64;
 export const LIFT_CLACK_SEC = 0.15;
+/** Fractions of the long lift where the countdown shows 3, 2, 1 and GO! (GO! as the lift ends). */
+export const COUNTDOWN_MARKS = [
+  [0.25, 3],
+  [0.5, 2],
+  [0.75, 1],
+  [1, 0],
+] as const;
 
 // Car body (center-based box).
 export const CAR_WIDTH = 40;
@@ -74,6 +84,8 @@ export const PICKUP_RADIUS = 7;
 export const BARREL_RADIUS = 9;
 /** Coins on the main line float this far above the ground. */
 export const COIN_LIFT = 14;
+/** Half the mystery box's size; it also serves as its touch reach. */
+export const MYSTERY_BOX_HALF = 13;
 export const ROLLING_BARREL_SPEED = 55;
 /** Rolling barrels start moving when the car is this close. */
 export const BARREL_WAKE_DISTANCE = 400;
@@ -83,7 +95,7 @@ export const BUMPER_HEIGHT = 10;
 
 // Buddy system.
 export const INVULN_SEC = 1.4;
-export const COIN_BONUS_AT = 100;
+export const COIN_BONUS_AT = 50;
 export const SWAP_COOLDOWN_SEC = 0.25;
 
 // Role perks.
@@ -208,6 +220,9 @@ export const POWER_SEC = {
 } as const;
 /** Magnet barrel extra coin reach. */
 export const MAGNET_REACH = 70;
+/** A magnetised coin flies to the car: starting pull speed (px/s, on top of the car's own motion) and its gain. */
+export const MAGNET_PULL_START = 90;
+export const MAGNET_PULL_ACCEL = 1400;
 export const NITRO_MULT = 1.55;
 /** Slow-Mo world speed. */
 export const SLOW_MO_MULT = 0.65;

@@ -96,11 +96,21 @@ export type FriendId =
 /** The villains: Yvolanda chases on `chase` rides; Kafladidristemarmaris leads the `air_raid` finale. */
 export type VillainId = 'yvolanda' | 'kafladidristemarmaris';
 
+/**
+ * Anyone who can sit in the car: the friends plus Kafladidristemarmaris, the secret rider unlocked by the
+ * golden-mug stamp on all 21 rides. Rivals, "Who are you?" and the Demo only ever use `FriendId`.
+ */
+export type RiderId = FriendId | 'kafladidristemarmaris';
+
 /** The collectible ride-card letters, in order. */
 export type Letter = 'T' | 'A' | 'R' | 'D' | 'E';
 
-/** The 21 campaign rides, in order (see `levels.ts`): 7 parks × 3 (Intro, Twist, Finale). */
+/**
+ * The 21 campaign rides, in order (see `levels.ts`): 7 parks × 3 (Intro, Twist, Finale), plus the solo
+ * `tutorial` ride, which is not part of the campaign (`LEVEL_IDS`, stamps and hub progress leave it out).
+ */
 export type LevelId =
+  | 'tutorial'
   | 'timber_drop'
   | 'twin_rails'
   | 'gate_crasher'
@@ -125,7 +135,7 @@ export type LevelId =
 
 /** A friend's data: display name, front-seat role and a signature color for the renderer/HUD. */
 export type CharacterSpec = {
-  id: FriendId;
+  id: RiderId;
   name: string;
   role: RoleId;
   color: string;
@@ -158,7 +168,15 @@ export type ChunkOptions = {
   golden?: boolean;
   buddy?: boolean;
   intensity?: number;
+  /** A tutorial prompt at the chunk's start. */
+  callout?: CalloutId;
 };
+
+/** Tutorial prompts the sim announces (`callout` events) as the car passes their track markers. */
+export type CalloutId = 'jump' | 'coins' | 'letters' | 'mug' | 'lean';
+
+/** A tutorial prompt marker on the track. */
+export type Callout = { x: number; id: CalloutId };
 
 /** One chunk entry in a level recipe. */
 export type ChunkSpec = ChunkOptions & { kind: ChunkKind };
@@ -166,7 +184,7 @@ export type ChunkSpec = ChunkOptions & { kind: ChunkKind };
 /** A campaign ride: one declarative entry in `LEVELS`. English names live here; Portuguese ones in i18n. */
 export type LevelSpec = {
   id: LevelId;
-  /** 0-based position in the campaign. */
+  /** 0-based position in the campaign (-1 for the tutorial). */
   index: number;
   name: string;
   theme: ThemeId;
@@ -235,10 +253,19 @@ type PickupBase = { id: number; x: number; y: number; taken: boolean };
  * Things the car collects or touches: coins (stocked, or `popped` out of a stomp/smash and expiring at
  * `expiresAt`), the T-A-R-D-E letters, the Golden Flaviane Mug, Buddy Barrels, chase `+`/`-` barrels, gate
  * switch barrels (green `open` ✔ / red `close` ✖), power barrels, Flare barrels, TNT plungers (blast wall
- * `wallId`) and track-switch arrows (`up` ↗ / `down` ↘ for junction `switchId`).
+ * `wallId`), track-switch arrows (`up` ↗ / `down` ↘ for junction `switchId`) and mystery boxes.
  */
 export type Pickup =
-  | (PickupBase & { kind: 'coin'; popped?: boolean; expiresAt?: number })
+  | (PickupBase & {
+      kind: 'coin';
+      popped?: boolean;
+      expiresAt?: number;
+      /** Set while a magnet pulls the coin toward the car: its pull speed in px/s. */
+      pull?: number;
+      /** Where a pulled coin was placed (a respawn puts it back). */
+      homeX?: number;
+      homeY?: number;
+    })
   | (PickupBase & { kind: 'letter'; letter: Letter })
   | (PickupBase & { kind: 'golden' })
   | (PickupBase & { kind: 'buddy' })
@@ -247,7 +274,9 @@ export type Pickup =
   | (PickupBase & { kind: 'power'; power: PowerUpId })
   | (PickupBase & { kind: 'flare' })
   | (PickupBase & { kind: 'plunger'; wallId: number })
-  | (PickupBase & { kind: 'arrow'; dir: 'up' | 'down'; switchId: number });
+  | (PickupBase & { kind: 'arrow'; dir: 'up' | 'down'; switchId: number })
+  /** A mystery box hiding a friend: driving or jumping into it breaks it (no damage). */
+  | (PickupBase & { kind: 'mystery'; friendId: FriendId });
 
 export type PickupKind = Pickup['kind'];
 
@@ -445,8 +474,16 @@ export type Track = {
   switches: TrackSwitch[];
   raidZones: RaidZone[];
   themeZones: ThemeZone[];
-  /** Where the car starts its lift-hill climb. */
+  /** Tutorial prompt markers, in x order. */
+  callouts: Callout[];
+  /** Where the short (respawn) lift starts; distances and ride progress count from here. */
   startX: number;
+  /** Where the long opening lift starts (off-screen, left of `startX`). */
+  liftStartX: number;
+  /** Where every lift ends (GO!) and the ride begins. */
+  liftEndX: number;
+  /** The top of the lift ramp, where the first drop begins (the camera holds here during the lift). */
+  crestX: number;
   checkpointX: number | null;
   finishX: number | null;
   /** Below this y the car is lost in a pit. */
@@ -511,16 +548,16 @@ export type Car = {
 
 /** The two seats. `back` is null after the front rider was knocked out. */
 export type Seats = {
-  front: FriendId;
-  back: FriendId | null;
+  front: RiderId;
+  back: RiderId | null;
   /** The knocked-out friend waiting for a Buddy Barrel, if any. */
-  lost: FriendId | null;
+  lost: RiderId | null;
   /** Seconds before Swap works again. */
   swapCooldown: number;
 };
 
 /** A knocked-out rider drifting down under a cartoon parachute (cosmetic, for the renderer). */
-export type Parachute = { riderId: FriendId; x: number; y: number; age: number };
+export type Parachute = { riderId: RiderId; x: number; y: number; age: number };
 
 /** A rival pair in a Derby (`race` / `switch_race`) ride. */
 export type Rival = {
@@ -609,6 +646,8 @@ export type RideResult = {
   firstPlace: boolean;
   stamps: { clear: boolean; coins: boolean; tarde: boolean; golden: boolean };
   deaths: number;
+  /** The friend whose mystery box was broken this run (unlocked when the ride is cleared). */
+  foundFriend: FriendId | null;
 };
 
 /** A finished Endless run. */
@@ -647,7 +686,12 @@ export type StompTarget = 'barrel' | 'rival' | 'bumper' | 'enemy' | 'crate';
  */
 export type GameEvent =
   | { type: 'liftClack' }
+  /** The opening lift's 3-2-1-GO! (`0` = GO, on the same step as `liftDone`). Short respawn lifts have none. */
+  | { type: 'countdown'; value: 3 | 2 | 1 | 0 }
   | { type: 'liftDone' }
+  /** The car passed a tutorial prompt marker. */
+  | { type: 'callout'; id: CalloutId }
+  | { type: 'boxBreak'; friendId: FriendId; x: number; y: number }
   | { type: 'jump'; x: number; y: number }
   | { type: 'land'; x: number; y: number; hard: boolean }
   | { type: 'coin'; x: number; y: number; total: number }
@@ -655,12 +699,12 @@ export type GameEvent =
   | { type: 'golden'; x: number; y: number }
   | { type: 'coinBonus'; reward: 'buddy' | 'shield' }
   | { type: 'hit'; cause: HitCause; x: number; y: number }
-  | { type: 'buddyLost'; riderId: FriendId; x: number; y: number }
-  | { type: 'buddyBack'; riderId: FriendId }
+  | { type: 'buddyLost'; riderId: RiderId; x: number; y: number }
+  | { type: 'buddyBack'; riderId: RiderId }
   | { type: 'buddyBarrel'; x: number; y: number }
   | { type: 'shield' }
   | { type: 'shieldBreak' }
-  | { type: 'swap'; front: FriendId; back: FriendId }
+  | { type: 'swap'; front: RiderId; back: RiderId }
   | { type: 'checkpoint'; x: number }
   | { type: 'gateOpen'; gateId: number }
   | { type: 'gateClose'; gateId: number }
@@ -740,14 +784,18 @@ export type GameConfig = {
   mode: GameMode;
   /** Required for `ride` mode. */
   levelId?: LevelId;
-  /** [front, back] at the start. */
-  pair: readonly [FriendId, FriendId];
+  /** [front, back] at the start; a null back rides solo (the tutorial). */
+  pair: readonly [RiderId, RiderId | null];
   /** Pure Skins: no role perks. */
   equalStats?: boolean;
   /** Seeds rival picks and Endless chunks (string or number). */
   seed?: string | number;
   /** Which friends can appear as race rivals (default classic). */
   rosterMode?: RosterMode;
+  /** The friend hidden in this ride's mystery box (still locked). */
+  boxFriend?: FriendId;
+  /** The ride's box friend is already unlocked: a small coin burst stands where the box would be. */
+  boxCoins?: boolean;
 };
 
 /** The whole simulation; mutated in place by `stepGame`. */
@@ -776,6 +824,8 @@ export type GameState = {
   golden: boolean;
   coinBonusClaimed: boolean;
   phase: Phase;
+  /** The current lift is the short respawn one (no countdown). */
+  liftShort: boolean;
   /** Seconds spent in the current phase. */
   phaseTime: number;
   /** Ride time in seconds (excludes the lift hill; runs at ×`SLOW_MO_MULT` during Slow-Mo). */
@@ -799,6 +849,10 @@ export type GameState = {
   fxId: number;
   endless: EndlessState | null;
   deaths: number;
+  /** The friend whose mystery box was broken this run (kept through respawns). */
+  foundFriend: FriendId | null;
+  /** How many tutorial prompt markers the car has passed. */
+  calloutIndex: number;
   /** Where the car crashed, while the `crashed` phase plays out (distance stops counting there). */
   crashX: number | null;
   result: GameResult | null;

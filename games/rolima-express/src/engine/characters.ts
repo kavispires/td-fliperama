@@ -9,7 +9,7 @@ import {
   TURBO_BURST_SEC,
   TURBO_LEAN_BOOST,
 } from './constants';
-import type { CharacterSpec, FriendId, RoleId, RolePerks, VillainId } from './types';
+import type { CharacterSpec, FriendId, RiderId, RoleId, RolePerks, VillainId } from './types';
 
 /**
  * The 12 friends, three per front-seat role. Display names and colors match the other games (Kabum!). Alessia, Liana and Mateus
@@ -28,6 +28,20 @@ export const CHARACTERS: Readonly<Record<FriendId, CharacterSpec>> = {
   flaviane: { id: 'flaviane', name: 'Flaviane', role: 'glamour', color: '#38BDF8' },
   mariana: { id: 'mariana', name: 'Mariana', role: 'glamour', color: '#EF4444' },
   liana: { id: 'liana', name: 'Liana', role: 'glamour', color: '#F9A8D4' },
+};
+
+/** The secret playable rider (unlocked by the golden-mug stamp on all 21 rides). */
+export const SECRET_RIDER = 'kafladidristemarmaris' satisfies RiderId;
+
+/** Everyone who can sit in the car: the friends plus the secret rider (a Glamour). */
+export const RIDERS: Readonly<Record<RiderId, CharacterSpec>> = {
+  ...CHARACTERS,
+  kafladidristemarmaris: {
+    id: SECRET_RIDER,
+    name: 'Kafladidristemarmaris',
+    role: 'glamour',
+    color: '#A855F7',
+  },
 };
 
 /** Every friend, grouped by role (Acrobat, Turbo, Heavy, Glamour). */
@@ -52,8 +66,8 @@ export function friendsWithRole(role: RoleId, mode: RosterMode = 'extended'): Fr
   return friendIds(mode).filter((id) => CHARACTERS[id].role === role);
 }
 
-export function roleOf(id: FriendId): RoleId {
-  return CHARACTERS[id].role;
+export function roleOf(id: RiderId): RoleId {
+  return RIDERS[id].role;
 }
 
 /** The neutral perk set (also what every role gets with Pure Skins / `equalStats`). */

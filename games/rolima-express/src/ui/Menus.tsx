@@ -1,12 +1,12 @@
 import { type Language, useLanguage, useTranslation } from '@shared/i18n';
 import type { RosterMode } from '@shared/rosterMode';
 import { rosterOrder } from '@shared/rosterOrder';
-import { ControlsLine } from '@shared/ui/controls';
+import { ButtonPrompt, ControlsLine } from '@shared/ui/controls';
 import { Logo, MenuButton, Overlay, Screen, TitleExtras } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { Check, Coins, Dice5, Infinity as InfinityIcon, Lock, Map as MapIcon, Trophy } from 'lucide-react';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
-import { CHARACTERS, friendIds, ROLE_IDS } from '../engine/characters';
+import { CHARACTERS, friendIds, RIDERS, ROLE_IDS, SECRET_RIDER } from '../engine/characters';
 import { GOLDEN_CAR_STAMPS, LETTERS, STAMPS_PER_RIDE } from '../engine/constants';
 import { getLevel, LEVEL_IDS, LEVELS } from '../engine/levels';
 import { THEME_IDS, THEMES } from '../engine/themes';
@@ -17,8 +17,10 @@ import type {
   LevelId,
   PowerUpId,
   RideResult,
+  RiderId,
   ThemeId,
 } from '../engine/types';
+import { availableFriends, playablePair } from '../engine/unlocks';
 import { gimmickText, parkName, rideName, roleText } from '../i18n/content';
 import { TEXT } from '../i18n/text';
 import { ENEMY_COLORS } from '../renderer/enemies';
@@ -36,6 +38,7 @@ import {
 } from '../state/useSaveStore';
 import { ControlsCard, useRolimaControls } from './controls';
 import { formatTime, type Outcome } from './hudState';
+import { type PairTile, pairTiles } from './pairRoster';
 import { CarPreview, ParkScene, RiderPortrait } from './RiderPortrait';
 
 const HEADING = 'font-display text-3xl font-black italic text-white sm:text-4xl';
@@ -92,6 +95,7 @@ export function NameSelect({ roster, onPick }: { roster: RosterMode; onPick: (id
 interface TitleProps {
   save: SaveData;
   player: FriendId;
+  onTutorial: () => void;
   onRides: () => void;
   onEndless: () => void;
   onHowTo: () => void;
@@ -100,6 +104,17 @@ interface TitleProps {
   onReset: () => void;
   /** Debug builds only: the "unlock every ride" switch. */
   onUnlockAll?: (on: boolean) => void;
+}
+
+function LockedHint({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <span
+      id={id}
+      className="inline-flex items-center gap-1 text-[0.6875rem] font-bold tracking-normal normal-case opacity-90"
+    >
+      <Lock className="size-3" aria-hidden="true" /> {children}
+    </span>
+  );
 }
 
 export function TitleScreen(props: TitleProps) {
@@ -111,6 +126,10 @@ export function TitleScreen(props: TitleProps) {
   const [confirmReset, setConfirmReset] = useState(false);
   const cleared = clearedRideCount(save.rides);
   const golden = goldenCarUnlocked(save.rides) && save.goldenCar;
+  const tutorialDone = save.tutorialDone || save.unlockAll;
+  const [front, back] = tutorialDone
+    ? playablePair(save, friendIds(save.rosterMode), save.selectedPair)
+    : [player, null];
   const stats: [string, string][] = [
     [t.stamps, `${stampCount(save.rides)}/${TOTAL_STAMPS}`],
     [t.cleared, `${cleared}/${LEVEL_IDS.length}`],
@@ -126,30 +145,54 @@ export function TitleScreen(props: TitleProps) {
         </p>
       </div>
       <CarPreview
-        front={save.selectedPair[0]}
-        back={save.selectedPair[1]}
+        front={front}
+        back={back}
         golden={golden}
         width={168}
         className="rx-bob drop-shadow-[0_8px_10px_rgba(0,0,0,0.6)]"
       />
       <div className="flex w-full max-w-sm flex-col gap-3">
-        <MenuButton primary autoFocus onClick={props.onRides}>
-          <span className="inline-flex items-center gap-2">
-            <MapIcon className="size-5" aria-hidden="true" /> {t.rides}
-            <span className="text-sm font-bold tracking-normal normal-case opacity-80">
-              {t.ridesProgress(cleared, LEVEL_IDS.length)}
+        {!tutorialDone && (
+          <MenuButton primary autoFocus icon="next" onClick={props.onTutorial}>
+            {t.startTutorial}
+          </MenuButton>
+        )}
+        <MenuButton
+          primary={tutorialDone}
+          autoFocus={tutorialDone}
+          onClick={props.onRides}
+          disabled={!tutorialDone}
+          describedBy={tutorialDone ? undefined : 'rx-rides-locked'}
+        >
+          <span className="flex flex-col items-center leading-tight">
+            <span className="inline-flex items-center gap-2">
+              <MapIcon className="size-5" aria-hidden="true" /> {t.rides}
+              {tutorialDone && (
+                <span className="text-sm font-bold tracking-normal normal-case opacity-80">
+                  {t.ridesProgress(cleared, LEVEL_IDS.length)}
+                </span>
+              )}
             </span>
+            {!tutorialDone && <LockedHint id="rx-rides-locked">{t.tutorialFirst}</LockedHint>}
           </span>
         </MenuButton>
-        <MenuButton onClick={props.onEndless}>
+        <MenuButton
+          onClick={props.onEndless}
+          disabled={!tutorialDone}
+          describedBy={tutorialDone ? undefined : 'rx-endless-locked'}
+        >
           <span className="flex flex-col items-center leading-tight">
             <span className="inline-flex items-center gap-1.5">
               <InfinityIcon className="size-4" aria-hidden="true" /> {t.endless}
             </span>
-            {save.endless.bestDistanceM > 0 && (
-              <span className="text-[0.6875rem] font-bold tracking-normal normal-case opacity-90">
-                {t.bestDistance(formatNumber(save.endless.bestDistanceM, language))}
-              </span>
+            {!tutorialDone ? (
+              <LockedHint id="rx-endless-locked">{t.tutorialFirst}</LockedHint>
+            ) : (
+              save.endless.bestDistanceM > 0 && (
+                <span className="text-[0.6875rem] font-bold tracking-normal normal-case opacity-90">
+                  {t.bestDistance(formatNumber(save.endless.bestDistanceM, language))}
+                </span>
+              )
             )}
           </span>
         </MenuButton>
@@ -201,7 +244,7 @@ interface PairProps {
   mode: 'ride' | 'endless';
   roster: RosterMode;
   save: SaveData;
-  onPair: (pair: [FriendId, FriendId]) => void;
+  onPair: (pair: [RiderId, RiderId]) => void;
   onEqualStats: (on: boolean) => void;
   onGoldenCar: (on: boolean) => void;
   onConfirm: () => void;
@@ -225,25 +268,35 @@ export function PairSelect({
   const text = useTranslation(TEXT);
   const t = text.pair;
   const language = useLanguage();
-  const ids = rosterOrder(friendIds(roster), (id) => CHARACTERS[id].name);
-  const [front, back] = save.selectedPair;
+  const ids = friendIds(roster);
+  const tiles = pairTiles(save, ids);
+  const tutorialDone = save.tutorialDone || save.unlockAll;
+  const open = tutorialDone
+    ? availableFriends(save, ids)
+    : tiles.filter((tile) => tile.open).map((tile) => tile.id);
+  const [front, back] = tutorialDone
+    ? playablePair(save, ids, save.selectedPair)
+    : ([save.playerId ?? open[0], null] as const);
   const [seat, setSeat] = useState<0 | 1>(0);
   const goldenOpen = goldenCarUnlocked(save.rides);
   const stamps = stampCount(save.rides);
-  const pick = (id: FriendId) => {
+  const pick = (id: RiderId) => {
+    if (!back) return;
     const other = seat === 0 ? back : front;
-    if (id === other) onPair(seat === 0 ? [id, front] : [back, id]);
+    if (id === other) onPair([back, front]);
     else onPair(seat === 0 ? [id, back] : [front, id]);
     setSeat(seat === 0 ? 1 : 0);
   };
   const random = () => {
-    const pool = [...ids];
+    const pool = [...open];
     const a = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     const b = pool[Math.floor(Math.random() * pool.length)];
     onPair([a, b]);
   };
-  const role = roleText(CHARACTERS[front].role, language);
+  const role = roleText(RIDERS[front].role, language);
   const seatName = [t.front, t.back];
+  const tileHint = (tile: PairTile) =>
+    tile.afterTutorial ? t.afterTutorial : tile.foundIn !== null ? t.foundIn(tile.foundIn) : t.locked;
   return (
     <Screen className="gap-4">
       <SceneBackdrop theme={mode === 'endless' ? 'neon_park' : 'boardwalk'} />
@@ -267,6 +320,7 @@ export function PairSelect({
                 type="button"
                 role="radio"
                 aria-checked={seat === index}
+                disabled={id === null}
                 onClick={() => setSeat(index as 0 | 1)}
                 className={clsx(
                   'flex flex-col items-center rounded-xl border px-2 py-2 transition',
@@ -278,8 +332,10 @@ export function PairSelect({
                 <span className="text-[0.6875rem] tracking-wider text-white/60 uppercase">
                   {seatName[index]}
                 </span>
-                <span className="font-display text-lg font-black">{CHARACTERS[id].name}</span>
-                <span className="text-xs text-white/70">{roleText(CHARACTERS[id].role, language).name}</span>
+                <span className="font-display text-lg font-black">{id ? RIDERS[id].name : t.solo}</span>
+                <span className="text-xs text-white/70">
+                  {id ? roleText(RIDERS[id].role, language).name : '—'}
+                </span>
               </button>
             ))}
           </div>
@@ -300,24 +356,28 @@ export function PairSelect({
                 </p>
               </>
             )}
-            <p className="mt-2 text-xs text-white/60">{t.frontHint}</p>
+            <p className="mt-2 text-xs text-white/60">{back ? t.frontHint : t.soloHint}</p>
           </div>
-          <div className="flex w-full flex-wrap justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => onPair([back, front])}
-              className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/15"
-            >
-              ⇄ {t.swapSeats}
-            </button>
-            <button
-              type="button"
-              onClick={random}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/15"
-            >
-              <Dice5 className="size-4" aria-hidden="true" /> {t.random}
-            </button>
-          </div>
+          {open.length >= 2 && (
+            <div className="flex w-full flex-wrap justify-center gap-2">
+              {back && (
+                <button
+                  type="button"
+                  onClick={() => onPair([back, front])}
+                  className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/15"
+                >
+                  ⇄ {t.swapSeats}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={random}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/15"
+              >
+                <Dice5 className="size-4" aria-hidden="true" /> {t.random}
+              </button>
+            </div>
+          )}
           <label className="flex w-full cursor-pointer items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -345,7 +405,35 @@ export function PairSelect({
         </section>
         <section className="flex-1 rounded-2xl border border-white/10 bg-ink/80 p-3 backdrop-blur-sm">
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {ids.map((id) => {
+            {tiles.map((tile) => {
+              const { id } = tile;
+              if (!tile.open) {
+                const hint = tileHint(tile);
+                return (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      disabled
+                      aria-label={`${t.locked}: ${hint}`}
+                      className="relative flex w-full cursor-not-allowed flex-col items-center rounded-xl border border-white/5 bg-black/30 px-1 pt-1 pb-1.5"
+                    >
+                      <span className="relative">
+                        <RiderPortrait id={id} size={60} silhouette />
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-0 flex items-center justify-center pt-2 font-display text-2xl font-black text-white/70"
+                        >
+                          ?
+                        </span>
+                      </span>
+                      <span className="font-display text-sm leading-tight font-black text-white/40">?</span>
+                      <span className="text-center text-[0.625rem] leading-tight text-amber-200/80">
+                        {hint}
+                      </span>
+                    </button>
+                  </li>
+                );
+              }
               const at = id === front ? 0 : id === back ? 1 : -1;
               return (
                 <li key={id}>
@@ -353,7 +441,7 @@ export function PairSelect({
                     type="button"
                     onClick={() => pick(id)}
                     aria-pressed={at >= 0}
-                    aria-label={at >= 0 ? t.seatOf(CHARACTERS[id].name, seatName[at]) : CHARACTERS[id].name}
+                    aria-label={at >= 0 ? t.seatOf(RIDERS[id].name, seatName[at]) : RIDERS[id].name}
                     className={clsx(
                       'relative flex w-full flex-col items-center rounded-xl border px-1 pt-1 pb-1.5 transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent-bright',
                       at === 0
@@ -364,11 +452,9 @@ export function PairSelect({
                     )}
                   >
                     <RiderPortrait id={id} size={60} />
-                    <span className="font-display text-sm leading-tight font-black">
-                      {CHARACTERS[id].name}
-                    </span>
+                    <span className="font-display text-sm leading-tight font-black">{RIDERS[id].name}</span>
                     <span className="text-[0.6875rem] leading-tight text-white/60">
-                      {roleText(CHARACTERS[id].role, language).name}
+                      {roleText(RIDERS[id].role, language).name}
                     </span>
                     {at >= 0 && (
                       <span
@@ -469,6 +555,7 @@ export function ParkMap({ save, onPlay, onBack, onUnlockAll }: MapProps) {
   const stamps = stampCount(save.rides);
   const golden = goldenCarUnlocked(save.rides);
   const firstOpen = LEVEL_IDS.findLast((id) => isRideUnlocked(save, id)) ?? LEVEL_IDS[0];
+  const tutorialDone = save.tutorialDone;
   return (
     <Screen className="max-w-6xl gap-4">
       <SceneBackdrop theme={getLevel(firstOpen).theme} />
@@ -508,6 +595,37 @@ export function ParkMap({ save, onPlay, onBack, onUnlockAll }: MapProps) {
         </div>
       </div>
       <div className="flex w-full flex-col gap-3">
+        <button
+          type="button"
+          // biome-ignore lint/a11y/noAutofocus: a new player starts on the tutorial
+          autoFocus={!tutorialDone}
+          onClick={() => onPlay('tutorial')}
+          className={clsx(
+            'group flex w-full items-stretch overflow-hidden rounded-2xl border text-left backdrop-blur-sm transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent-bright',
+            tutorialDone
+              ? 'border-white/15 bg-ink/75 hover:border-accent-bright/70'
+              : 'border-accent-bright bg-accent/25 shadow-[0_0_24px_rgba(251,146,60,0.35)]',
+          )}
+        >
+          <span className="relative block w-32 shrink-0 overflow-hidden sm:w-48">
+            <ParkScene theme="boardwalk" cameraX={120} className="size-full object-cover" />
+          </span>
+          <span className="flex flex-1 flex-col justify-center gap-1 p-3">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-display text-lg leading-tight font-black text-white">{t.tutorial}</span>
+              {tutorialDone ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/80 px-2 text-[0.6875rem] font-black text-ink">
+                  <Check className="size-3" aria-hidden="true" /> {t.tutorialDone}
+                </span>
+              ) : (
+                <span className="rx-pulse rounded-full bg-accent-bright px-2 text-[0.6875rem] font-black text-ink uppercase">
+                  {t.tutorialStart}
+                </span>
+              )}
+            </span>
+            <span className="text-xs text-white/75">{t.tutorialText}</span>
+          </span>
+        </button>
         {THEME_IDS.map((theme) => {
           const rides = LEVELS.filter((level) => level.theme === theme);
           const parkStamps = rides.reduce((sum, level) => sum + rideStamps(save.rides[level.id]), 0);
@@ -544,7 +662,7 @@ export function ParkMap({ save, onPlay, onBack, onUnlockAll }: MapProps) {
                         type="button"
                         disabled={!open}
                         // biome-ignore lint/a11y/noAutofocus: the newest open ride starts focused
-                        autoFocus={level.id === firstOpen}
+                        autoFocus={tutorialDone && level.id === firstOpen}
                         onClick={() => onPlay(level.id)}
                         aria-describedby={open ? undefined : lockId}
                         className={clsx(
@@ -582,7 +700,7 @@ export function ParkMap({ save, onPlay, onBack, onUnlockAll }: MapProps) {
                             <StampRow record={record} race={race} />
                           ) : (
                             <span id={lockId} className="text-[0.6875rem] text-white/50">
-                              {t.lockedHint}
+                              {level.index === 0 && !tutorialDone ? t.tutorialFirst : t.lockedHint}
                             </span>
                           )}
                           {record?.bestTimeSec != null && (
@@ -625,6 +743,70 @@ function StatTable({ rows }: { rows: [string, ReactNode][] }) {
   );
 }
 
+/** A rider joining the crew, announced on the results card. */
+function NewRiderCard({ id, title, text }: { id: RiderId; title: string; text?: string }) {
+  return (
+    <div className="rx-pop flex items-center gap-3 rounded-2xl border-2 border-amber-300/80 bg-gradient-to-r from-amber-400/25 to-fuchsia-500/20 px-4 py-2 shadow-[0_0_24px_rgba(252,211,77,0.35)]">
+      <RiderPortrait id={id} size={56} frame={1} />
+      <div className="text-left">
+        <p className="font-display text-lg leading-tight font-black text-amber-200">🎉 {title}</p>
+        {text && <p className="text-xs text-white/75">{text}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** The first partner's welcome: who joined, how the two seats share one power, and how to swap. */
+function CrewIntro({ crew, actions }: { crew: readonly [FriendId, FriendId]; actions: ReactNode }) {
+  const t = useTranslation(TEXT).results;
+  const language = useLanguage();
+  const { bindings } = useRolimaControls();
+  const [player, partner] = crew;
+  return (
+    <Overlay wide inputDelay={400}>
+      <RiderPortrait id={partner} size={104} frame={1} className="rx-pop" />
+      <p className={clsx(HEADING, 'text-accent-bright')}>🎉 {t.joins(RIDERS[partner].name)}</p>
+      <CarPreview front={player} back={partner} golden={false} width={170} />
+      <div className="flex w-full max-w-md flex-col gap-2 rounded-2xl border border-white/15 bg-white/5 p-3 text-left text-sm">
+        <p className="font-bold text-white">{t.crewShare}</p>
+        <p className="text-white/80">{t.crewDriver}</p>
+        {crew.map((id, seat) => {
+          const role = roleText(RIDERS[id].role, language);
+          return (
+            <div
+              key={id}
+              className={clsx(
+                'flex items-center gap-2 rounded-xl px-2 py-1',
+                seat === 0 ? 'bg-amber-400/20 ring-1 ring-amber-300/70' : 'opacity-60',
+              )}
+            >
+              <RiderPortrait id={id} size={32} />
+              <span className="flex-1">
+                <span className="font-bold text-white">{RIDERS[id].name}</span>
+                <span className="text-white/60"> · </span>
+                <span className="font-bold text-amber-200">{role.name}</span>
+                <span className="block text-xs text-white/75">{role.perk}</span>
+              </span>
+              <span
+                className={clsx(
+                  'rounded-full px-2 text-[0.6875rem] font-black uppercase',
+                  seat === 0 ? 'bg-amber-300 text-ink' : 'bg-white/15 text-white/80',
+                )}
+              >
+                {seat === 0 ? t.driver : t.passenger}
+              </span>
+            </div>
+          );
+        })}
+        <p className="pt-1 text-white">
+          <ButtonPrompt binding={bindings.swap}>{t.crewSwap}</ButtonPrompt>
+        </p>
+      </div>
+      {actions}
+    </Overlay>
+  );
+}
+
 interface RideResultsProps {
   result: RideResult;
   outcome: Extract<Outcome, { kind: 'ride' }> | null;
@@ -632,10 +814,15 @@ interface RideResultsProps {
   onNext: (() => void) | null;
   onMap: () => void;
   onHome: () => void;
+  /** The player, for the first partner's welcome after the Tutorial. */
+  playerId: FriendId | null;
 }
 
-export function RideResults({ result, outcome, onRetry, onNext, onMap, onHome }: RideResultsProps) {
+export function RideResults({ result, outcome, onRetry, onNext, onMap, onHome, playerId }: RideResultsProps) {
   const t = useTranslation(TEXT).results;
+  const [showCrew, setShowCrew] = useState(false);
+  const partner = result.levelId === 'tutorial' ? outcome?.update.newFriend : null;
+  const crew = partner && playerId ? ([playerId, partner] as const) : null;
   const language = useLanguage();
   const level = getLevel(result.levelId);
   const race = result.rank !== null;
@@ -664,13 +851,43 @@ export function RideResults({ result, outcome, onRetry, onNext, onMap, onHome }:
     [t.falls, result.deaths],
   ];
   if (race) rows.splice(1, 0, [t.rank, `#${result.rank}`]);
+  const actions = (
+    <div className="flex flex-wrap justify-center gap-2">
+      {result.cleared && onNext ? (
+        <MenuButton icon="next" primary autoFocus onClick={onNext}>
+          {t.next}
+        </MenuButton>
+      ) : null}
+      <MenuButton
+        icon="retry"
+        primary={!(result.cleared && onNext)}
+        autoFocus={!(result.cleared && onNext)}
+        onClick={onRetry}
+      >
+        {t.retry}
+      </MenuButton>
+      <MenuButton icon="map" onClick={onMap}>
+        {t.map}
+      </MenuButton>
+      <MenuButton icon="home" back onClick={onHome}>
+        {t.home}
+      </MenuButton>
+    </div>
+  );
+  if (crew && showCrew) return <CrewIntro crew={crew} actions={actions} />;
   return (
     <Overlay wide inputDelay={1000}>
       <p className="text-xs tracking-widest text-white/60 uppercase">
         {parkName(level.theme, language)} · {rideName(level.id, language)}
       </p>
       <p className={clsx(HEADING, result.cleared ? 'text-accent-bright' : 'text-white')}>
-        {!result.cleared ? t.notCleared : result.firstPlace ? t.gold : t.cleared}
+        {!result.cleared
+          ? t.notCleared
+          : result.levelId === 'tutorial'
+            ? t.tutorialDone
+            : result.firstPlace
+              ? t.gold
+              : t.cleared}
       </p>
       {!result.cleared && race && <p className="text-sm text-white/70">{t.notClearedText}</p>}
       {complete && <p className="text-sm text-white/85">{t.complete}</p>}
@@ -687,28 +904,24 @@ export function RideResults({ result, outcome, onRetry, onNext, onMap, onHome }:
         )}
       </div>
       {outcome?.goldenUnlocked && <p className="font-bold text-amber-300">✨ {t.goldenUnlocked}</p>}
+      {outcome?.update.newFriend && !crew && (
+        <NewRiderCard
+          id={outcome.update.newFriend}
+          title={t.joins(RIDERS[outcome.update.newFriend].name)}
+          text={t.joinsText}
+        />
+      )}
+      {outcome?.secretUnlocked && <NewRiderCard id={SECRET_RIDER} title={t.secret} text={t.joinsText} />}
       <StatTable rows={rows} />
-      <div className="flex flex-wrap justify-center gap-2">
-        {result.cleared && onNext ? (
-          <MenuButton icon="next" primary autoFocus onClick={onNext}>
-            {t.next}
+      {crew ? (
+        <div className="flex flex-wrap justify-center gap-2">
+          <MenuButton icon="next" primary autoFocus onClick={() => setShowCrew(true)}>
+            {t.continue}
           </MenuButton>
-        ) : null}
-        <MenuButton
-          icon="retry"
-          primary={!(result.cleared && onNext)}
-          autoFocus={!(result.cleared && onNext)}
-          onClick={onRetry}
-        >
-          {t.retry}
-        </MenuButton>
-        <MenuButton icon="map" onClick={onMap}>
-          {t.map}
-        </MenuButton>
-        <MenuButton icon="home" back onClick={onHome}>
-          {t.home}
-        </MenuButton>
-      </div>
+        </div>
+      ) : (
+        actions
+      )}
     </Overlay>
   );
 }
@@ -798,6 +1011,8 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           <p>{t.goalText}</p>
           <h3 className={h3}>{t.pair}</h3>
           <p>{t.pairText}</p>
+          <h3 className={h3}>{t.friends}</h3>
+          <p>{t.friendsText}</p>
           <h3 className={h3}>{t.card}</h3>
           <p>{t.cardText}</p>
           <h3 className={h3}>{t.enemies}</h3>

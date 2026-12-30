@@ -1,11 +1,11 @@
 import { distanceMeters, rideProgress } from '../engine/simulation';
 import type {
   BeatColor,
-  FriendId,
   GameResult,
   GameState,
   Letter,
   PowerUpId,
+  RiderId,
   VillainId,
 } from '../engine/types';
 import type { RideRecordUpdate } from '../state/useSaveStore';
@@ -18,9 +18,9 @@ export type HudSnapshot = {
   coins: number;
   letters: string;
   golden: boolean;
-  front: FriendId;
-  back: FriendId | null;
-  lost: FriendId | null;
+  front: RiderId;
+  back: RiderId | null;
+  lost: RiderId | null;
   canSwap: boolean;
   shield: boolean;
   /** Chase countdown in tenths of a second, or null. */
@@ -81,7 +81,7 @@ export function hudLetters(hud: HudSnapshot): Letter[] {
 
 /** What the result screen shows besides the run itself. */
 export type Outcome =
-  | { kind: 'ride'; update: RideRecordUpdate; goldenUnlocked: boolean }
+  | { kind: 'ride'; update: RideRecordUpdate; goldenUnlocked: boolean; secretUnlocked: boolean }
   | { kind: 'endless'; newBest: boolean; bestDistanceM: number };
 
 /** The save actions a finished run may call. */
@@ -89,6 +89,8 @@ export type ResultRecorder = {
   recordRide: (result: Extract<GameResult, { kind: 'ride' }>) => RideRecordUpdate;
   recordEndless: (result: Extract<GameResult, { kind: 'endless' }>) => boolean;
   goldenUnlocked: () => boolean;
+  /** Whether the secret rider has joined (her stamp count reached). */
+  secretUnlocked: () => boolean;
   bestDistanceM: () => number;
 };
 
@@ -100,8 +102,14 @@ export function recordResult(result: GameResult, demo: boolean, save: ResultReco
     return { kind: 'endless', newBest, bestDistanceM: save.bestDistanceM() };
   }
   const before = save.goldenUnlocked();
+  const secretBefore = save.secretUnlocked();
   const update = save.recordRide(result);
-  return { kind: 'ride', update, goldenUnlocked: !before && save.goldenUnlocked() };
+  return {
+    kind: 'ride',
+    update,
+    goldenUnlocked: !before && save.goldenUnlocked(),
+    secretUnlocked: !secretBefore && save.secretUnlocked(),
+  };
 }
 
 export function formatTime(seconds: number): string {

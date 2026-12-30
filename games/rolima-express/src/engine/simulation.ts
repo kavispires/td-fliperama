@@ -22,6 +22,7 @@ import {
   CHASE_PX_PER_SEC,
   CHASE_START_SEC,
   COIN_BONUS_AT,
+  COUNTDOWN_MARKS,
   COYOTE_SEC,
   CRASH_POP_VY,
   CRASH_SEC,
@@ -64,11 +65,16 @@ import {
   LEAN_BOOST,
   LEAN_BRAKE,
   LIFT_CLACK_SEC,
+  LIFT_LONG_SEC,
+  LIFT_LONG_SPEED,
   LIFT_SEC,
   LIFT_SPEED,
   LOW_BOUNCE_MULT,
+  MAGNET_PULL_ACCEL,
+  MAGNET_PULL_START,
   MAGNET_REACH,
   MAX_FALL_SPEED,
+  MYSTERY_BOX_HALF,
   NITRO_MULT,
   PICKUP_RADIUS,
   POPPED_COIN_SEC,
@@ -219,11 +225,7 @@ function placeRival(track: Track, rival: Rival): void {
   rival.angle = angle;
 }
 
-function makeRivals(
-  state: GameState,
-  pair: readonly [FriendId, FriendId],
-  mode: GameConfig['rosterMode'],
-): Rival[] {
+function makeRivals(state: GameState, pair: GameConfig['pair'], mode: GameConfig['rosterMode']): Rival[] {
   const pool = shuffle(
     state,
     friendIds(mode ?? 'classic').filter((id) => !pair.includes(id)),
@@ -260,7 +262,8 @@ export function createGame(config: GameConfig): GameState {
   let track: Track;
   let endless: GameState['endless'] = null;
   if (level) {
-    track = buildLevelTrack(level);
+    const box = config.boxFriend ? { friendId: config.boxFriend } : config.boxCoins ? 'coins' : undefined;
+    track = buildLevelTrack(level, box);
   } else {
     track = emptyTrack();
     const b = createBuilder(null, ENDLESS_SPEED_START, track);
@@ -287,7 +290,7 @@ export function createGame(config: GameConfig): GameState {
     dark: gimmick === 'dark',
     flareTimer: 0,
     track,
-    car: newCar(track, track.startX),
+    car: newCar(track, track.liftStartX),
     seats: { front: config.pair[0], back: config.pair[1], lost: null, swapCooldown: 0 },
     parachute: null,
     shield: false,
@@ -298,6 +301,7 @@ export function createGame(config: GameConfig): GameState {
     golden: false,
     coinBonusClaimed: false,
     phase: 'lift',
+    liftShort: false,
     phaseTime: 0,
     time: 0,
     tick: 0,
@@ -314,6 +318,8 @@ export function createGame(config: GameConfig): GameState {
     fxId: 0,
     endless,
     deaths: 0,
+    foundFriend: null,
+    calloutIndex: 0,
     crashX: null,
     result: null,
     rngState: rng.rngState,
@@ -360,6 +366,11 @@ export function flamePhase(vent: FlameVent, time: number): FlamePhase {
   if (t < FLAME_IDLE_SEC + FLAME_TELEGRAPH_SEC)
     return { phase: 'telegraph', remaining: FLAME_IDLE_SEC + FLAME_TELEGRAPH_SEC - t };
   return { phase: 'erupt', remaining: FLAME_CYCLE_SEC - t };
+}
+
+/** How long the current lift lasts: the long countdown lift, or the short one after a respawn. */
+export function liftDuration(state: Pick<GameState, 'liftShort'>): number {
+  return state.liftShort ? LIFT_SEC : LIFT_LONG_SEC;
 }
 
 /** Distance travelled in meters (Endless score). */
@@ -462,8 +473,11 @@ export function stepGame(state: GameState, input: InputFrame = IDLE_INPUT): Game
   else car.dropBuffer = Math.max(0, car.dropBuffer - dt);
 
   const prevBottom = car.y + CAR_HALF_H;
+  const prevX = car.x;
+  const prevY = car.y;
   moveCar(state, input, perks, dt);
   if (state.phase !== 'ride') return state;
+  announceCallouts(state);
 
   updateBeat(state);
   updateCrumbles(state);
@@ -472,7 +486,7 @@ export function stepGame(state: GameState, input: InputFrame = IDLE_INPUT): Game
   updateBarrels(state, dt);
   updateEnemies(state, dt);
   updateRaid(state, dt);
-  touchPickups(state, perks);
+  touchPickups(state, perks, dt, car.x - prevX, car.y - prevY);
   touchGates(state);
   touchBarrels(state, perks);
   if (state.phase !== 'ride') return state;
@@ -522,14 +536,28 @@ function setPhase(state: GameState, phase: GameState['phase']): void {
   state.phaseTime = 0;
 }
 
+/**
+ * The chain lift: the long one counts down 3-2-1-GO! (GO! on the last step); rivals and every hazard wait
+ * until the ride phase begins.
+ */
 function stepLift(state: GameState, dt: number): void {
   const car = state.car;
   const before = Math.floor((state.phaseTime - dt) / LIFT_CLACK_SEC);
   if (Math.floor(state.phaseTime / LIFT_CLACK_SEC) > before) emit(state, { type: 'liftClack' });
-  car.speed = LIFT_SPEED;
-  car.x += LIFT_SPEED * dt;
+  const duration = liftDuration(state);
+  const speed = state.liftShort ? LIFT_SPEED : LIFT_LONG_SPEED;
+  const start = state.liftShort ? state.track.startX : state.track.liftStartX;
+  const done = state.phaseTime >= duration - 1e-6;
+  car.speed = speed;
+  car.x = done ? state.track.liftEndX : start + speed * state.phaseTime;
   followGround(state, car);
-  if (state.phaseTime >= LIFT_SEC) {
+  if (!state.liftShort) {
+    for (const [fraction, value] of COUNTDOWN_MARKS) {
+      const mark = fraction * duration - 1e-6;
+      if (state.phaseTime - dt < mark && state.phaseTime >= mark) emit(state, { type: 'countdown', value });
+    }
+  }
+  if (done) {
     setPhase(state, 'ride');
     car.handsUp = 1.2;
     emit(state, { type: 'liftDone' });
@@ -568,6 +596,15 @@ function coast(state: GameState, dt: number): void {
     if (rival.finishTime === null && state.track.finishX !== null && rival.x >= state.track.finishX) {
       rival.finishTime = state.time;
     }
+  }
+}
+
+/** Tutorial prompts fire once each as the car passes their markers. */
+function announceCallouts(state: GameState): void {
+  const callouts = state.track.callouts;
+  while (state.calloutIndex < callouts.length && state.car.x >= callouts[state.calloutIndex].x) {
+    emit(state, { type: 'callout', id: callouts[state.calloutIndex].id });
+    state.calloutIndex++;
   }
 }
 
@@ -974,7 +1011,12 @@ function hitsBox(car: Car, x: number, y: number, halfW: number, halfH: number): 
   );
 }
 
-function touchPickups(state: GameState, perks: RolePerks): void {
+/**
+ * Collects whatever the car touches. Coins inside the magnet reach (Magnet barrel, Glamour bonus) don't vanish:
+ * they fly to the car (carried along with it, plus an accelerating pull) and are collected on contact.
+ * `carryX`/`carryY` is how far the car moved this step.
+ */
+function touchPickups(state: GameState, perks: RolePerks, dt: number, carryX: number, carryY: number): void {
   const car = state.car;
   const track = state.track;
   const magnet = hasPower(state, 'magnet') ? MAGNET_REACH : 0;
@@ -991,11 +1033,34 @@ function touchPickups(state: GameState, perks: RolePerks): void {
       !(p.kind === 'switch' && p.action === 'close') &&
       !(p.kind === 'arrow' && p.dir === 'down');
     const base =
-      p.kind === 'coin' || p.kind === 'letter' || p.kind === 'golden' ? PICKUP_RADIUS : BARREL_RADIUS;
+      p.kind === 'coin' || p.kind === 'letter' || p.kind === 'golden'
+        ? PICKUP_RADIUS
+        : p.kind === 'mystery'
+          ? MYSTERY_BOX_HALF
+          : BARREL_RADIUS;
     let reach = good ? base + perks.magnetBonus : base - 2;
     if (p.kind === 'coin') {
       reach += magnet;
       if (p.popped && perks.magnetBonus > 0) reach += GLAMOUR_POPPED_REACH;
+      if (p.pull === undefined && reach > base && overlapsPoint(car, p.x, p.y, reach)) {
+        p.homeX ??= p.x;
+        p.homeY ??= p.y;
+        p.pull = MAGNET_PULL_START;
+      }
+      if (p.pull !== undefined) {
+        p.x += carryX;
+        p.y += carryY;
+        const dx = car.x - p.x;
+        const dy = car.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        const step = Math.min(dist, p.pull * dt);
+        if (dist > 0) {
+          p.x += (dx / dist) * step;
+          p.y += (dy / dist) * step;
+        }
+        p.pull += MAGNET_PULL_ACCEL * dt;
+      }
+      reach = base;
     }
     if (!overlapsPoint(car, p.x, p.y, reach)) continue;
     p.taken = true;
@@ -1053,6 +1118,10 @@ function touchPickups(state: GameState, perks: RolePerks): void {
         }
         break;
       }
+      case 'mystery':
+        state.foundFriend = p.friendId;
+        emit(state, { type: 'boxBreak', friendId: p.friendId, x: p.x, y: p.y });
+        break;
       case 'arrow': {
         const sw = track.switches.find((s) => s.id === p.switchId);
         const up = p.dir === 'up';
@@ -1662,7 +1731,9 @@ function takeSnapshot(state: GameState): void {
     golden: state.golden,
     coinBonusClaimed: state.coinBonusClaimed,
     gateStates: Object.fromEntries(track.gates.map((g) => [g.id, g.open])),
-    takenIds: track.pickups.filter((p) => p.taken && p.x < x && p.id > 0).map((p) => p.id),
+    takenIds: track.pickups
+      .filter((p) => p.taken && (p.kind === 'coin' ? (p.homeX ?? p.x) : p.x) < x && p.id > 0)
+      .map((p) => p.id),
     rivals: state.rivals.map((r) => ({ x: r.x, finishTime: r.finishTime })),
     brokenWallIds: track.walls.filter((w) => w.broken && w.x < x).map((w) => w.id),
     switchStates: Object.fromEntries(track.switches.map((s) => [s.id, s.up])),
@@ -1742,7 +1813,14 @@ function respawn(state: GameState): void {
   const track = state.track;
   const taken = new Set(point.takenIds);
   track.pickups = track.pickups.filter((p) => !(p.kind === 'coin' && p.popped));
-  for (const p of track.pickups) p.taken = taken.has(p.id);
+  for (const p of track.pickups) {
+    if (p.kind === 'coin' && p.homeX !== undefined && p.homeY !== undefined) {
+      p.x = p.homeX;
+      p.y = p.homeY;
+      p.pull = undefined;
+    }
+    p.taken = taken.has(p.id) || (p.kind === 'mystery' && state.foundFriend !== null);
+  }
   state.coins = point.coins;
   state.letters = [...point.letters];
   state.golden = point.golden;
@@ -1809,6 +1887,8 @@ function respawn(state: GameState): void {
   if (state.boss) state.boss.active = false;
   state.car = newCar(track, point.x);
   state.car.invuln = INVULN_SEC;
+  const nextCallout = track.callouts.findIndex((c) => c.x > point.x);
+  state.calloutIndex = nextCallout < 0 ? track.callouts.length : nextCallout;
   if (state.chase) {
     state.chase.timer = CHASE_START_SEC;
     placeVillain(state);
@@ -1816,6 +1896,7 @@ function respawn(state: GameState): void {
   if (state.snowball) placeSnowball(state);
   if (state.rivals.length > 0) state.rank = computeRank(state);
   emit(state, { type: 'respawn', x: point.x });
+  state.liftShort = true;
   setPhase(state, state.checkpoint ? 'respawn' : 'lift');
 }
 
@@ -1852,6 +1933,7 @@ function finish(state: GameState): void {
       golden: state.golden,
     },
     deaths: state.deaths,
+    foundFriend: state.foundFriend,
   });
   state.car.handsUp = 2;
   setPhase(state, 'finished');
@@ -1871,6 +1953,8 @@ export function cheatWin(state: GameState): boolean {
     state.car.cannonId = null;
   }
   if (state.phase === 'lift') state.phase = 'ride';
+  const box = state.track.pickups.find((p) => p.kind === 'mystery');
+  if (box?.kind === 'mystery') state.foundFriend = box.friendId;
   finish(state);
   return true;
 }

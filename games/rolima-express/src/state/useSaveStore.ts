@@ -2,12 +2,16 @@ import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
 import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { ALL_FRIEND_IDS, friendIds } from '../engine/characters';
+import { ALL_FRIEND_IDS, friendIds, roleOf, SECRET_RIDER } from '../engine/characters';
 import { GOLDEN_CAR_STAMPS, RIVAL_COUNT, STAMPS_PER_RIDE } from '../engine/constants';
 import { LEVEL_IDS } from '../engine/levels';
-import type { EndlessResult, FriendId, LevelId, RideResult } from '../engine/types';
+import { seedFromString } from '../engine/prng';
+import type { EndlessResult, FriendId, LevelId, RideResult, RiderId } from '../engine/types';
+import { boxSlots, pickPartner } from '../engine/unlocks';
 
 export const STORAGE_KEY = 'rolima-express:v1';
+/** Persist version: 2 added the tutorial and character unlocks. */
+export const SAVE_VERSION = 2;
 
 /**
  * One ride's card. The four stamps are `cleared` (finish arch; Top 3 in a race), `coins` (100 coins in one
@@ -32,8 +36,8 @@ export type EndlessRecord = { bestDistanceM: number; bestCoins: number };
 export type SaveData = {
   rides: Partial<Record<LevelId, RideRecord>>;
   endless: EndlessRecord;
-  /** [front, back] last picked on Pair Select. */
-  selectedPair: [FriendId, FriendId];
+  /** [front, back] last picked on Pair Select (Kafladidristemarmaris only once unlocked). */
+  selectedPair: [RiderId, RiderId];
   /** Pure Skins: every role plays the same. */
   equalStats: boolean;
   /** Ride in the Golden Car once it's unlocked (a cosmetic preference). */
@@ -42,6 +46,14 @@ export type SaveData = {
   unlockAll: boolean;
   /** Who the player is (profile); null until chosen. */
   playerId: FriendId | null;
+  /** The solo tutorial ride was cleared (Ride 1 and Endless open). */
+  tutorialDone: boolean;
+  /** The partner who joined after the tutorial (a different role from the player's). */
+  partnerId: FriendId | null;
+  /** Friends freed from mystery boxes (besides the player and partner). */
+  unlocked: FriendId[];
+  /** Seeds which ride hides which friend (set with the profile; see `boxSlots`). */
+  unlockSeed: number;
   /** The hub roster this save was played with. */
   rosterMode: RosterMode;
   muted: boolean;
@@ -49,15 +61,28 @@ export type SaveData = {
   effectsVolume: number;
 };
 
-/** What a finished ride changed on its card. */
-export type RideRecordUpdate = { firstClear: boolean; newStamps: number; newBestTime: boolean };
+/**
+ * What a finished ride changed on its card. `newFriend` is who just joined the crew: the tutorial's partner
+ * or the ride's mystery-box friend.
+ */
+export type RideRecordUpdate = {
+  firstClear: boolean;
+  newStamps: number;
+  newBestTime: boolean;
+  newFriend: FriendId | null;
+};
 
 type SaveStore = SaveData & {
-  /** Stamps a finished ride onto its card (stamps only ever accumulate). */
+  /**
+   * Stamps a finished ride onto its card (stamps only ever accumulate) and frees its box friend on a clear.
+   * A cleared tutorial completes the tutorial instead (no card, no stamps).
+   */
   recordRide: (result: RideResult) => RideRecordUpdate;
+  /** Marks the tutorial done and brings in the partner; returns the partner (null if already set). */
+  completeTutorial: () => FriendId | null;
   /** Records an Endless run; returns true on a new best distance. */
   recordEndless: (result: EndlessResult) => boolean;
-  setSelectedPair: (pair: [FriendId, FriendId]) => void;
+  setSelectedPair: (pair: [RiderId, RiderId]) => void;
   setEqualStats: (on: boolean) => void;
   setGoldenCar: (on: boolean) => void;
   setUnlockAll: (on: boolean) => void;
@@ -70,7 +95,10 @@ type SaveStore = SaveData & {
   resetForRoster: (mode: RosterMode) => void;
   toggleMute: () => void;
   setVolume: (channel: VolumeChannel, value: number) => void;
-  /** Erases ride cards, Endless bests and Unlock All; keeps the profile, pair, Pure Skins, roster and sound. */
+  /**
+   * Erases ride cards, Endless bests, Unlock All, the tutorial and every unlocked friend (a new box shuffle);
+   * keeps the profile, pair (validated at launch), Pure Skins, roster and sound.
+   */
   resetProgress: () => void;
 };
 
@@ -93,6 +121,10 @@ export const initialSave: SaveData = {
   goldenCar: true,
   unlockAll: false,
   playerId: null,
+  tutorialDone: false,
+  partnerId: null,
+  unlocked: [],
+  unlockSeed: 0,
   rosterMode: 'classic',
   muted: false,
   musicVolume: 100,
@@ -125,10 +157,19 @@ export function clearedRideCount(rides: SaveData['rides']): number {
   return LEVEL_IDS.filter((id) => rides[id]?.cleared === true).length;
 }
 
-/** Ride 1 is always open; each clear opens the next (or everything with Unlock All). */
-export function isRideUnlocked(save: Pick<SaveData, 'rides' | 'unlockAll'>, id: LevelId): boolean {
+/**
+ * The tutorial is always open; Ride 1 opens once it's cleared and each clear opens the next (everything with
+ * Unlock All).
+ */
+export function isRideUnlocked(
+  save: Pick<SaveData, 'rides' | 'unlockAll' | 'tutorialDone'>,
+  id: LevelId,
+): boolean {
+  if (id === 'tutorial') return true;
   const index = LEVEL_IDS.indexOf(id);
-  if (index <= 0 || save.unlockAll) return index >= 0;
+  if (save.unlockAll) return index >= 0;
+  if (index === 0) return save.tutorialDone;
+  if (index < 0) return false;
   return save.rides[LEVEL_IDS[index - 1]]?.cleared === true;
 }
 
@@ -154,6 +195,14 @@ function isFriend(value: unknown): value is FriendId {
   return ALL_FRIEND_IDS.includes(value as FriendId);
 }
 
+function isRider(value: unknown): value is RiderId {
+  return value === SECRET_RIDER || isFriend(value);
+}
+
+function freshSeed(player: FriendId | null): number {
+  return seedFromString(`${player ?? ''}-${Date.now()}-${Math.random()}`) || 1;
+}
+
 function sanitizeRide(raw: unknown): RideRecord | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const saved = raw as Partial<Record<keyof RideRecord, unknown>>;
@@ -170,9 +219,8 @@ function sanitizeRide(raw: unknown): RideRecord | undefined {
   };
 }
 
-function sanitizePair(raw: unknown): [FriendId, FriendId] {
-  if (Array.isArray(raw) && isFriend(raw[0]) && isFriend(raw[1]) && raw[0] !== raw[1])
-    return [raw[0], raw[1]];
+function sanitizePair(raw: unknown): [RiderId, RiderId] {
+  if (Array.isArray(raw) && isRider(raw[0]) && isRider(raw[1]) && raw[0] !== raw[1]) return [raw[0], raw[1]];
   return [...initialSave.selectedPair];
 }
 
@@ -202,10 +250,50 @@ export function mergeSave<T extends SaveData>(persisted: unknown, current: T): T
     goldenCar: saved.goldenCar !== false,
     unlockAll: saved.unlockAll === true,
     playerId: isFriend(saved.playerId) ? saved.playerId : null,
+    tutorialDone: saved.tutorialDone === true,
+    partnerId: isFriend(saved.partnerId) ? saved.partnerId : null,
+    unlocked: Array.isArray(saved.unlocked) ? [...new Set(saved.unlocked.filter(isFriend))] : [],
+    unlockSeed: count(saved.unlockSeed),
     rosterMode: savedRosterMode(saved.rosterMode),
     muted: saved.muted === true,
     musicVolume: volumePercent(saved.musicVolume),
     effectsVolume: volumePercent(saved.effectsVolume),
+  };
+}
+
+/**
+ * Upgrades a version-1 save (before unlocks): the tutorial counts as done if any ride was cleared; the partner
+ * is the saved pair's second friend when its role differs from the player's (else a random different-role
+ * friend); the box friends of rides already cleared join right away. `seed` stands in for a fresh shuffle.
+ */
+export function migrateSave(persisted: unknown, version: number, seed = freshSeed(null)): unknown {
+  if (version >= SAVE_VERSION || !persisted || typeof persisted !== 'object') return persisted;
+  const saved = persisted as Record<string, unknown>;
+  const rides = (saved.rides && typeof saved.rides === 'object' ? saved.rides : {}) as Record<
+    string,
+    unknown
+  >;
+  const cleared = LEVEL_IDS.filter(
+    (id) => (rides[id] as { cleared?: unknown } | undefined)?.cleared === true,
+  );
+  const player = isFriend(saved.playerId) ? saved.playerId : null;
+  const roster = friendIds(savedRosterMode(saved.rosterMode));
+  const second = Array.isArray(saved.selectedPair) ? saved.selectedPair[1] : null;
+  let partner: FriendId | null = null;
+  if (player) {
+    partner =
+      isFriend(second) && second !== player && roster.includes(second) && roleOf(second) !== roleOf(player)
+        ? second
+        : pickPartner(player, roster, seed);
+  }
+  const slots = boxSlots(roster, seed, player, partner);
+  const unlocked = cleared.map((id) => slots[id]).filter((id): id is FriendId => id !== undefined);
+  return {
+    ...saved,
+    tutorialDone: cleared.length > 0,
+    partnerId: cleared.length > 0 ? partner : null,
+    unlocked,
+    unlockSeed: seed,
   };
 }
 
@@ -230,15 +318,40 @@ export const useSaveStore = create<SaveStore>()(
     (set, get) => ({
       ...initialSave,
       recordRide: (result) => {
-        const { rides } = get();
+        if (result.levelId === 'tutorial') {
+          const firstClear = result.cleared && !get().tutorialDone;
+          const newFriend = result.cleared ? get().completeTutorial() : null;
+          return { firstClear, newStamps: 0, newBestTime: false, newFriend };
+        }
+        const { rides, unlocked } = get();
         const before = rides[result.levelId];
         const after = applyRideResult(before, result);
-        set({ rides: { ...rides, [result.levelId]: after } });
+        const found = result.cleared ? result.foundFriend : null;
+        const newFriend = found && !unlocked.includes(found) ? found : null;
+        set({
+          rides: { ...rides, [result.levelId]: after },
+          ...(newFriend ? { unlocked: [...unlocked, newFriend] } : {}),
+        });
         return {
           firstClear: after.cleared && !before?.cleared,
           newStamps: rideStamps(after) - rideStamps(before),
           newBestTime: after.bestTimeSec !== null && after.bestTimeSec !== (before?.bestTimeSec ?? null),
+          newFriend,
         };
+      },
+      completeTutorial: () => {
+        const state = get();
+        const roster = friendIds(state.rosterMode);
+        const seed = state.unlockSeed || freshSeed(state.playerId);
+        const partner =
+          state.partnerId ?? (state.playerId ? pickPartner(state.playerId, roster, seed) : null);
+        set({
+          tutorialDone: true,
+          partnerId: partner,
+          unlockSeed: seed,
+          ...(partner && state.playerId ? { selectedPair: [state.playerId, partner] } : {}),
+        });
+        return state.partnerId ? null : partner;
       },
       recordEndless: (result) => {
         const { endless } = get();
@@ -255,27 +368,57 @@ export const useSaveStore = create<SaveStore>()(
       setEqualStats: (equalStats) => set({ equalStats }),
       setGoldenCar: (goldenCar) => set({ goldenCar }),
       setUnlockAll: (unlockAll) => set({ unlockAll }),
-      setPlayer: (playerId) => set({ playerId }),
+      setPlayer: (playerId) =>
+        set((state) => {
+          const roster = friendIds(state.rosterMode);
+          const seed = state.unlockSeed || freshSeed(playerId);
+          const partnerOk =
+            state.partnerId !== null &&
+            roster.includes(state.partnerId) &&
+            roleOf(state.partnerId) !== roleOf(playerId);
+          const partnerId = partnerOk
+            ? state.partnerId
+            : state.tutorialDone
+              ? pickPartner(playerId, roster, seed)
+              : null;
+          return { playerId, unlockSeed: seed, partnerId };
+        }),
       setRosterMode: (rosterMode) => set({ rosterMode }),
       resetForRoster: (rosterMode) =>
         set((state) => {
           const ids = friendIds(rosterMode);
           const inRoster = (id: FriendId | null) => id !== null && ids.includes(id);
+          const inPair = (id: RiderId) => id === SECRET_RIDER || inRoster(id);
           return {
             rosterMode,
             playerId: inRoster(state.playerId) ? state.playerId : null,
-            selectedPair: state.selectedPair.every(inRoster)
+            partnerId: inRoster(state.partnerId) ? state.partnerId : null,
+            selectedPair: state.selectedPair.every(inPair)
               ? state.selectedPair
               : [...initialSave.selectedPair],
           };
         }),
       toggleMute: () => set((state) => ({ muted: !state.muted })),
       setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),
-      resetProgress: () => set({ rides: {}, endless: { ...initialSave.endless }, unlockAll: false }),
+      resetProgress: () => {
+        const { rosterMode, equalStats, goldenCar, muted, musicVolume, effectsVolume } = get();
+        set({
+          ...initialSave,
+          endless: { ...initialSave.endless },
+          unlockSeed: freshSeed(null),
+          rosterMode,
+          equalStats,
+          goldenCar,
+          muted,
+          musicVolume,
+          effectsVolume,
+        });
+      },
     }),
     {
       name: STORAGE_KEY,
-      version: 1,
+      version: SAVE_VERSION,
+      migrate: (persisted, version) => migrateSave(persisted, version) as SaveStore,
       storage: createJSONStorage(() => localStorage),
       partialize: ({
         rides,
@@ -285,6 +428,10 @@ export const useSaveStore = create<SaveStore>()(
         goldenCar,
         unlockAll,
         playerId,
+        tutorialDone,
+        partnerId,
+        unlocked,
+        unlockSeed,
         rosterMode,
         muted,
         musicVolume,
@@ -297,6 +444,10 @@ export const useSaveStore = create<SaveStore>()(
         goldenCar,
         unlockAll,
         playerId,
+        tutorialDone,
+        partnerId,
+        unlocked,
+        unlockSeed,
         rosterMode,
         muted,
         musicVolume,

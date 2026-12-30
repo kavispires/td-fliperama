@@ -8,15 +8,24 @@ import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/soundEngine';
 import type { TrackId } from './audio/soundtrack';
-import { CHARACTERS, friendIds } from './engine/characters';
+import { friendIds, RIDERS } from './engine/characters';
 import { LEVEL_IDS } from './engine/levels';
 import type { FriendId, GameConfig, GameEvent, GameResult, LevelId } from './engine/types';
+import { boxConfig, kaflaUnlocked, playablePair } from './engine/unlocks';
 import { TEXT } from './i18n/text';
 import { goldenCarUnlocked, isRideUnlocked, useSaveStore } from './state/useSaveStore';
 import { ControlsCard } from './ui/controls';
 import { GameCanvas } from './ui/GameCanvas';
 import { GameController } from './ui/gameController';
-import { type Callout, CalloutBanner, Hud } from './ui/Hud';
+import {
+  type Callout,
+  CalloutBanner,
+  type Countdown,
+  CountdownBanner,
+  Hud,
+  type TutorialPrompt,
+  TutorialPromptBanner,
+} from './ui/Hud';
 import { type HudSnapshot, type Outcome, recordResult } from './ui/hudState';
 import {
   EndlessResults,
@@ -67,6 +76,8 @@ function Rolima() {
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [finished, setFinished] = useState<{ result: GameResult; outcome: Outcome | null } | null>(null);
   const [callout, setCallout] = useState<Callout | null>(null);
+  const [countdown, setCountdown] = useState<Countdown | null>(null);
+  const [prompt, setPrompt] = useState<TutorialPrompt | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const sessionCount = useRef(0);
@@ -134,6 +145,8 @@ function Rolima() {
       setHud(null);
       setFinished(null);
       setCallout(null);
+      setCountdown(null);
+      setPrompt(null);
       setSession({
         id: sessionCount.current,
         config: { ...config, seed: `${Date.now()}-${sessionCount.current}` },
@@ -144,22 +157,33 @@ function Rolima() {
     [sound],
   );
 
+  /** The save as the unlock rules see it (Unlock All only counts in debug builds). */
+  const unlockView = () => {
+    const store = useSaveStore.getState();
+    return { save: { ...store, unlockAll: debug && store.unlockAll }, roster: friendIds(store.rosterMode) };
+  };
+
   const playRide = (levelId: LevelId) => {
     const store = useSaveStore.getState();
+    const { save: view, roster } = unlockView();
+    const tutorial = levelId === 'tutorial';
     launch({
       mode: 'ride',
       levelId,
-      pair: store.selectedPair,
+      pair:
+        tutorial && store.playerId ? [store.playerId, null] : playablePair(view, roster, store.selectedPair),
       equalStats: store.equalStats,
       rosterMode: store.rosterMode,
+      ...(tutorial ? {} : boxConfig(view, roster, levelId)),
     });
   };
 
   const playEndless = () => {
     const store = useSaveStore.getState();
+    const { save: view, roster } = unlockView();
     launch({
       mode: 'endless',
-      pair: store.selectedPair,
+      pair: playablePair(view, roster, store.selectedPair),
       equalStats: store.equalStats,
       rosterMode: store.rosterMode,
     });
@@ -167,7 +191,9 @@ function Rolima() {
 
   /** An autopiloted run of an open ride with a random pair; never saves anything. */
   const startDemo = () => {
-    const open = LEVEL_IDS.filter((id) => isRideUnlocked({ rides: save.rides, unlockAll }, id));
+    const open = LEVEL_IDS.filter((id) =>
+      isRideUnlocked({ rides: save.rides, unlockAll, tutorialDone: true }, id),
+    );
     const pool = [...friendIds(save.rosterMode)];
     const take = () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     launch(
@@ -208,13 +234,21 @@ function Rolima() {
           next = { text: c.tarde, tone: 'good' };
         else if (event.type === 'golden') next = { text: c.golden, tone: 'good' };
         else if (event.type === 'buddyBack')
-          next = { text: c.buddyBack(CHARACTERS[event.riderId].name), tone: 'good' };
+          next = { text: c.buddyBack(RIDERS[event.riderId].name), tone: 'good' };
         else if (event.type === 'buddyLost')
-          next = { text: c.buddyLost(CHARACTERS[event.riderId].name), tone: 'bad' };
+          next = { text: c.buddyLost(RIDERS[event.riderId].name), tone: 'bad' };
         else if (event.type === 'coinBonus')
           next = { text: event.reward === 'shield' ? c.shield : c.hundred, tone: 'good' };
         else if (event.type === 'fail') next = { text: c[event.cause], tone: 'bad' };
-        else if (event.type === 'finish' && session?.demo)
+        else if (event.type === 'boxBreak')
+          next = { text: c.found(RIDERS[event.friendId].name), tone: 'good' };
+        else if (event.type === 'countdown') {
+          calloutCount.current += 1;
+          setCountdown({ id: calloutCount.current, value: event.value });
+        } else if (event.type === 'callout') {
+          calloutCount.current += 1;
+          setPrompt({ id: calloutCount.current, callout: event.id });
+        } else if (event.type === 'finish' && session?.demo)
           demoEnd.current = window.setTimeout(leaveDemo, 3000);
       }
       if (next) {
@@ -233,6 +267,7 @@ function Rolima() {
         recordRide: store.recordRide,
         recordEndless: store.recordEndless,
         goldenUnlocked: () => goldenCarUnlocked(useSaveStore.getState().rides),
+        secretUnlocked: () => kaflaUnlocked(useSaveStore.getState().rides),
         bestDistanceM: () => useSaveStore.getState().endless.bestDistanceM,
       });
       setFinished({ result, outcome });
@@ -276,7 +311,7 @@ function Rolima() {
         <PairSelect
           mode={pairMode}
           roster={save.rosterMode}
-          save={save}
+          save={{ ...save, unlockAll }}
           onPair={save.setSelectedPair}
           onEqualStats={save.setEqualStats}
           onGoldenCar={save.setGoldenCar}
@@ -298,8 +333,9 @@ function Rolima() {
     return (
       <>
         <TitleScreen
-          save={save}
+          save={{ ...save, unlockAll }}
           player={player}
+          onTutorial={() => playRide('tutorial')}
           onRides={() => {
             setPairMode('ride');
             setScreen('pair');
@@ -322,7 +358,9 @@ function Rolima() {
 
   const levelId = session.config.levelId;
   const nextId = levelId ? LEVEL_IDS[LEVEL_IDS.indexOf(levelId) + 1] : undefined;
-  const nextOpen = nextId !== undefined && isRideUnlocked({ rides: save.rides, unlockAll }, nextId);
+  const nextOpen =
+    nextId !== undefined &&
+    isRideUnlocked({ rides: save.rides, unlockAll, tutorialDone: save.tutorialDone }, nextId);
   const result = finished?.result;
 
   return (
@@ -351,6 +389,8 @@ function Rolima() {
           />
         )}
         <CalloutBanner callout={callout} onDone={() => setCallout(null)} />
+        <CountdownBanner countdown={countdown} onDone={() => setCountdown(null)} />
+        <TutorialPromptBanner prompt={prompt} onDone={() => setPrompt(null)} />
       </GameCanvas>
       {paused && !finished && (
         <PauseMenu
@@ -370,6 +410,7 @@ function Rolima() {
           onNext={nextId && nextOpen ? () => playRide(nextId) : null}
           onMap={() => quit('map')}
           onHome={() => quit('title')}
+          playerId={save.playerId}
         />
       )}
       {result?.kind === 'endless' && (

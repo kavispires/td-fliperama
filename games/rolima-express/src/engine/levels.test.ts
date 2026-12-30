@@ -60,8 +60,8 @@ describe('levels', () => {
       const track = buildLevelTrack(level);
       const count = (kind: string) => track.pickups.filter((p) => p.kind === kind).length;
       const coins = count('coin');
-      expect(coins).toBeGreaterThanOrEqual(Math.max(140, COIN_MIN));
-      expect(coins).toBeLessThanOrEqual(Math.min(175, COIN_MAX));
+      expect(coins).toBeGreaterThanOrEqual(COIN_MIN);
+      expect(coins).toBeLessThanOrEqual(COIN_MAX);
       const letters = track.pickups.flatMap((p) => (p.kind === 'letter' ? [p.letter] : []));
       expect([...letters].sort()).toEqual([...LETTERS].sort());
       expect(count('golden')).toBe(1);

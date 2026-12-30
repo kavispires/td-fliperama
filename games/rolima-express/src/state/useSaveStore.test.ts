@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { friendIds, roleOf } from '../engine/characters';
 import { LEVEL_IDS } from '../engine/levels';
 import type { RideResult } from '../engine/types';
+import { boxSlots } from '../engine/unlocks';
 import {
   applyRideResult,
   goldenCarUnlocked,
   initialSave,
   isRideUnlocked,
   mergeSave,
+  migrateSave,
   stampCount,
   TOTAL_STAMPS,
   useSaveStore,
@@ -25,6 +28,7 @@ function result(overrides: Partial<RideResult> = {}): RideResult {
     firstPlace: false,
     stamps: { clear: true, coins: true, tarde: false, golden: false },
     deaths: 0,
+    foundFriend: null,
     ...overrides,
   };
 }
@@ -72,7 +76,13 @@ describe('ride cards', () => {
   });
 
   it('opens rides in order and unlocks the Golden Car at 56 of 84 stamps', () => {
-    const save = { rides: { timber_drop: applyRideResult(undefined, result()) }, unlockAll: false };
+    const save = {
+      rides: { timber_drop: applyRideResult(undefined, result()) },
+      unlockAll: false,
+      tutorialDone: true,
+    };
+    expect(isRideUnlocked({ ...save, tutorialDone: false }, 'timber_drop')).toBe(false);
+    expect(isRideUnlocked({ rides: {}, unlockAll: false, tutorialDone: false }, 'tutorial')).toBe(true);
     expect(isRideUnlocked(save, 'timber_drop')).toBe(true);
     expect(isRideUnlocked(save, 'twin_rails')).toBe(true);
     expect(isRideUnlocked(save, 'gate_crasher')).toBe(false);
@@ -166,11 +176,17 @@ describe('mergeSave', () => {
 describe('useSaveStore', () => {
   it('records rides and Endless runs, and a reset keeps preferences', () => {
     const save = useSaveStore.getState();
-    expect(save.recordRide(result())).toEqual({ firstClear: true, newStamps: 2, newBestTime: true });
+    expect(save.recordRide(result())).toEqual({
+      firstClear: true,
+      newStamps: 2,
+      newBestTime: true,
+      newFriend: null,
+    });
     expect(useSaveStore.getState().recordRide(result({ timeSec: 45 }))).toEqual({
       firstClear: false,
       newStamps: 0,
       newBestTime: false,
+      newFriend: null,
     });
     expect(save.recordEndless({ kind: 'endless', distanceM: 320, coins: 40, timeSec: 30 })).toBe(true);
     expect(
@@ -183,16 +199,91 @@ describe('useSaveStore', () => {
     save.setVolume('musicVolume', 30);
     save.toggleMute();
     save.setUnlockAll(true);
+    save.setGoldenCar(false);
     useSaveStore.getState().resetProgress();
     expect(useSaveStore.getState()).toMatchObject({
       rides: {},
       endless: { bestDistanceM: 0, bestCoins: 0 },
       unlockAll: false,
-      selectedPair: ['drica', 'mariana'],
+      selectedPair: initialSave.selectedPair,
+      playerId: null,
       equalStats: true,
-      playerId: 'drica',
+      goldenCar: false,
       musicVolume: 30,
       muted: true,
     });
+  });
+});
+
+describe('unlock progression', () => {
+  const reset = () => useSaveStore.setState({ ...initialSave, playerId: 'bia', unlockSeed: 77 });
+
+  it('the tutorial brings a different-role partner without a ride card or stamps', () => {
+    reset();
+    const update = useSaveStore.getState().recordRide(result({ levelId: 'tutorial' }));
+    const state = useSaveStore.getState();
+    expect(state.tutorialDone).toBe(true);
+    expect(state.partnerId).not.toBeNull();
+    expect(roleOf(state.partnerId ?? 'bia')).not.toBe(roleOf('bia'));
+    expect(update).toEqual({
+      firstClear: true,
+      newStamps: 0,
+      newBestTime: false,
+      newFriend: state.partnerId,
+    });
+    expect(state.selectedPair).toEqual(['bia', state.partnerId]);
+    expect(state.rides).toEqual({});
+    expect(TOTAL_STAMPS).toBe(84);
+  });
+
+  it('a box friend joins only when the ride is cleared', () => {
+    reset();
+    const store = useSaveStore.getState();
+    expect(store.recordRide(result({ cleared: false, foundFriend: 'maris' })).newFriend).toBeNull();
+    expect(useSaveStore.getState().unlocked).toEqual([]);
+    expect(useSaveStore.getState().recordRide(result({ foundFriend: 'maris' })).newFriend).toBe('maris');
+    expect(useSaveStore.getState().recordRide(result({ foundFriend: 'maris' })).newFriend).toBeNull();
+    expect(useSaveStore.getState().unlocked).toEqual(['maris']);
+  });
+
+  it('a roster switch keeps unlocks; a progress reset clears them but keeps the profile', () => {
+    reset();
+    useSaveStore.setState({ tutorialDone: true, partnerId: 'kavis', unlocked: ['maris', 'liana'] });
+    useSaveStore.getState().resetForRoster('classic');
+    expect(useSaveStore.getState()).toMatchObject({ unlocked: ['maris', 'liana'], partnerId: 'kavis' });
+    const seed = useSaveStore.getState().unlockSeed;
+    useSaveStore.setState({ rosterMode: 'extended' });
+    useSaveStore.getState().resetProgress();
+    expect(useSaveStore.getState()).toMatchObject({
+      playerId: null,
+      tutorialDone: false,
+      partnerId: null,
+      unlocked: [],
+      rosterMode: 'extended',
+    });
+    expect(useSaveStore.getState().unlockSeed).not.toBe(seed);
+  });
+
+  it('migrates a version-1 save', () => {
+    const v1 = {
+      playerId: 'bia',
+      selectedPair: ['bia', 'kavis'],
+      rosterMode: 'extended',
+      rides: { timber_drop: applyRideResult(undefined, result()) },
+    };
+    const migrated = migrateSave(v1, 1, 5) as Record<string, unknown>;
+    const slotFriend = boxSlots(friendIds('extended'), 5, 'bia', 'kavis').timber_drop;
+    expect(migrated).toMatchObject({ tutorialDone: true, partnerId: 'kavis', unlockSeed: 5 });
+    expect(migrated.unlocked).toEqual(slotFriend ? [slotFriend] : []);
+
+    const sameRole = migrateSave({ ...v1, selectedPair: ['bia', 'alessia'] }, 1, 5) as { partnerId: string };
+    expect(sameRole.partnerId).not.toBe('alessia');
+    expect(roleOf(sameRole.partnerId as 'bia')).not.toBe('acrobat');
+
+    const fresh = migrateSave({ playerId: 'bia', selectedPair: ['bia', 'kavis'] }, 1, 5);
+    expect(fresh).toMatchObject({ tutorialDone: false, partnerId: null, unlocked: [] });
+    const merged = mergeSave(migrated, initialSave);
+    expect(merged).toMatchObject({ tutorialDone: true, partnerId: 'kavis', unlockSeed: 5 });
+    expect(migrateSave(migrated, 2)).toBe(migrated);
   });
 });

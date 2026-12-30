@@ -5,9 +5,10 @@ import { formatTime, hudSnapshot, type ResultRecorder, recordResult, sameHud } f
 
 function recorder(): ResultRecorder {
   return {
-    recordRide: vi.fn(() => ({ firstClear: true, newStamps: 1, newBestTime: true })),
+    recordRide: vi.fn(() => ({ firstClear: true, newStamps: 1, newBestTime: true, newFriend: null })),
     recordEndless: vi.fn(() => true),
     goldenUnlocked: vi.fn(() => false),
+    secretUnlocked: vi.fn(() => false),
     bestDistanceM: vi.fn(() => 120),
   };
 }
@@ -29,9 +30,16 @@ describe('recordResult', () => {
     vi.mocked(save.goldenUnlocked).mockReturnValueOnce(false).mockReturnValueOnce(true);
     expect(recordResult(ride, false, save)).toEqual({
       kind: 'ride',
-      update: { firstClear: true, newStamps: 1, newBestTime: true },
+      update: { firstClear: true, newStamps: 1, newBestTime: true, newFriend: null },
       goldenUnlocked: true,
+      secretUnlocked: false,
     });
+  });
+
+  it('reports the secret rider joining on this ride', () => {
+    const save = recorder();
+    vi.mocked(save.secretUnlocked).mockReturnValueOnce(false).mockReturnValueOnce(true);
+    expect(recordResult(ride, false, save)).toMatchObject({ secretUnlocked: true, goldenUnlocked: false });
   });
 
   it('records an Endless run', () => {

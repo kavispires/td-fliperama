@@ -15,7 +15,12 @@ import {
   FLAME_CYCLE_SEC,
   GRAVITY,
   JUMP_VELOCITY,
+  LIFT_LONG_SEC,
+  LIFT_LONG_SPEED,
+  LIFT_SEC,
+  LIFT_SPEED,
   MAX_FALL_SPEED,
+  MYSTERY_BOX_HALF,
   TOSS_SEC,
   TRACK_MAX_Y,
   TRACK_MIN_Y,
@@ -25,11 +30,13 @@ import { pick, random, shuffle } from './prng';
 import type {
   BeatColor,
   BeatState,
+  CalloutId,
   CannonInit,
   ChunkKind,
   ChunkOptions,
   ChunkSpec,
   EnemyKind,
+  FriendId,
   GimmickId,
   LevelSpec,
   Pendulum,
@@ -238,7 +245,11 @@ export function emptyTrack(): Track {
     switches: [],
     raidZones: [],
     themeZones: [],
+    callouts: [],
     startX: 16,
+    liftStartX: 16,
+    liftEndX: 16,
+    crestX: 16,
     checkpointX: null,
     finishX: null,
     deathY: DEATH_Y,
@@ -1396,6 +1407,7 @@ export const EXCLUSIVE_CHUNKS: Readonly<Partial<Record<ChunkKind, GimmickId>>> =
 /** Appends one chunk recipe at the builder's cursor. */
 export function appendChunk(b: TrackBuilder, spec: ChunkSpec): void {
   const intensity = Math.max(0, Math.min(2, Math.round(spec.intensity ?? 1)));
+  if (spec.callout) b.track.callouts.push({ x: calloutX(b, spec.callout), id: spec.callout });
   CHUNK_BUILDERS[spec.kind](b, spec, intensity);
 }
 
@@ -1403,18 +1415,41 @@ export function appendChunk(b: TrackBuilder, spec: ChunkSpec): void {
 // Whole rides
 // ---------------------------------------------------------------------------------------------------------
 
-/** The lift hill the car clacks up at the start, then the first drop. */
-export function appendPrologue(b: TrackBuilder): void {
-  b.y = 250;
-  ramp(b, 80, -32);
-  hill(b, 150, 42);
-  flat(b, 90);
-  b.track.startX = 16;
+/** Tutorial prompts sit this far before their chunk. */
+const CALLOUT_LEAD = 60;
+
+/** The jump prompt moves up to the first gap after the previous prompt (the warm-up hills end in a hop). */
+function calloutX(b: TrackBuilder, id: CalloutId): number {
+  const prev = b.track.callouts.at(-1)?.x ?? Number.NEGATIVE_INFINITY;
+  const gap =
+    id === 'jump' ? b.track.segments.find((s) => s.kind === 'gap' && s.x0 > prev + CALLOUT_LEAD) : undefined;
+  return Math.min(b.x, gap?.x0 ?? Number.POSITIVE_INFINITY) - CALLOUT_LEAD;
 }
 
-/** Coin target band for campaign rides (the spec allows 140–175). */
-export const COIN_MIN = 145;
-export const COIN_MAX = 170;
+/** Track left of the long lift's start, so the car's tail sits on rails. */
+const LIFT_TAIL = 56;
+
+/**
+ * The lift hill, then the first drop. The long opening lift climbs a gentle run-up from off-screen (left of
+ * x = 0) onto the old 80 px lift ramp; the short respawn lift starts at `startX`. Both end at `liftEndX`.
+ */
+export function appendPrologue(b: TrackBuilder): void {
+  const t = b.track;
+  t.startX = 16;
+  t.liftEndX = t.startX + LIFT_SEC * LIFT_SPEED;
+  t.liftStartX = t.liftEndX - LIFT_LONG_SEC * LIFT_LONG_SPEED;
+  b.x = Math.floor(t.liftStartX - LIFT_TAIL);
+  b.y = 290;
+  ramp(b, -b.x, -40);
+  ramp(b, 80, -32);
+  t.crestX = b.x;
+  hill(b, 150, 42);
+  flat(b, 90);
+}
+
+/** Coin target band for campaign rides: enough slack over the 50-coin stamp without flooding the track. */
+export const COIN_MIN = 70;
+export const COIN_MAX = 75;
 
 /** Stocked coins on a track (popped coins don't count). */
 export function stockedCoins(track: Pick<Track, 'pickups'>): number {
@@ -1429,6 +1464,15 @@ export function balanceCoins(b: TrackBuilder, min = COIN_MIN, max = COIN_MAX): v
     const rows = [...b.rowCoinIds];
     for (let k = rows.length - 1; k >= 0 && count - drop.size > max; k -= 2) drop.add(rows[k]);
     for (let k = rows.length - 2; k >= 0 && count - drop.size > max; k -= 2) drop.add(rows[k]);
+    b.track.pickups = b.track.pickups.filter((p) => !drop.has(p.id));
+    count = stockedCoins(b.track);
+  }
+  if (count > max) {
+    // Still over (arcs and set-piece coins): thin the rest evenly along the ride.
+    const coins = b.track.pickups.filter((p) => p.kind === 'coin' && !p.popped).sort((p, q) => p.x - q.x);
+    const excess = count - max;
+    const drop = new Set<number>();
+    for (let k = 0; k < excess; k++) drop.add(coins[Math.floor(((k + 0.5) * coins.length) / excess)].id);
     b.track.pickups = b.track.pickups.filter((p) => !drop.has(p.id));
     count = stockedCoins(b.track);
   }
@@ -1452,20 +1496,43 @@ export function balanceCoins(b: TrackBuilder, min = COIN_MIN, max = COIN_MAX): v
   }
 }
 
+/** A ride's mystery box: the friend inside, or `coins` once that friend is unlocked (a small coin burst). */
+export type BoxOption = { friendId: FriendId } | 'coins';
+
+/** The box pad after the photo checkpoint: flat main line, so driving into the box is enough. */
+/** A flat pad past the checkpoint; returns where its box (or coin burst) goes. */
+function boxPad(b: TrackBuilder): { x: number; gy: number } {
+  const x0 = b.x;
+  flat(b, 90);
+  const x = x0 + 45;
+  return { x, gy: groundYAt(b.track, x) ?? b.y };
+}
+
+/** The mystery box, or (its friend already joined) a small bonus coin arc on top of the balanced total. */
+function placeBox(b: TrackBuilder, box: BoxOption, { x, gy }: { x: number; gy: number }): void {
+  if (box === 'coins') {
+    for (let k = 0; k < 5; k++)
+      addPickup(b, { kind: 'coin', x: x + (k - 2) * 11, y: gy - COIN_LIFT - (2 - Math.abs(k - 2)) * 7 });
+  } else addPickup(b, { kind: 'mystery', friendId: box.friendId, x, y: gy - MYSTERY_BOX_HALF });
+}
+
 /**
  * Builds a campaign ride: lift hill, chunks with the photo checkpoint halfway, finish arch and run-out. The
- * ride's power barrels go near the start of chunks 1, 3, 5… in order.
+ * ride's power barrels go near the start of chunks 1, 3, 5… in order; a mystery `box` sits just past the
+ * checkpoint.
  */
-export function buildLevelTrack(level: LevelSpec): Track {
+export function buildLevelTrack(level: LevelSpec, box?: BoxOption): Track {
   const b = createBuilder(level.gimmick, level.baseSpeed);
   appendPrologue(b);
   const checkpointAt = Math.ceil(level.chunks.length / 2);
   const powers = [...(level.powerUps ?? [])];
+  let pad: { x: number; gy: number } | null = null;
   for (const [index, spec] of level.chunks.entries()) {
     if (index === checkpointAt) {
       const cx = b.x;
       flat(b, 100);
       b.track.checkpointX = cx + 50;
+      if (box) pad = boxPad(b);
     }
     const start = b.x;
     appendChunk(b, spec);
@@ -1475,7 +1542,9 @@ export function buildLevelTrack(level: LevelSpec): Track {
   flat(b, 140);
   b.track.finishX = fx + 70;
   flat(b, 700);
+  if (box && box !== 'coins' && pad) placeBox(b, box, pad);
   balanceCoins(b);
+  if (box === 'coins' && pad) placeBox(b, box, pad);
   return b.track;
 }
 

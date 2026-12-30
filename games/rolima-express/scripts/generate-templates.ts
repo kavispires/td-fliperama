@@ -1,8 +1,10 @@
 /**
  * Writes Rolimã Express' labeled #FF00FF sprite templates, each over a faint copy of the procedural art:
  * one 3-cell car sheet per car (`assets/cars/_template/<id>.png`), one 3-frame rider sheet per friend and chase
- * villain (`assets/riders/_template/<id>.png`) and one enemy sprite per kind (`assets/enemies/_template/<kind>.png`). Run with `yarn templates:rolima-express`, paint over
- * a copy, clear the magenta and the guides, then save it one folder up as `<id>.png` / `<kind>.png`.
+ * villain (`assets/riders/_template/<id>.png`), one enemy sprite per kind (`assets/enemies/_template/<kind>.png`)
+ * and the objects and effects sheets (`assets/objects/_template/objects.png`, `assets/effects/_template/effects.png`).
+ * Run with `yarn templates:rolima-express`, paint over a copy, clear the magenta and the guides, then save it
+ * one folder up under the same name.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -25,8 +27,16 @@ import {
 } from '../src/renderer/carArt';
 import type { CarSheetId } from '../src/renderer/cars';
 import type { Ctx2D } from '../src/renderer/draw';
+import {
+  drawEffectCellArt,
+  EFFECT_CELLS,
+  EFFECT_GRID,
+  EFFECT_SPAN,
+  UNTINTED_EFFECTS,
+} from '../src/renderer/effectArt';
 import { drawEnemyArt, ENEMY_COLORS } from '../src/renderer/enemyArt';
 import { RIDER_LOOKS } from '../src/renderer/looks';
+import { drawObjectArt, OBJECT_CELLS, OBJECT_GRID } from '../src/renderer/objectArt';
 import { drawRiderArt, RIDER_CELL, RIDER_FRAME, type RiderFrame } from '../src/renderer/riderArt';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -244,3 +254,75 @@ for (const id of [...ALL_FRIEND_IDS, ...(Object.keys(VILLAIN_NAMES) as VillainId
   write(`riders/_template/${id}.png`, riderTemplate(id));
 for (const kind of Object.keys(ENEMY_COLORS) as EnemyKind[])
   write(`enemies/_template/${kind}.png`, enemyTemplate(kind));
+
+/** A grid sheet template: each cell numbered and named, its centre marked, the ghost art drawn at `SCALE`. */
+function gridTemplate(
+  cells: readonly string[],
+  grid: { columns: number; rows: number; cell: number },
+  ghost: (ctx: Ctx2D, id: string) => void,
+  note: (id: string) => string,
+  span?: number,
+): Buffer {
+  const size = grid.cell * SCALE;
+  const canvas = createCanvas(size * grid.columns, size * grid.rows);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = MAGENTA;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  cells.forEach((id, i) => {
+    const x0 = (i % grid.columns) * size;
+    const y0 = Math.floor(i / grid.columns) * size;
+    ctx.save();
+    ctx.globalAlpha = GHOST_ALPHA;
+    ctx.translate(x0 + size / 2, y0 + size / 2);
+    ctx.scale(SCALE, SCALE);
+    ghost(ctx as unknown as Ctx2D, id);
+    ctx.restore();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = GUIDE;
+    crosshair(ctx, x0 + size / 2, y0 + size / 2, 4);
+    if (span) {
+      ctx.setLineDash([3, 3]);
+      ctx.strokeRect(
+        x0 + (size - span * SCALE) / 2,
+        y0 + (size - span * SCALE) / 2,
+        span * SCALE,
+        span * SCALE,
+      );
+      ctx.setLineDash([]);
+    }
+    ctx.strokeStyle = CELL_BORDER;
+    ctx.strokeRect(x0 + 0.5, y0 + 0.5, size - 1, size - 1);
+    label(ctx, `${i + 1}. ${id}`, x0 + 4, y0 + 13);
+    label(ctx, note(id), x0 + 4, y0 + size - 4, 9);
+  });
+  for (let i = cells.length; i < grid.columns * grid.rows; i++) {
+    const x0 = (i % grid.columns) * size;
+    const y0 = Math.floor(i / grid.columns) * size;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.fillRect(x0, y0, size, size);
+    label(ctx, '(unused)', x0 + 4, y0 + 13);
+  }
+  return canvas.toBuffer('image/png');
+}
+
+write(
+  'objects/_template/objects.png',
+  gridTemplate(
+    OBJECT_CELLS,
+    OBJECT_GRID,
+    (ctx, id) => drawObjectArt(ctx, id as (typeof OBJECT_CELLS)[number]),
+    (id) =>
+      id === 'coin' ? 'face-on (game spins it)' : id === 'barrel' ? 'rolls (game spins it)' : '+ = centre',
+  ),
+);
+write(
+  'effects/_template/effects.png',
+  gridTemplate(
+    EFFECT_CELLS,
+    EFFECT_GRID,
+    (ctx, id) => drawEffectCellArt(ctx, id as (typeof EFFECT_CELLS)[number]),
+    (id) =>
+      UNTINTED_EFFECTS.has(id as (typeof EFFECT_CELLS)[number]) ? 'own colours' : 'paint WHITE (tinted)',
+    EFFECT_SPAN,
+  ),
+);

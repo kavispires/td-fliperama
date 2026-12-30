@@ -8,16 +8,17 @@ import {
   BARREL_RADIUS,
   CAMERA_LEAD_X,
   CAR_HALF_H,
+  CAR_HALF_W,
   CRUMBLE_DELAY_SEC,
   FLAME_HEIGHT,
   FLAME_WIDTH,
   FLARE_SEC,
   GATE_HEIGHT,
-  LIFT_SEC,
+  MYSTERY_BOX_HALF,
   VIEW_HEIGHT,
   VIEW_WIDTH,
 } from '../engine/constants';
-import { cannonAngle, flamePhase } from '../engine/simulation';
+import { cannonAngle, flamePhase, liftDuration } from '../engine/simulation';
 import { THEMES, type ThemeSpec } from '../engine/themes';
 import { railSolid, railY, segmentY } from '../engine/trackBuilder';
 import type {
@@ -25,9 +26,9 @@ import type {
   GameEvent,
   GameState,
   HitCause,
-  Letter,
   Pickup,
   Rail,
+  RiderId,
   Segment,
   SignKind,
   VillainId,
@@ -64,7 +65,18 @@ import {
   TAU,
   text,
 } from './draw';
+import {
+  drawDizzyStarArt,
+  drawParticleArt,
+  drawShieldArt,
+  type ParticleKind,
+  particleAlpha,
+  particleSpan,
+} from './effectArt';
+import { drawEffectCell, hasEffectCell } from './effects';
 import { drawEnemy, ENEMY_COLORS } from './enemies';
+import { drawHeart, drawObjectArt, drawRoundBarrelArt, LETTER_COLORS, type ObjectCellId } from './objectArt';
+import { drawObjectCell } from './objects';
 import { drawRider, RIDER_FRAME, type RiderFrame } from './riders';
 import {
   drawArrowBarrel,
@@ -102,14 +114,11 @@ type Particle = {
   spin?: number;
 };
 
-/** Colours for the T-A-R-D-E tokens (also used by the HUD tracker). */
-export const LETTER_COLORS: Record<Letter, string> = {
-  T: '#ef4444',
-  A: '#f97316',
-  R: '#22c55e',
-  D: '#3b82f6',
-  E: '#a855f7',
-};
+export { LETTER_COLORS } from './objectArt';
+
+/** A found friend popping out of a broken mystery box. */
+type BoxPop = { friendId: FriendId; x: number; y: number; age: number };
+const BOX_POP_SEC = 1.8;
 
 /** Beat-flip rail colours. */
 export const BEAT_COLORS = { pink: '#f472b6', cyan: '#22d3ee' } as const;
@@ -174,6 +183,7 @@ export class RolimaRenderer {
   /** Animation clock: only advances while unpaused. */
   private clock = 0;
   private particles: Particle[] = [];
+  private boxPops: BoxPop[] = [];
   private flash = 0;
   private flashColor = '#ffffff';
   private shake = 0;
@@ -194,6 +204,7 @@ export class RolimaRenderer {
   reset() {
     this.camReady = false;
     this.particles = [];
+    this.boxPops = [];
     this.flash = 0;
     this.shake = 0;
     this.beatPulse = 0;
@@ -394,6 +405,13 @@ export class RolimaRenderer {
         case 'finish':
           for (let i = 0; i < 40; i++) this.confetti(car.x + 20, car.y - 40);
           break;
+        case 'boxBreak':
+          this.burst(e.x, e.y, 18, 'debris', '#ca8a04', 160);
+          this.burst(e.x, e.y, 12, 'star', '#fde047', 120);
+          this.ring(e.x, e.y, '#fde047');
+          for (let i = 0; i < 24; i++) this.confetti(e.x, e.y - 10);
+          this.boxPops.push({ friendId: e.friendId, x: e.x, y: e.y, age: 0 });
+          break;
         default:
           break;
       }
@@ -459,6 +477,7 @@ export class RolimaRenderer {
     const slowTarget = state.power?.id === 'slow_mo' ? 1 : 0;
     this.slowTint += (slowTarget - this.slowTint) * Math.min(1, step * 6);
     const car = state.car;
+    const track = state.track;
     const theme = THEMES[state.theme];
     // Camera: the car rides 150 px from the left; vertical drift follows it gently.
     const targetY = Math.max(-34, Math.min(28, (car.y - 205) * 0.45));
@@ -466,7 +485,8 @@ export class RolimaRenderer {
       this.camY = targetY;
       this.camReady = true;
     } else this.camY += (targetY - this.camY) * Math.min(1, step * 4);
-    this.camX = car.x - CAMERA_LEAD_X;
+    // Hold on the lift crest while the car climbs into view, then ease into the usual follow.
+    this.camX = track.crestX + softPlus(car.x - track.crestX, 30) - CAMERA_LEAD_X;
     this.flash = Math.max(0, this.flash - step * 2.6);
     this.shake = Math.max(0, this.shake - step);
     this.emitWheelSparks(state, step, theme);
@@ -481,7 +501,6 @@ export class RolimaRenderer {
     const x0 = this.camX - 60;
     const x1 = this.camX + VIEW_WIDTH + 60;
 
-    const track = state.track;
     this.drawAbyss(ctx, theme);
     for (const u of track.updrafts)
       if (u.x1 > x0 && u.x0 < x1)
@@ -505,9 +524,13 @@ export class RolimaRenderer {
       if (bumper.x > x0 && bumper.x < x1) this.drawBumper(ctx, bumper.x, bumper.y, bumper.width);
     for (const vent of state.track.vents)
       if (vent.x > x0 && vent.x < x1) this.drawVent(ctx, vent, state.time);
-    for (const p of state.track.pickups) if (!p.taken && p.x > x0 && p.x < x1) this.drawPickup(ctx, p);
+    for (const p of state.track.pickups) {
+      if (p.x <= x0 || p.x >= x1) continue;
+      if (!p.taken) this.drawPickup(ctx, p);
+      else if (p.kind === 'mystery') drawObject(ctx, 'mystery_broken', p.x, p.y);
+    }
     for (const b of state.track.barrels)
-      if (!b.done && b.x > x0 && b.x < x1) this.drawBarrel(ctx, b.x, b.y, b.spin, '#92400e');
+      if (!b.done && b.x > x0 && b.x < x1) this.drawBarrel(ctx, b.x, b.y, b.spin, '#92400e', 'barrel');
     for (const rival of state.rivals) {
       if (rival.x < x0 || rival.x > x1) continue;
       drawCoasterCar(ctx, {
@@ -539,6 +562,7 @@ export class RolimaRenderer {
         state.parachute.age,
       );
     this.drawPlayer(ctx, state, opts);
+    this.drawBoxPops(ctx, step);
     for (const cannon of track.cannons) {
       if (cannon.x < x0 || cannon.x > x1) continue;
       const loaded = car.surface === 'cannon' && car.cannonId === cannon.id;
@@ -562,7 +586,7 @@ export class RolimaRenderer {
       ctx.strokeRect(3, 3, VIEW_WIDTH - 6, VIEW_HEIGHT - 6);
     }
     if (state.phase === 'lift') {
-      const t = Math.min(1, state.phaseTime / LIFT_SEC);
+      const t = Math.min(1, state.phaseTime / liftDuration(state));
       rect(ctx, 0, 0, VIEW_WIDTH, VIEW_HEIGHT, alpha('#000000', 0.25 * (1 - t)));
     }
     if (this.flash > 0) rect(ctx, 0, 0, VIEW_WIDTH, VIEW_HEIGHT, alpha(this.flashColor, this.flash * 0.85));
@@ -842,20 +866,21 @@ export class RolimaRenderer {
   }
 
   private drawLiftChain(ctx: Ctx2D, state: GameState, theme: ThemeSpec) {
-    const start = state.track.startX;
+    const start = state.track.liftStartX - CAR_HALF_W;
+    const crest = state.track.crestX;
     const seg = findSeg(state.track.segments, start + 1);
-    if (!seg || start + 80 < this.camX - 20) return;
+    if (!seg || crest < this.camX - 20) return;
     const move = state.phase === 'lift' ? (this.clock * 40) % 6 : 0;
-    for (let x = start + move; x < start + 80; x += 6) {
+    for (let x = start + move; x < crest; x += 6) {
       const s = findSeg(state.track.segments, x);
       if (!s) continue;
       const y = segmentY(s, x);
       rect(ctx, x - 1.5, y - 1.5, 3, 2, '#1f2937');
     }
-    const s0 = findSeg(state.track.segments, start + 80);
+    const s0 = findSeg(state.track.segments, crest - 0.5);
     if (s0) {
-      const y = segmentY(s0, start + 80);
-      circle(ctx, start + 80, y + 2, 4, dark(theme.railShade, 0.2), '#111827');
+      const y = segmentY(s0, crest - 0.5);
+      circle(ctx, crest, y + 2, 4, dark(theme.railShade, 0.2), '#111827');
     }
   }
 
@@ -1238,36 +1263,36 @@ export class RolimaRenderer {
     const y = p.y + bob;
     switch (p.kind) {
       case 'coin': {
+        if (p.pull !== undefined) this.drawCoinTrail(ctx, p);
         const w = Math.abs(Math.cos(this.clock * 4 + p.x * 0.03));
-        oval(ctx, p.x, p.y, Math.max(1, 4.6 * w), 4.6, '#b45309');
-        oval(ctx, p.x, p.y, Math.max(0.8, 3.8 * w), 3.8, '#facc15');
-        if (w > 0.4) rect(ctx, p.x - 0.6 * w, p.y - 2.4, 1.2 * w, 4.8, '#fef08a');
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(Math.max(0.2, w), 1);
+        if (!drawObjectCell(ctx, 'coin')) {
+          oval(ctx, 0, 0, 4.6, 4.6, '#b45309');
+          oval(ctx, 0, 0, 3.8, 3.8, '#facc15');
+          if (w > 0.4) rect(ctx, -0.6, -2.4, 1.2, 4.8, '#fef08a');
+        }
+        ctx.restore();
         break;
       }
-      case 'letter': {
-        const c = LETTER_COLORS[p.letter];
-        glow(ctx, p.x, y, 16, c, 0.45);
-        roundRect(ctx, p.x - 7, y - 8, 14, 16, 3, c, '#ffffff');
-        text(ctx, p.letter, p.x, y + 0.5, '#ffffff', 11, 'center', '900');
+      case 'letter':
+        glow(ctx, p.x, y, 16, LETTER_COLORS[p.letter], 0.45);
+        drawObject(ctx, `letter_${p.letter}`, p.x, y);
         break;
-      }
       case 'golden': {
         glow(ctx, p.x, y, 22, '#facc15', 0.6);
-        roundRect(ctx, p.x - 6, y - 6, 10, 12, 2, '#facc15', '#a16207');
-        ctx.beginPath();
-        ctx.arc(p.x + 4.5, y, 3.2, -Math.PI / 2, Math.PI / 2);
-        ctx.strokeStyle = '#facc15';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        rect(ctx, p.x - 4.5, y - 4.5, 2, 9, '#fef9c3');
+        drawObject(ctx, 'golden', p.x, y);
         const tw = (Math.sin(this.clock * 6) + 1) / 2;
         star(ctx, p.x + 6, y - 8, 2 + tw * 1.5, '#ffffff');
         break;
       }
       case 'buddy':
-        this.drawBarrel(ctx, p.x, y, 0, '#b45309');
         glow(ctx, p.x, y, 14, '#f472b6', 0.35);
-        drawHeart(ctx, p.x, y, 3.4, '#f472b6');
+        this.drawBarrel(ctx, p.x, y, 0, '#b45309', 'buddy');
+        break;
+      case 'mystery':
+        this.drawMysteryBox(ctx, p.x, p.y);
         break;
       case 'switch': {
         const open = p.action === 'open';
@@ -1298,33 +1323,100 @@ export class RolimaRenderer {
     }
   }
 
-  private drawBarrel(ctx: Ctx2D, x: number, y: number, spin: number, body: string) {
+  /** A round barrel; `cell` lets the objects sheet replace the plain rolling or buddy barrel. */
+  private drawBarrel(
+    ctx: Ctx2D,
+    x: number,
+    y: number,
+    spin: number,
+    body: string,
+    cell?: 'barrel' | 'buddy',
+  ) {
     const r = BARREL_RADIUS;
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(spin);
-    circle(ctx, 0, 0, r, body, '#451a03', 1);
-    circle(ctx, 0, 0, r * 0.62, 'transparent', alpha('#451a03', 0.7), 1.2);
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      line(
-        ctx,
-        Math.cos(a) * r * 0.62,
-        Math.sin(a) * r * 0.62,
-        Math.cos(a) * r,
-        Math.sin(a) * r,
-        alpha('#451a03', 0.7),
-        1,
-      );
+    if (cell && drawObjectCell(ctx, cell)) {
+      ctx.restore();
+      return;
     }
+    ctx.rotate(spin);
+    drawRoundBarrelArt(ctx, body);
     ctx.restore();
     circle(ctx, x - r * 0.35, y - r * 0.4, r * 0.22, alpha('#ffffff', 0.25));
+    if (cell === 'buddy') drawHeart(ctx, x, y, 3.4, '#f472b6');
+  }
+
+  /** The mystery box, bobbing gently with a shine sweeping across it now and then. */
+  private drawMysteryBox(ctx: Ctx2D, x: number, groundY: number) {
+    const still = this.reduced;
+    const y = groundY - (still ? 0 : Math.abs(Math.sin(this.clock * 2.4)) * 2.5);
+    glow(ctx, x, y, 26, '#fde047', 0.35 + (still ? 0 : 0.12 * Math.sin(this.clock * 4)));
+    oval(ctx, x, groundY + MYSTERY_BOX_HALF, MYSTERY_BOX_HALF, 2.5, alpha('#000000', 0.25));
+    drawObject(ctx, 'mystery', x, y);
+    const sweep = (this.clock * 0.6) % 1.6;
+    if (!still && sweep < 1) {
+      const h = MYSTERY_BOX_HALF;
+      const sx = x - h - 6 + sweep * (h * 2 + 12);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x - h, y - h, h * 2, h * 2);
+      ctx.clip();
+      poly(ctx, [sx - 3, y + h, sx + 3, y + h, sx + 9, y - h, sx + 3, y - h], alpha('#ffffff', 0.45));
+      ctx.restore();
+    }
+  }
+
+  /** A short streak behind a coin the magnet is pulling in. */
+  private drawCoinTrail(ctx: Ctx2D, p: Extract<Pickup, { kind: 'coin' }>) {
+    const dx = p.x - (p.homeX ?? p.x);
+    const dy = p.y - (p.homeY ?? p.y);
+    const d = Math.hypot(dx, dy);
+    if (d < 1) return;
+    const len = Math.min(18, d);
+    for (let i = 3; i >= 1; i--) {
+      const k = (len * i) / 3 / d;
+      circle(ctx, p.x - dx * k, p.y - dy * k, 3.6 - i * 0.8, alpha('#fde047', 0.5 - i * 0.12));
+    }
+  }
+
+  /** Found friends popping out of their broken box with a "!". */
+  private drawBoxPops(ctx: Ctx2D, step: number) {
+    for (const pop of this.boxPops) {
+      pop.age += step;
+      const t = Math.min(1, pop.age / BOX_POP_SEC);
+      const rise = Math.min(1, pop.age / 0.35);
+      const y = pop.y - 6 - (1 - (1 - rise) ** 3) * 26;
+      const fade = t > 0.75 ? (1 - t) / 0.25 : 1;
+      ctx.save();
+      ctx.globalAlpha = fade;
+      glow(ctx, pop.x, y - 8, 26, '#fde047', 0.5);
+      drawRider(ctx, pop.friendId, RIDER_FRAME.handsUp, pop.x, y);
+      ctx.font = '900 16px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#111827';
+      const bang = y - 34 - (this.reduced ? 0 : Math.abs(Math.sin(pop.age * 9)) * 3);
+      ctx.strokeText('!', pop.x + 10, bang);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('!', pop.x + 10, bang);
+      ctx.restore();
+    }
+    this.boxPops = this.boxPops.filter((pop) => pop.age < BOX_POP_SEC);
   }
 
   private drawDizzy(ctx: Ctx2D, x: number, y: number) {
+    const cell = hasEffectCell('dizzy');
     for (let i = 0; i < 3; i++) {
       const a = this.clock * 5 + (i * TAU) / 3;
-      star(ctx, x + Math.cos(a) * 10, y + Math.sin(a) * 3, 2.4, '#fde047');
+      const sx = x + Math.cos(a) * 10;
+      const sy = y + Math.sin(a) * 3;
+      if (cell) {
+        ctx.save();
+        ctx.translate(sx, sy);
+        drawEffectCell(ctx, 'dizzy', 4.8);
+        ctx.restore();
+      } else drawDizzyStarArt(ctx, sx, sy);
     }
   }
 
@@ -1367,7 +1459,7 @@ export class RolimaRenderer {
     glow(ctx, x, y, 40, '#a855f7', 0.18);
   }
 
-  private drawParachute(ctx: Ctx2D, id: FriendId, x: number, y: number, age: number) {
+  private drawParachute(ctx: Ctx2D, id: RiderId, x: number, y: number, age: number) {
     const open = Math.min(1, age / 0.25);
     const sway = Math.sin(age * 3) * 0.15;
     ctx.save();
@@ -1447,13 +1539,11 @@ export class RolimaRenderer {
     ctx.restore();
     if (state.shield) {
       const pulse = opts.reducedMotion ? 0 : Math.sin(this.clock * 8) * 1.5;
-      ctx.beginPath();
-      ctx.ellipse(car.x, car.y - 6, 30 + pulse, 24 + pulse, 0, 0, TAU);
-      ctx.strokeStyle = alpha('#67e8f9', 0.8);
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.fillStyle = alpha('#67e8f9', 0.12);
-      ctx.fill();
+      ctx.save();
+      ctx.translate(car.x, car.y - 6);
+      const drawn = drawEffectCell(ctx, 'shield', (30 + pulse) * 2, (24 + pulse) * 2);
+      ctx.restore();
+      if (!drawn) drawShieldArt(ctx, car.x, car.y - 6, 30 + pulse, 24 + pulse);
     }
     if (state.power) drawAuraFront(ctx, car.x, car.y, state.power, this.clock, still);
   }
@@ -1511,53 +1601,43 @@ export class RolimaRenderer {
   private drawParticles(ctx: Ctx2D) {
     for (const p of this.particles) {
       const t = 1 - p.life / p.max;
-      switch (p.kind) {
-        case 'spark':
-          line(ctx, p.x, p.y, p.x - p.vx * 0.02, p.y - p.vy * 0.02, alpha(p.color, t), p.size);
-          break;
-        case 'debris':
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.spin ?? 0);
-          rect(ctx, -p.size, -p.size / 2, p.size * 2, p.size, alpha(p.color, Math.min(1, t * 1.5)));
-          ctx.restore();
-          break;
-        case 'puff':
-          circle(ctx, p.x, p.y, p.size * (1.6 - t * 0.6), alpha(p.color, t * 0.6));
-          break;
-        case 'star':
-          star(ctx, p.x, p.y, 2.6 * t + 0.6, alpha(p.color, t));
-          break;
-        case 'ring': {
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size + (1 - t) * 26, 0, TAU);
-          ctx.strokeStyle = alpha(p.color, t);
-          ctx.lineWidth = 2;
-          ctx.stroke();
-          break;
-        }
-        case 'text':
-          ctx.save();
-          ctx.globalAlpha = Math.min(1, t * 2);
-          ctx.font = `900 ${p.size}px system-ui, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = '#111827';
-          ctx.strokeText(p.label ?? '', p.x, p.y);
-          ctx.fillStyle = p.color;
-          ctx.fillText(p.label ?? '', p.x, p.y);
-          ctx.restore();
-          break;
-        case 'confetti':
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.spin ?? 0);
-          rect(ctx, -p.size, -p.size / 3, p.size * 2, (p.size * 2) / 3, alpha(p.color, Math.min(1, t * 2)));
-          ctx.restore();
-          break;
+      if (p.kind === 'text') {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, t * 2);
+        ctx.font = `900 ${p.size}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#111827';
+        ctx.strokeText(p.label ?? '', p.x, p.y);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.label ?? '', p.x, p.y);
+        ctx.restore();
+        continue;
       }
+      const look = { x: p.x, y: p.y, vx: p.vx, vy: p.vy, t, color: p.color, size: p.size, spin: p.spin ?? 0 };
+      if (hasEffectCell(p.kind)) this.drawParticleCell(ctx, p.kind, look);
+      else drawParticleArt(ctx, p.kind, look);
     }
+  }
+
+  private drawParticleCell(ctx: Ctx2D, kind: ParticleKind, p: Parameters<typeof particleSpan>[1]) {
+    const span = particleSpan(kind, p);
+    ctx.save();
+    ctx.globalAlpha = particleAlpha(kind, p.t);
+    ctx.translate(p.x, p.y);
+    if (kind === 'spark') ctx.rotate(Math.atan2(p.vy, p.vx));
+    else if (kind === 'debris' || kind === 'confetti') ctx.rotate(p.spin);
+    const h =
+      kind === 'spark'
+        ? Math.max(2, p.size * 2)
+        : kind === 'debris'
+          ? span / 2
+          : kind === 'confetti'
+            ? span / 3
+            : span;
+    drawEffectCell(ctx, kind, span, h, p.color);
+    ctx.restore();
   }
 
   /** The dark-tunnel overlay: everything dim except the headlight cone and a glow around the car. */
@@ -1656,13 +1736,19 @@ function stroke(ctx: Ctx2D, pts: readonly number[], dy: number, color: string, w
   ctx.stroke();
 }
 
-function drawHeart(ctx: Ctx2D, x: number, y: number, s: number, color: string) {
-  ctx.beginPath();
-  ctx.moveTo(x, y + s);
-  ctx.bezierCurveTo(x - s * 1.6, y - s * 0.2, x - s * 0.7, y - s * 1.5, x, y - s * 0.5);
-  ctx.bezierCurveTo(x + s * 0.7, y - s * 1.5, x + s * 1.6, y - s * 0.2, x, y + s);
-  ctx.fillStyle = color;
-  ctx.fill();
+/** A smooth max(0, d): 0 well below zero, d well above, a parabola across ±`w` (no kink, no jump). */
+function softPlus(d: number, w: number): number {
+  if (d <= -w) return 0;
+  if (d >= w) return d;
+  return (d + w) ** 2 / (4 * w);
+}
+
+/** An object's sheet cell (or its procedural art) centred on (`x`, `y`). */
+function drawObject(ctx: Ctx2D, id: ObjectCellId, x: number, y: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (!drawObjectCell(ctx, id)) drawObjectArt(ctx, id);
+  ctx.restore();
 }
 
 export type CarLook = {
@@ -1670,8 +1756,8 @@ export type CarLook = {
   y: number;
   angle: number;
   inverted: boolean;
-  front: FriendId;
-  back: FriendId | null;
+  front: RiderId;
+  back: RiderId | null;
   frame: RiderFrame;
   body: string;
   golden: boolean;

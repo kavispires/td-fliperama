@@ -3,6 +3,7 @@ import { createAutopilot } from './autopilot';
 import { friendIds, rolePerks } from './characters';
 import {
   CAR_HALF_H,
+  CAR_HALF_W,
   CHASE_PLUS_SEC,
   CHASE_START_SEC,
   COIN_LIFT,
@@ -11,6 +12,10 @@ import {
   GRAVITY,
   JUMP_VELOCITY,
   LEAN_BOOST,
+  LIFT_LONG_SEC,
+  LIFT_SEC,
+  MAGNET_REACH,
+  PICKUP_RADIUS,
   TURBO_LEAN_BOOST,
 } from './constants';
 import { LEVEL_IDS } from './levels';
@@ -27,6 +32,7 @@ import { addPickup, createBuilder, flat, gap, type TrackBuilder } from './trackB
 import type { FriendId, GameEvent, GameState, InputFrame, LevelId } from './types';
 
 const GROUND = 250;
+const LIFT_FRAMES = Math.ceil(LIFT_LONG_SEC / FIXED_DT) + 2;
 const JUMP: InputFrame = { ...IDLE_INPUT, jump: true };
 
 /** A ride on a hand-built test track; the car is already rolling at cruise speed at x = 60. */
@@ -89,7 +95,7 @@ describe('lift hill', () => {
   it('clacks up the lift, then rides', () => {
     const state = createGame({ mode: 'ride', levelId: 'timber_drop', pair: ['bia', 'kavis'] });
     expect(state.phase).toBe('lift');
-    const events = run(state, 70);
+    const events = run(state, LIFT_FRAMES);
     expect(events.filter((e) => e.type === 'liftClack').length).toBeGreaterThan(4);
     expect(events.some((e) => e.type === 'liftDone')).toBe(true);
     expect(state.phase).toBe('ride');
@@ -256,7 +262,7 @@ describe('buddy system', () => {
     expect(state.seats.back).not.toBeNull();
   });
 
-  it('100 coins grant a shield that absorbs the next hit', () => {
+  it('50 coins grant a shield that absorbs the next hit', () => {
     const state = sandbox((b) => {
       addPickup(b, { kind: 'coin', x: 240, y: GROUND - COIN_LIFT });
       barrelAhead(b);
@@ -293,8 +299,9 @@ describe('checkpoint', () => {
     for (const id of later) expect(state.track.pickups.find((p) => p.id === id)?.taken).toBe(false);
     for (const id of snapshot.takenIds)
       expect(state.track.pickups.find((p) => p.id === id)?.taken).toBe(true);
-    drainEvents(state);
+    // Stomp coins over the whole run (the snapshot already includes the ones before the checkpoint).
     let stompCoins = 0;
+    for (const e of drainEvents(state)) if (e.type === 'stomp') stompCoins += e.coins;
     while (!state.result) {
       stepGame(state, pilot(state));
       for (const e of drainEvents(state)) if (e.type === 'stomp') stompCoins += e.coins;
@@ -308,7 +315,7 @@ describe('gimmicks', () => {
   it('chase: the countdown drains, + barrels add time, and reaching 0 means caught', () => {
     const state = createGame({ mode: 'ride', levelId: 'ghost_train', pair: ['bia', 'kavis'] });
     expect(state.chase).toMatchObject({ villain: 'yvolanda', timer: CHASE_START_SEC });
-    run(state, 70 + 60);
+    run(state, LIFT_FRAMES + 60);
     expect(state.chase?.timer).toBeLessThan(CHASE_START_SEC);
     if (state.chase) state.chase.timer = 0.05;
     const events = run(state, 5);
@@ -345,6 +352,7 @@ describe('gimmicks', () => {
 
 describe('autopilot', () => {
   const featured: Record<LevelId, GameEvent['type'][]> = {
+    tutorial: ['callout'],
     timber_drop: ['stomp', 'enemyWake'],
     twin_rails: ['upperLand', 'dropThrough'],
     gate_crasher: ['gateOpen'],
@@ -426,7 +434,7 @@ describe('endless', () => {
 
   it('ends the run on a fall with the distance as the score', () => {
     const state = createGame({ mode: 'endless', pair: ['bia', 'kavis'], seed: 5 });
-    run(state, 90);
+    run(state, LIFT_FRAMES + 20);
     state.car.surface = 'air';
     state.car.y = state.track.deathY + 40;
     const meters = distanceMeters(state);
@@ -437,5 +445,165 @@ describe('endless', () => {
     expect(state.phase).toBe('over');
     expect(state.result).toMatchObject({ kind: 'endless', distanceM: meters });
     expect(events.some((e) => e.type === 'finish')).toBe(true);
+  });
+});
+
+function plunge(state: GameState) {
+  state.car.surface = 'air';
+  state.car.y = state.track.deathY + 40;
+  stepGame(state);
+  while (state.phase === 'crashed') stepGame(state);
+}
+
+describe('countdown lift', () => {
+  it('counts 3-2-1-GO! up the long lift, GO! on the crest step, rivals holding until then', () => {
+    const state = createGame({ mode: 'ride', levelId: 'jungle_derby', pair: ['bia', 'kavis'] });
+    expect(state.car.x).toBe(state.track.liftStartX);
+    expect(state.track.liftStartX).toBeLessThan(0);
+    const rivalsAtStart = state.rivals.map((r) => r.x);
+    const marks: { value: number; frame: number }[] = [];
+    let doneFrame = -1;
+    for (let frame = 1; frame <= LIFT_FRAMES; frame++) {
+      stepGame(state);
+      for (const e of drainEvents(state)) {
+        if (e.type === 'countdown') marks.push({ value: e.value, frame });
+        if (e.type === 'liftDone') doneFrame = frame;
+      }
+      if (doneFrame < 0) expect(state.rivals.map((r) => r.x)).toEqual(rivalsAtStart);
+    }
+    const total = LIFT_LONG_SEC / FIXED_DT;
+    expect(marks).toEqual([
+      { value: 3, frame: total / 4 },
+      { value: 2, frame: total / 2 },
+      { value: 1, frame: (total * 3) / 4 },
+      { value: 0, frame: total },
+    ]);
+    expect(doneFrame).toBe(total);
+    expect(state.car.x).toBeGreaterThan(state.track.liftEndX);
+    expect(state.rivals.map((r) => r.x)).not.toEqual(rivalsAtStart);
+  });
+
+  it('Endless counts down too', () => {
+    const state = createGame({ mode: 'endless', pair: ['bia', 'kavis'], seed: 3 });
+    const values = run(state, LIFT_FRAMES).flatMap((e) => (e.type === 'countdown' ? [e.value] : []));
+    expect(values).toEqual([3, 2, 1, 0]);
+  });
+
+  it('a respawn with no checkpoint takes the short lift without a countdown', () => {
+    const state = createGame({ mode: 'ride', levelId: 'timber_drop', pair: ['bia', 'kavis'] });
+    run(state, LIFT_FRAMES + 30);
+    plunge(state);
+    expect(state.phase).toBe('lift');
+    expect(state.car.x).toBe(state.track.startX);
+    const frames = Math.ceil(LIFT_SEC / FIXED_DT) + 1;
+    const events = run(state, frames);
+    expect(events.some((e) => e.type === 'countdown')).toBe(false);
+    expect(events.some((e) => e.type === 'liftDone')).toBe(true);
+    expect(state.phase).toBe('ride');
+  });
+});
+
+describe('tutorial', () => {
+  it('rides solo, announces its callouts in order and clears', () => {
+    const state = createGame({ mode: 'ride', levelId: 'tutorial', pair: ['bia', null] });
+    expect(state.seats.back).toBeNull();
+    expect(state.rivals).toEqual([]);
+    const pilot = createAutopilot();
+    const callouts: string[] = [];
+    for (let frame = 0; frame < 200 * 60 && !state.result; frame++) {
+      stepGame(state, pilot(state));
+      for (const e of drainEvents(state)) if (e.type === 'callout') callouts.push(e.id);
+    }
+    expect(callouts).toEqual(['coins', 'jump', 'letters', 'lean', 'mug']);
+    const jumpX = state.track.callouts.find((c) => c.id === 'jump')?.x ?? 0;
+    const firstGap = state.track.segments.find((s) => s.kind === 'gap')?.x0 ?? 0;
+    expect(jumpX).toBeLessThan(firstGap);
+    expect(state.result).toMatchObject({ kind: 'ride', levelId: 'tutorial', cleared: true });
+  });
+
+  it('a solo hit is a crash', () => {
+    const state = sandbox(
+      (b) => {
+        addPickup(b, { kind: 'coin', x: 2000, y: 0 });
+      },
+      ['kavis', 'bia'],
+    );
+    state.seats.back = null;
+    state.car.y = state.track.deathY + 40;
+    state.car.surface = 'air';
+    stepGame(state);
+    expect(state.phase).toBe('crashed');
+    expect(state.seats.back).toBeNull();
+  });
+});
+
+describe('mystery box', () => {
+  it('breaks on touch, survives a respawn and reaches the result', () => {
+    const state = createGame({
+      mode: 'ride',
+      levelId: 'timber_drop',
+      pair: ['bia', 'kavis'],
+      boxFriend: 'mariana',
+    });
+    const box = state.track.pickups.find((p) => p.kind === 'mystery');
+    expect(box).toMatchObject({ kind: 'mystery', friendId: 'mariana' });
+    const pilot = createAutopilot();
+    let broke: GameEvent | undefined;
+    while (!broke && !state.result) {
+      stepGame(state, pilot(state));
+      broke = drainEvents(state).find((e) => e.type === 'boxBreak');
+    }
+    expect(broke).toMatchObject({ type: 'boxBreak', friendId: 'mariana' });
+    expect(state.foundFriend).toBe('mariana');
+    expect(state.seats.back).toBe('kavis');
+    expect(box?.x).toBeGreaterThan(state.checkpoint?.x ?? Number.POSITIVE_INFINITY);
+    plunge(state);
+    expect(state.foundFriend).toBe('mariana');
+    expect(box?.taken).toBe(true);
+    for (let frame = 0; frame < 200 * 60 && !state.result; frame++) stepGame(state, pilot(state));
+    expect(state.result).toMatchObject({ cleared: true, foundFriend: 'mariana' });
+  });
+
+  it('is a coin burst once its friend has joined, and absent without a box config', () => {
+    const plain = createGame({ mode: 'ride', levelId: 'timber_drop', pair: ['bia', 'kavis'] });
+    const coins = createGame({
+      mode: 'ride',
+      levelId: 'timber_drop',
+      pair: ['bia', 'kavis'],
+      boxCoins: true,
+    });
+    const count = (s: GameState) => s.track.pickups.filter((p) => p.kind === 'coin').length;
+    expect(plain.track.pickups.some((p) => p.kind === 'mystery')).toBe(false);
+    expect(coins.track.pickups.some((p) => p.kind === 'mystery')).toBe(false);
+    expect(count(coins)).toBeGreaterThan(count(plain));
+    expect(plain.result).toBeNull();
+  });
+});
+
+describe('magnet', () => {
+  it('pulls a coin in reach toward the car before collecting it on contact', () => {
+    const coinX = 60 + CAR_HALF_W + PICKUP_RADIUS + MAGNET_REACH - 10;
+    const coinY = GROUND - CAR_HALF_H;
+    const state = sandbox((b) => {
+      addPickup(b, { kind: 'coin', x: coinX, y: coinY });
+    });
+    state.track.pickups = state.track.pickups.filter((p) => p.kind !== 'coin' || p.x === coinX);
+    state.power = { id: 'magnet', timer: 10, duration: 10 };
+    const coin = state.track.pickups.find((p) => p.kind === 'coin');
+    if (coin?.kind !== 'coin') throw new Error('no coin');
+    stepGame(state);
+    expect(coin.taken).toBe(false);
+    expect(coin.pull).toBeDefined();
+    const gaps: number[] = [];
+    let frames = 0;
+    while (!coin.taken && frames < 120) {
+      gaps.push(Math.abs(coin.x - state.car.x));
+      stepGame(state);
+      frames++;
+    }
+    expect(coin.taken).toBe(true);
+    expect(frames).toBeGreaterThan(2);
+    for (let i = 1; i < gaps.length; i++) expect(gaps[i]).toBeLessThan(gaps[i - 1]);
+    expect(state.coins).toBe(1);
   });
 });

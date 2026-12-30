@@ -2,8 +2,9 @@ import { useLanguage, useTranslation } from '@shared/i18n';
 import { ButtonPrompt } from '@shared/ui/controls';
 import clsx from 'clsx';
 import { Coins, Pause, Shield, Volume2, VolumeX } from 'lucide-react';
-import { CHARACTERS } from '../engine/characters';
+import { RIDERS } from '../engine/characters';
 import { LETTERS } from '../engine/constants';
+import type { CalloutId } from '../engine/types';
 import { roleText, villainName } from '../i18n/content';
 import { TEXT } from '../i18n/text';
 import { BEAT_COLORS, LETTER_COLORS } from '../renderer/gameRenderer';
@@ -42,6 +43,73 @@ export function CalloutBanner({ callout, onDone }: { callout: Callout | null; on
   );
 }
 
+/** The lift-hill countdown: a big 3, 2, 1, GO! in the middle of the track. `value` 0 is GO. */
+export type Countdown = { id: number; value: 0 | 1 | 2 | 3 };
+
+export function CountdownBanner({ countdown, onDone }: { countdown: Countdown | null; onDone: () => void }) {
+  const go = useTranslation(TEXT).callouts.go;
+  if (!countdown) return null;
+  const isGo = countdown.value === 0;
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+      aria-live="assertive"
+    >
+      <p
+        key={countdown.id}
+        onAnimationEnd={onDone}
+        className={clsx(
+          'rx-count font-display font-black italic',
+          isGo
+            ? 'text-[clamp(40px,17cqw,140px)] text-accent-bright'
+            : 'text-[clamp(48px,22cqw,180px)] text-white',
+        )}
+      >
+        {isGo ? go : countdown.value}
+      </p>
+    </div>
+  );
+}
+
+/** A tutorial prompt: the action's button for the current controller, then the hint. */
+export type TutorialPrompt = { id: number; callout: CalloutId };
+
+const PROMPT_ACTION: Partial<Record<CalloutId, 'jump' | 'lean'>> = { jump: 'jump', lean: 'lean' };
+
+export function TutorialPromptBanner({
+  prompt,
+  onDone,
+}: {
+  prompt: TutorialPrompt | null;
+  onDone: () => void;
+}) {
+  const t = useTranslation(TEXT).tutorial;
+  const { bindings } = useRolimaControls();
+  if (!prompt) return null;
+  const action = PROMPT_ACTION[prompt.callout];
+  // Leaning forward is the "right" half of the lean binding.
+  const binding =
+    action === 'lean'
+      ? { ...bindings.lean, keyboard: ['→'], xbox: ['LS'] }
+      : action
+        ? bindings[action]
+        : null;
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-0 top-[17%] z-10 flex justify-center"
+      aria-live="polite"
+    >
+      <p
+        key={prompt.id}
+        onAnimationEnd={onDone}
+        className="rx-prompt rounded-2xl border-2 border-accent-bright/80 bg-black/70 px-[2.4cqw] py-[1cqw] font-display text-[clamp(14px,4.2cqw,32px)] font-black text-white [text-shadow:0_2px_3px_#000]"
+      >
+        {binding ? <ButtonPrompt binding={binding}>{t[prompt.callout]}</ButtonPrompt> : t[prompt.callout]}
+      </p>
+    </div>
+  );
+}
+
 const PILL =
   'flex items-center gap-[0.8cqw] rounded-full border border-white/20 bg-black/55 px-[1.4cqw] py-[0.4cqw]';
 
@@ -67,7 +135,7 @@ export function Hud({
   const language = useLanguage();
   const { bindings } = useRolimaControls();
   const letters = hudLetters(hud);
-  const role = CHARACTERS[hud.front].role;
+  const role = RIDERS[hud.front].role;
   const perksOff = equalStats;
   const chaseSeconds = hud.chase === null ? null : hud.chase / 10;
   const { beat, beatSolid } = hud;
@@ -253,10 +321,10 @@ export function Hud({
           <div
             className="flex flex-col items-center"
             role="img"
-            aria-label={`${t.front}: ${CHARACTERS[hud.front].name}`}
+            aria-label={`${t.front}: ${RIDERS[hud.front].name}`}
           >
             <RiderPortrait id={hud.front} size={32} className="h-[6cqw]! w-auto!" />
-            <span className="text-[1.9cqw] leading-tight font-black">{CHARACTERS[hud.front].name}</span>
+            <span className="text-[1.9cqw] leading-tight font-black">{RIDERS[hud.front].name}</span>
             <span
               className={clsx(
                 'text-[1.6cqw] leading-tight',
@@ -270,12 +338,12 @@ export function Hud({
             <div
               className="flex flex-col items-center opacity-80"
               role="img"
-              aria-label={`${t.back}: ${CHARACTERS[hud.back].name}`}
+              aria-label={`${t.back}: ${RIDERS[hud.back].name}`}
             >
               <RiderPortrait id={hud.back} size={32} className="h-[5cqw]! w-auto!" />
-              <span className="text-[1.7cqw] leading-tight">{CHARACTERS[hud.back].name}</span>
+              <span className="text-[1.7cqw] leading-tight">{RIDERS[hud.back].name}</span>
               <span className="text-[1.5cqw] leading-tight text-white/55">
-                {roleText(CHARACTERS[hud.back].role, language).name}
+                {roleText(RIDERS[hud.back].role, language).name}
               </span>
             </div>
           ) : (
@@ -287,7 +355,7 @@ export function Hud({
                   frame={2}
                   className="h-[4.4cqw]! w-auto! opacity-50 grayscale"
                 />
-                {t.lost(CHARACTERS[hud.lost].name)}
+                {t.lost(RIDERS[hud.lost].name)}
               </div>
             )
           )}

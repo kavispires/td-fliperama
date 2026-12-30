@@ -19,6 +19,7 @@ const PARK_PT: Record<ThemeId, string> = {
 };
 
 const RIDE_PT: Record<LevelId, string> = {
+  tutorial: 'Tutorial',
   timber_drop: 'Queda de Madeira',
   twin_rails: 'Trilho Duplo',
   gate_crasher: 'Portões do Terror',
@@ -52,7 +53,7 @@ const ROLE_TEXT: Record<Language, Record<RoleId, RoleText>> = {
     glamour: {
       name: 'Glamour',
       perk: 'Wider pickup magnet, extra coyote time',
-      best: 'First clears, 100 coins',
+      best: 'First clears, 50 coins',
     },
   },
   pt: {
@@ -62,7 +63,7 @@ const ROLE_TEXT: Record<Language, Record<RoleId, RoleText>> = {
     glamour: {
       name: 'Glamour',
       perk: 'Ímã de itens maior, pulo atrasado mais longo',
-      best: 'Primeiras vitórias, 100 moedas',
+      best: 'Primeiras vitórias, 50 moedas',
     },
   },
 };
