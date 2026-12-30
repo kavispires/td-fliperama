@@ -23,6 +23,7 @@ import {
 import { LEVEL_IDS } from './levels';
 import {
   cheatWin,
+  continueRun,
   createGame,
   distanceMeters,
   drainEvents,
@@ -184,6 +185,18 @@ describe('jumping', () => {
     expect(state.phase).toBe('crashed');
     run(state, 2);
     expect(state.phase).toBe('lift');
+  });
+
+  it('with askOnDeath, waits in down after the crash until continueRun', () => {
+    const state = sandbox((b) => gap(b, 400));
+    state.askOnDeath = true;
+    for (let frame = 0; frame < 300 && state.phase !== 'crashed'; frame++) run(state, 1);
+    run(state, Math.round(CRASH_SEC / FIXED_DT) + 120);
+    expect(state.phase).toBe('down');
+    expect(state.lastFail).toBe('pit');
+    expect(continueRun(state)).toBe(true);
+    expect(state.phase).toBe('lift');
+    expect(continueRun(state)).toBe(false);
   });
 });
 

@@ -28,6 +28,8 @@ import {
 } from './ui/Hud';
 import { type HudSnapshot, type Outcome, recordResult } from './ui/hudState';
 import {
+  DisplaySettings,
+  DownMenu,
   EndlessResults,
   HowToPlay,
   NameSelect,
@@ -109,10 +111,11 @@ function Rolima() {
   }, [controller, sound]);
 
   const paused = hud?.paused === true;
-  useGamepadMenu(!session || showSettings || paused || finished !== null);
+  const down = hud?.phase === 'down' && finished === null;
+  useGamepadMenu(!session || showSettings || paused || down || finished !== null);
 
   const track: TrackId = controller ? controller.state.theme : 'title';
-  const quiet = paused || finished !== null;
+  const quiet = paused || down || finished !== null;
   useEffect(() => {
     sound.muted = save.muted;
     sound.setEffectsVolume(save.muted ? 0 : save.effectsVolume / 100);
@@ -160,7 +163,12 @@ function Rolima() {
       setPrompt(null);
       setSession({
         id: sessionCount.current,
-        config: { ...config, seed: `${Date.now()}-${sessionCount.current}`, trackStats: !demo },
+        config: {
+          ...config,
+          seed: `${Date.now()}-${sessionCount.current}`,
+          trackStats: !demo,
+          askOnDeath: !demo,
+        },
         demo,
         golden: !demo && goldenCarUnlocked(store.rides) && store.goldenCar,
       });
@@ -305,7 +313,9 @@ function Rolima() {
       onToggleMute={toggleMute}
       onVolume={save.setVolume}
       onClose={() => setShowSettings(false)}
-    />
+    >
+      <DisplaySettings showMeters={save.showMeters} onShowMeters={save.setShowMeters} />
+    </SettingsModal>
   );
 
   if (!session || !controller) {
@@ -407,6 +417,7 @@ function Rolima() {
             hud={hud}
             muted={save.muted}
             equalStats={session.config.equalStats === true}
+            showMeters={save.showMeters && !session.demo}
             onPause={() => controller.pause()}
             onToggleMute={toggleMute}
           />
@@ -424,6 +435,14 @@ function Rolima() {
         >
           <ControlsCard />
         </PauseMenu>
+      )}
+      {down && (
+        <DownMenu
+          cause={hud?.fail ?? null}
+          checkpoint={hud?.checkpoint === true}
+          onRetry={() => controller.continueRun()}
+          onQuit={() => quit('map')}
+        />
       )}
       {result?.kind === 'ride' && (
         <RideResults
@@ -445,7 +464,7 @@ function Rolima() {
           onHome={() => quit('title')}
         />
       )}
-      {coarsePointer && !session.demo && !paused && !finished && (
+      {coarsePointer && !session.demo && !paused && !down && !finished && (
         <TouchControls controller={controller} onPress={() => sound.unlock()} swap={hud?.back != null} />
       )}
       {settings}

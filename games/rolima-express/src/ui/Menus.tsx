@@ -2,7 +2,7 @@ import { type Language, useLanguage, useTranslation } from '@shared/i18n';
 import type { RosterMode } from '@shared/rosterMode';
 import { rosterOrder } from '@shared/rosterOrder';
 import { ButtonPrompt, ControlsLine } from '@shared/ui/controls';
-import { Logo, MenuButton, Overlay, Screen, TitleExtras } from '@shared/ui/kit';
+import { MenuButton, Overlay, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
 import clsx from 'clsx';
 import {
   BarChart3,
@@ -22,6 +22,7 @@ import { THEME_IDS, THEMES } from '../engine/themes';
 import type {
   EndlessResult,
   EnemyKind,
+  FailCause,
   FriendId,
   LevelId,
   PowerUpId,
@@ -135,6 +136,9 @@ function LockedHint({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
+/** The title poster (also the hub card). */
+export const POSTER_URL = `${import.meta.env.BASE_URL}rolima-express/poster.jpg`;
+
 export function TitleScreen(props: TitleProps) {
   const { save, player, onHowTo, onSettings, onReset } = props;
   const text = useTranslation(TEXT);
@@ -143,32 +147,18 @@ export function TitleScreen(props: TitleProps) {
   const controls = useRolimaControls();
   const [confirmReset, setConfirmReset] = useState(false);
   const cleared = clearedRideCount(save.rides);
-  const golden = goldenCarUnlocked(save.rides) && save.goldenCar;
   const tutorialDone = save.tutorialDone || save.unlockAll;
-  const [front, back] = tutorialDone
-    ? playablePair(save, friendIds(save.rosterMode), save.selectedPair)
-    : [player, null];
   const stats: [string, string][] = [
     [t.stamps, `${stampCount(save.rides)}/${TOTAL_STAMPS}`],
     [t.cleared, `${cleared}/${LEVEL_IDS.length}`],
     [t.best, `${formatNumber(save.endless.bestDistanceM, language)} m`],
   ];
   return (
-    <Screen className="relative isolate justify-center">
-      <SceneBackdrop theme="boardwalk" drift />
-      <div className="flex flex-col items-center gap-2 [text-shadow:0_3px_10px_#000]">
-        <Logo>{text.title}</Logo>
-        <p className="text-center text-sm font-semibold tracking-[0.25em] text-white/90 uppercase">
-          {text.tagline}
-        </p>
-      </div>
-      <CarPreview
-        front={front}
-        back={back}
-        golden={golden}
-        width={168}
-        className="rx-bob drop-shadow-[0_8px_10px_rgba(0,0,0,0.6)]"
-      />
+    <Screen className="relative isolate justify-end pb-6">
+      {/* The poster carries the logo mid-image: crop low so it lands above the menu. */}
+      <TitleBackdrop src={POSTER_URL} crop="object-[50%_88%] [@media(max-height:520px)]:object-[50%_60%]" />
+      <h1 className="sr-only">{text.title}</h1>
+      <p className="sr-only">{text.tagline}</p>
       <div className="flex w-full max-w-sm flex-col gap-3">
         {!tutorialDone && (
           <MenuButton primary autoFocus icon="next" onClick={props.onTutorial}>
@@ -844,6 +834,37 @@ interface RideResultsProps {
   playerId: FriendId | null;
 }
 
+/** After a ride crash: Try again (from the checkpoint, or the start) or quit to the Park Map. */
+export function DownMenu({
+  cause,
+  checkpoint,
+  onRetry,
+  onQuit,
+}: {
+  cause: FailCause | null;
+  checkpoint: boolean;
+  onRetry: () => void;
+  onQuit: () => void;
+}) {
+  const t = useTranslation(TEXT).down;
+  return (
+    <Overlay wide inputDelay={250}>
+      <h2 className="font-display text-3xl font-black text-rose-300">{t[cause ?? 'crash']}</h2>
+      <div className="flex w-full max-w-xs flex-col gap-3">
+        <MenuButton primary autoFocus icon="next" onClick={onRetry}>
+          <span className="flex flex-col items-center leading-tight">
+            {t.tryAgain}
+            <span className="text-[0.6875rem] font-bold tracking-normal normal-case opacity-80">
+              {checkpoint ? t.fromCheckpoint : t.fromStart}
+            </span>
+          </span>
+        </MenuButton>
+        <MenuButton onClick={onQuit}>{t.quit}</MenuButton>
+      </div>
+    </Overlay>
+  );
+}
+
 export function RideResults({ result, outcome, onRetry, onNext, onMap, onHome, playerId }: RideResultsProps) {
   const t = useTranslation(TEXT).results;
   const [showCrew, setShowCrew] = useState(false);
@@ -1106,5 +1127,35 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         </MenuButton>
       </div>
     </dialog>
+  );
+}
+
+/** The game's own Settings section: the distance readout used to describe level fixes. */
+export function DisplaySettings({
+  showMeters,
+  onShowMeters,
+}: {
+  showMeters: boolean;
+  onShowMeters: (on: boolean) => void;
+}) {
+  const t = useTranslation(TEXT).display;
+  return (
+    <section className="mt-4 grid gap-2" aria-labelledby="settings-display">
+      <h3 id="settings-display" className="font-display text-lg font-bold">
+        {t.heading}
+      </h3>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={showMeters}
+          onChange={(event) => onShowMeters(event.target.checked)}
+          className="mt-0.5 size-4 accent-accent-bright"
+        />
+        <span>
+          <span className="font-bold">{t.showMeters}</span>
+          <span className="block text-xs text-white/60">{t.showMetersHint}</span>
+        </span>
+      </label>
+    </section>
   );
 }

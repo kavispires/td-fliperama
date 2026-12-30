@@ -201,6 +201,7 @@ describe('useSaveStore', () => {
     save.toggleMute();
     save.setUnlockAll(true);
     save.setGoldenCar(false);
+    save.setShowMeters(true);
     save.recordStats({ bia: { ...emptyStats(), coins: 3, bestChain: 2 } });
     useSaveStore.getState().recordStats({ bia: { ...emptyStats(), coins: 2, bestChain: 5 } });
     expect(useSaveStore.getState().stats.bia).toMatchObject({ coins: 5, bestChain: 5 });
@@ -213,6 +214,7 @@ describe('useSaveStore', () => {
       selectedPair: initialSave.selectedPair,
       playerId: null,
       equalStats: true,
+      showMeters: true,
       goldenCar: false,
       musicVolume: 30,
       muted: true,

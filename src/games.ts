@@ -144,8 +144,8 @@ export const games: GameEntry[] = [
     title: 'Rolimã Express',
     inspiredBy: 'Donkey Kong Country 2 & 3',
     tagline: {
-      en: 'Ride a rattling two-seat coaster through twelve unhinged park rides: jump gaps, flip onto ceiling rails, out-race rivals and swap seats mid-air.',
-      pt: 'Pilote um carrinho de dois lugares por doze atrações malucas do parque: pule buracos, grude nos trilhos do teto, vença rivais e troque de lugar no meio do salto.',
+      en: 'Ride a rattling two-seat coaster through twenty-one unhinged park rides: jump gaps, flip onto ceiling rails, out-race rivals and swap seats mid-air.',
+      pt: 'Pilote um carrinho de dois lugares por vinte e uma atrações malucas do parque: pule buracos, grude nos trilhos do teto, vença rivais e troque de lugar no meio do salto.',
     },
     tags: {
       en: ['Runner', 'Platformer', 'Endless mode'],
@@ -153,7 +153,6 @@ export const games: GameEntry[] = [
     },
     accent: '#facc15',
     poster: 'rolima-express/poster.jpg',
-    hidden: true,
   },
 ];
 

@@ -1,6 +1,7 @@
 import { distanceMeters, rideProgress } from '../engine/simulation';
 import type {
   BeatColor,
+  FailCause,
   GameResult,
   GameState,
   Letter,
@@ -40,6 +41,10 @@ export type HudSnapshot = {
   beatSolid: BeatColor | null;
   /** Stomps chained in the current jump. */
   combo: number;
+  /** Why the last crash happened (for the Try again pop-up). */
+  fail: FailCause | null;
+  /** A checkpoint is banked (Try again resumes there, not at the start). */
+  checkpoint: boolean;
 };
 
 export function hudSnapshot(state: GameState, paused: boolean): HudSnapshot {
@@ -68,6 +73,8 @@ export function hudSnapshot(state: GameState, paused: boolean): HudSnapshot {
     beat: state.beat?.beat ?? null,
     beatSolid: state.beat?.solid ?? null,
     combo: state.car.stompCombo,
+    fail: state.lastFail,
+    checkpoint: state.checkpoint !== null,
   };
 }
 

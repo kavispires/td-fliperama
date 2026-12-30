@@ -632,7 +632,8 @@ export type EndlessState = {
 };
 
 /** The game's phase. `respawn` is the short freeze after a fail; `over` ends an Endless run. */
-export type Phase = 'lift' | 'ride' | 'crashed' | 'respawn' | 'finished' | 'over';
+/** `down`: a ride crash is over and the game waits for Try again / Quit (only with `askOnDeath`). */
+export type Phase = 'lift' | 'ride' | 'crashed' | 'down' | 'respawn' | 'finished' | 'over';
 
 /** A finished campaign ride. Stamps: clear, 100 coins, T-A-R-D-E, golden mug. */
 export type RideResult = {
@@ -800,6 +801,8 @@ export type GameConfig = {
   boxCoins?: boolean;
   /** Tally per-rider lifetime stats into `runStats` (default true; off for the Demo). */
   trackStats?: boolean;
+  /** Ride mode: after a crash, wait in `down` for `continueRun` instead of respawning (default false). */
+  askOnDeath?: boolean;
 };
 
 /** The whole simulation; mutated in place by `stepGame`. */
@@ -837,6 +840,10 @@ export type GameState = {
   /** Fixed steps simulated. */
   tick: number;
   checkpoint: CheckpointSnapshot | null;
+  /** Wait in `down` after a ride crash (see `GameConfig.askOnDeath`). */
+  askOnDeath: boolean;
+  /** Why the last crash happened, or null before any. */
+  lastFail: FailCause | null;
   rivals: Rival[];
   /** Current race position (1 = leading), null outside races. */
   rank: number | null;

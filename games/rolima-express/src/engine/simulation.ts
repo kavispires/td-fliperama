@@ -327,6 +327,8 @@ export function createGame(config: GameConfig): GameState {
     prevInput: IDLE_INPUT,
     events: [],
     runStats: config.trackStats === false ? null : {},
+    askOnDeath: config.askOnDeath === true && config.mode === 'ride',
+    lastFail: null,
   };
   if (state.runStats) tallyStart(state.runStats, config.pair[0], config.pair[1]);
   if (gimmick === 'race' || gimmick === 'switch_race') {
@@ -446,6 +448,8 @@ export function stepGame(state: GameState, input: InputFrame = IDLE_INPUT): Game
       return state;
     case 'crashed':
       stepCrash(state, realDt);
+      return state;
+    case 'down':
       return state;
     case 'respawn':
       if (state.phaseTime >= RESPAWN_SEC) setPhase(state, 'ride');
@@ -1791,6 +1795,7 @@ function restorePoint(state: GameState): CheckpointSnapshot {
 /** A fatal hit or fall: the crash plays out for `CRASH_SEC`, then the respawn (or the Endless results). */
 function fail(state: GameState, cause: FailCause): void {
   state.deaths++;
+  state.lastFail = cause;
   emit(state, { type: 'fail', cause });
   const car = state.car;
   state.crashX = car.x;
@@ -1822,8 +1827,20 @@ function stepCrash(state: GameState, dt: number): void {
     setPhase(state, 'over');
     return;
   }
+  if (state.askOnDeath) {
+    setPhase(state, 'down');
+    return;
+  }
   state.crashX = null;
   respawn(state);
+}
+
+/** Try again after a ride crash: respawns from the checkpoint (or the start). False unless waiting in `down`. */
+export function continueRun(state: GameState): boolean {
+  if (state.phase !== 'down') return false;
+  state.crashX = null;
+  respawn(state);
+  return true;
 }
 
 /**

@@ -41,6 +41,8 @@ export type SaveData = {
   selectedPair: [RiderId, RiderId];
   /** Pure Skins: every role plays the same. */
   equalStats: boolean;
+  /** Show the run's distance in meters in the bottom-left HUD corner (for describing level fixes). */
+  showMeters: boolean;
   /** Ride in the Golden Car once it's unlocked (a cosmetic preference). */
   goldenCar: boolean;
   /** Debug builds only: every ride open. */
@@ -89,6 +91,7 @@ type SaveStore = SaveData & {
   recordStats: (run: RunStats) => void;
   setSelectedPair: (pair: [RiderId, RiderId]) => void;
   setEqualStats: (on: boolean) => void;
+  setShowMeters: (on: boolean) => void;
   setGoldenCar: (on: boolean) => void;
   setUnlockAll: (on: boolean) => void;
   setPlayer: (id: FriendId) => void;
@@ -123,6 +126,7 @@ export const initialSave: SaveData = {
   endless: { bestDistanceM: 0, bestCoins: 0 },
   selectedPair: ['kavis', 'bia'],
   equalStats: false,
+  showMeters: false,
   goldenCar: true,
   unlockAll: false,
   playerId: null,
@@ -270,6 +274,7 @@ export function mergeSave<T extends SaveData>(persisted: unknown, current: T): T
     endless: { bestDistanceM: count(endless.bestDistanceM), bestCoins: count(endless.bestCoins) },
     selectedPair: sanitizePair(saved.selectedPair),
     equalStats: saved.equalStats === true,
+    showMeters: saved.showMeters === true,
     goldenCar: saved.goldenCar !== false,
     unlockAll: saved.unlockAll === true,
     playerId: isFriend(saved.playerId) ? saved.playerId : null,
@@ -397,6 +402,7 @@ export const useSaveStore = create<SaveStore>()(
       recordStats: (run) => set((state) => ({ stats: mergeStats(state.stats, run) })),
       setSelectedPair: (pair) => set({ selectedPair: sanitizePair(pair) }),
       setEqualStats: (equalStats) => set({ equalStats }),
+      setShowMeters: (showMeters) => set({ showMeters }),
       setGoldenCar: (goldenCar) => set({ goldenCar }),
       setUnlockAll: (unlockAll) => set({ unlockAll }),
       setPlayer: (playerId) =>
@@ -432,13 +438,14 @@ export const useSaveStore = create<SaveStore>()(
       toggleMute: () => set((state) => ({ muted: !state.muted })),
       setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),
       resetProgress: () => {
-        const { rosterMode, equalStats, goldenCar, muted, musicVolume, effectsVolume } = get();
+        const { rosterMode, equalStats, showMeters, goldenCar, muted, musicVolume, effectsVolume } = get();
         set({
           ...initialSave,
           endless: { ...initialSave.endless },
           unlockSeed: freshSeed(null),
           rosterMode,
           equalStats,
+          showMeters,
           goldenCar,
           muted,
           musicVolume,
@@ -456,6 +463,7 @@ export const useSaveStore = create<SaveStore>()(
         endless,
         selectedPair,
         equalStats,
+        showMeters,
         goldenCar,
         unlockAll,
         playerId,
@@ -473,6 +481,7 @@ export const useSaveStore = create<SaveStore>()(
         endless,
         selectedPair,
         equalStats,
+        showMeters,
         goldenCar,
         unlockAll,
         playerId,

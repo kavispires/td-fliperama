@@ -60,6 +60,7 @@ describe('Hub', () => {
       'Girls Pop!',
       'Kabum!',
       'Metralhadores Turbo',
+      'Rolimã Express',
       'TD Fight',
       'TD Kart',
     ];

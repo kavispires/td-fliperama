@@ -10,14 +10,16 @@ import { EFFECT_SPRITE_URLS } from './renderer/effects';
 import { ENEMY_SPRITE_URLS } from './renderer/enemies';
 import { OBJECT_SPRITE_URLS } from './renderer/objects';
 import { RIDER_SPRITE_URLS } from './renderer/riders';
+import { POSTER_URL } from './ui/Menus';
 
-/** Every image the game draws: only the optional car and rider sheets and enemy sprites (the rest is procedural). */
+/** The title poster plus every drop-in sprite sheet (anything missing falls back to procedural art). */
 const ASSET_URLS: readonly string[] = [
   ...CAR_SPRITE_URLS,
   ...RIDER_SPRITE_URLS,
   ...ENEMY_SPRITE_URLS,
   ...OBJECT_SPRITE_URLS,
   ...EFFECT_SPRITE_URLS,
+  POSTER_URL,
 ];
 
 applyDocumentLanguage();

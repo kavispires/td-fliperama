@@ -2,7 +2,7 @@ import { CheatCode } from '@shared/cheat';
 import { connectedGamepad, PAD_START, padPressed, STICK_DEADZONE } from '@shared/gamepad';
 import { createAutopilot } from '../engine/autopilot';
 import { FIXED_DT, MAX_FRAME_DT } from '../engine/constants';
-import { cheatWin, createGame, drainEvents, stepGame } from '../engine/simulation';
+import { cheatWin, continueRun, createGame, drainEvents, stepGame } from '../engine/simulation';
 import type { GameConfig, GameEvent, GameResult, GameState, InputFrame } from '../engine/types';
 
 export type Control = 'jump' | 'drop' | 'left' | 'right' | 'swap';
@@ -133,8 +133,19 @@ export class GameController {
     this.tapped.clear();
   }
 
+  /** A ride crash is waiting for Try again / Quit. */
+  get down(): boolean {
+    return this.state.phase === 'down';
+  }
+
+  /** Try again after a crash: respawn from the checkpoint. */
+  continueRun(): void {
+    this.releaseAll();
+    continueRun(this.state);
+  }
+
   pause(): void {
-    if (this.over || this.demo) return;
+    if (this.over || this.demo || this.down) return;
     this.paused = true;
     this.releaseAll();
   }

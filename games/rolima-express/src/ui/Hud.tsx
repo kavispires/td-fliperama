@@ -1,7 +1,7 @@
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { ButtonPrompt } from '@shared/ui/controls';
 import clsx from 'clsx';
-import { Coins, Pause, Shield, Volume2, VolumeX } from 'lucide-react';
+import { Coins, Pause, Ruler, Shield, Volume2, VolumeX } from 'lucide-react';
 import { RIDERS } from '../engine/characters';
 import { LETTERS } from '../engine/constants';
 import type { CalloutId } from '../engine/types';
@@ -122,12 +122,15 @@ export function Hud({
   hud,
   muted,
   equalStats,
+  showMeters = false,
   onPause,
   onToggleMute,
 }: {
   hud: HudSnapshot;
   muted: boolean;
   equalStats: boolean;
+  /** Settings > Display: the run's distance in meters, bottom left. */
+  showMeters?: boolean;
   onPause: () => void;
   onToggleMute: () => void;
 }) {
@@ -311,6 +314,18 @@ export function Hud({
         </div>
       )}
 
+      {showMeters && (
+        <div
+          className={clsx(PILL, 'absolute bottom-[2.5%] left-[2%]')}
+          role="img"
+          aria-label={`${t.meters}: ${hud.meters} m`}
+        >
+          <Ruler className="size-[3cqw] text-sky-300" aria-hidden="true" />
+          <span className="font-black tabular-nums">
+            {t.distance(hud.meters.toLocaleString(language === 'pt' ? 'pt-BR' : 'en-US'))}
+          </span>
+        </div>
+      )}
       <div className="absolute right-[2%] bottom-[2.5%] flex items-end gap-[1cqw]">
         {hud.shield && (
           <div className={clsx(PILL, 'border-cyan-300/70')} role="img" aria-label={t.shield}>

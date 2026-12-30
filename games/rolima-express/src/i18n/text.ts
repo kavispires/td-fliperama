@@ -4,6 +4,12 @@ import type { Localized } from '@shared/i18n';
 const en = {
   title: 'Rolimã Express',
   tagline: 'Hold on tight: twenty-one rides across Parque TD',
+  display: {
+    heading: 'Display',
+    showMeters: 'Show distance (m)',
+    showMetersHint:
+      'Shows how far into the ride you are, bottom left: handy for pointing at a spot in a level.',
+  },
   nameSelect: {
     heading: 'Who are you?',
     intro: 'Pick your name to start your ride card.',
@@ -77,6 +83,15 @@ const en = {
     missing: 'missing',
     back: 'Back',
   },
+  down: {
+    pit: 'You fell!',
+    crash: 'You crashed!',
+    caught: 'Caught!',
+    tryAgain: 'Try again',
+    fromCheckpoint: 'From the checkpoint',
+    fromStart: 'From the start',
+    quit: 'Quit to the Park Map',
+  },
   results: {
     cleared: 'Ride clear!',
     gold: 'Gold Trophy!',
@@ -132,6 +147,7 @@ const en = {
     chase: (name: string) => `${name} is chasing!`,
     rank: (rank: number) => ['1st', '2nd', '3rd', '4th'][rank - 1] ?? `${rank}th`,
     progress: 'Ride progress',
+    meters: 'Distance from the start',
     distance: (meters: string) => `${meters} m`,
     pause: 'Pause',
     mute: 'Mute',
@@ -284,6 +300,12 @@ const en = {
 const pt: Localized<typeof en>['pt'] = {
   title: 'Rolimã Express',
   tagline: 'Segura firme: vinte e um brinquedos pelo Parque TD',
+  display: {
+    heading: 'Tela',
+    showMeters: 'Mostrar distância (m)',
+    showMetersHint:
+      'Mostra quanto do passeio você já andou, no canto inferior esquerdo: útil para apontar um trecho da fase.',
+  },
   nameSelect: {
     heading: 'Quem é você?',
     intro: 'Escolha seu nome para começar sua cartela.',
@@ -357,6 +379,15 @@ const pt: Localized<typeof en>['pt'] = {
     missing: 'faltando',
     back: 'Voltar',
   },
+  down: {
+    pit: 'Você caiu!',
+    crash: 'Você bateu!',
+    caught: 'Te pegaram!',
+    tryAgain: 'Tentar de novo',
+    fromCheckpoint: 'Do checkpoint',
+    fromStart: 'Do começo',
+    quit: 'Sair para o mapa',
+  },
   results: {
     cleared: 'Brinquedo vencido!',
     gold: 'Troféu de Ouro!',
@@ -412,6 +443,7 @@ const pt: Localized<typeof en>['pt'] = {
     chase: (name) => `${name} está na cola!`,
     rank: (rank) => `${rank}º`,
     progress: 'Progresso do brinquedo',
+    meters: 'Distância desde a largada',
     distance: (meters) => `${meters} m`,
     pause: 'Pausar',
     mute: 'Silenciar',
