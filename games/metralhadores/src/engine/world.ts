@@ -4,6 +4,7 @@ import {
   CAGE_HP,
   CRATE_HP,
   FLOOR_Y,
+  HANGER_Y,
   JET_GROW,
   LEAP_SETTLE,
   LOCK_MARGIN,
@@ -254,7 +255,7 @@ function spawnY(s: GameState, kind: EnemyKind): number {
       return randomRange(s, 76, 98);
     case 'samambacuri':
     case 'ouricoametista':
-      return 84;
+      return HANGER_Y;
     case 'pomborelhao':
       return FLOOR_Y - 55;
     case 'raquetilongo':

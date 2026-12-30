@@ -48,6 +48,7 @@ import {
   ZONE_EFFECTS,
 } from './effects';
 import { GooSystem } from './goo';
+import { hangerFlip } from './hangerFlip';
 import type { Ctx2D } from './procedural';
 import {
   CELL,
@@ -473,6 +474,16 @@ export class MetralhadoresRenderer {
     }
     // A fresh Queijinho flickers while it can't be hurt.
     if (e.invuln > 0) ctx.globalAlpha = Math.floor(this.clock * 16) % 2 ? 0.35 : 0.85;
+    // Crystalpine clings on upside down, then turns over as it drops (still facing the same way).
+    const flipY = e.kind === 'ouricoametista' ? hangerFlip(e) : 1;
+    const flip = flipY < 0.999;
+    if (flip) {
+      const cy = e.y - e.h / 2;
+      ctx.save();
+      ctx.translate(e.x, cy);
+      ctx.scale(1, flipY);
+      ctx.translate(-e.x, -cy);
+    }
     this.drawSprite(
       ctx,
       sheet.canvas,
@@ -485,6 +496,7 @@ export class MetralhadoresRenderer {
       e.hitFlash > 0,
       rows,
     );
+    if (flip) ctx.restore();
     ctx.globalAlpha = 1;
     if (e.kind === 'emasemaforo') this.drawTrafficLamp(ctx, e);
     if (e.burn > 0) {

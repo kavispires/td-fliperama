@@ -13,6 +13,8 @@ export const HEADROOM = 90;
 export const VIEW_HEIGHT = WORLD_HEIGHT + HEADROOM;
 /** Feet of everyone on the ground stand on this line. */
 export const FLOOR_Y = 240;
+/** Feet line of the ceiling hangers (Samambacuri, Crystalpine) before they drop. */
+export const HANGER_Y = 84;
 /** Ambush locks and boss fights keep everyone inside [cameraX + 12, cameraX + 468] (spec §11.3). */
 export const LOCK_MARGIN = 12;
 /** The camera scrolls forward once the player passes this far into the view; it never scrolls back. */
