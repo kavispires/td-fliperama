@@ -152,6 +152,7 @@ export const games: GameEntry[] = [
       pt: ['Corrida', 'Plataforma', 'Modo infinito'],
     },
     accent: '#facc15',
+    poster: 'rolima-express/poster.jpg',
     hidden: true,
   },
 ];
