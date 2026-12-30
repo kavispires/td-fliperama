@@ -4,6 +4,7 @@ import { friendIds, riderPerks, roleOf, rolePerks, SECRET_RIDER } from './charac
 import {
   CAR_HALF_H,
   CAR_HALF_W,
+  CAR_SEATS,
   CHASE_PLUS_SEC,
   CHASE_START_SEC,
   COIN_LIFT,
@@ -16,6 +17,7 @@ import {
   LIFT_SEC,
   MAGNET_REACH,
   PICKUP_RADIUS,
+  PX_PER_METER,
   TURBO_LEAN_BOOST,
 } from './constants';
 import { LEVEL_IDS } from './levels';
@@ -28,6 +30,7 @@ import {
   IDLE_INPUT,
   stepGame,
 } from './simulation';
+import { emptyStats, mergeStats, tallyEvent } from './stats';
 import { addPickup, createBuilder, flat, gap, type TrackBuilder } from './trackBuilder';
 import type { FriendId, GameEvent, GameState, InputFrame, LevelId } from './types';
 
@@ -263,6 +266,23 @@ describe('buddy system', () => {
     expect(state.parachute?.riderId).toBe('kavis');
   });
 
+  it('the bailed driver ejects from the front seat', () => {
+    const state = sandbox(barrelAhead, ['kavis', 'bia']);
+    for (let frame = 0; frame < 120; frame++) {
+      stepGame(state, IDLE_INPUT);
+      const lost = drainEvents(state).find((e) => e.type === 'buddyLost');
+      if (!lost) continue;
+      expect(state.car.angle).toBe(0);
+      expect(state.parachute).toMatchObject({
+        x: lost.x + CAR_SEATS.front.x,
+        y: lost.y + CAR_SEATS.front.y,
+        age: 0,
+      });
+      return;
+    }
+    throw new Error('no bail-out');
+  });
+
   it('Heavy in front smashes small barrels safely', () => {
     const state = sandbox(barrelAhead, ['marcelo', 'bia']);
     const events = run(state, 120);
@@ -291,6 +311,113 @@ describe('buddy system', () => {
     expect(events.some((e) => e.type === 'shieldBreak')).toBe(true);
     expect(state.seats.back).not.toBeNull();
     expect(state.shield).toBe(false);
+  });
+});
+
+describe('run stats', () => {
+  const coinAt = (x: number) => (b: TrackBuilder) => addPickup(b, { kind: 'coin', x, y: GROUND - COIN_LIFT });
+
+  it('maps events to the driver, and a bail-out to who bailed', () => {
+    const run = {};
+    tallyEvent(run, 'kavis', { type: 'coin', x: 0, y: 0, total: 1 });
+    tallyEvent(run, 'kavis', { type: 'stomp', target: 'enemy', x: 0, y: 0, combo: 2, coins: 1, high: false });
+    tallyEvent(run, 'kavis', { type: 'stomp', target: 'crate', x: 0, y: 0, combo: 0, coins: 1, high: false });
+    tallyEvent(run, 'kavis', {
+      type: 'stomp',
+      target: 'bumper',
+      x: 0,
+      y: 0,
+      combo: 0,
+      coins: 0,
+      high: false,
+    });
+    tallyEvent(run, 'kavis', {
+      type: 'stomp',
+      target: 'barrel',
+      x: 0,
+      y: 0,
+      combo: 0,
+      coins: 0,
+      high: false,
+    });
+    tallyEvent(run, 'kavis', { type: 'fail', cause: 'caught' });
+    tallyEvent(run, 'bia', { type: 'buddyLost', riderId: 'kavis', x: 0, y: 0 });
+    tallyEvent(run, 'bia', {
+      type: 'finish',
+      result: { kind: 'endless', distanceM: 420, coins: 0, timeSec: 9 },
+    });
+    expect(run).toEqual({
+      kavis: {
+        ...emptyStats(),
+        coins: 1,
+        enemyStomps: 1,
+        crateStomps: 1,
+        bestChain: 3,
+        barrelsSmashed: 1,
+        caught: 1,
+        bailOuts: 1,
+      },
+      bia: { ...emptyStats(), endlessBestM: 420 },
+    });
+  });
+
+  it('credits whoever drives at the moment, swaps included', () => {
+    const state = sandbox((b) => {
+      coinAt(240)(b);
+      coinAt(700)(b);
+    });
+    run(state, 300, (frame) => ({ ...IDLE_INPUT, swap: frame === 100 }));
+    expect(state.runStats?.kavis?.coins).toBe(1);
+    expect(state.runStats?.bia?.coins).toBe(1);
+    expect(state.runStats?.kavis?.played).toBe(1);
+    expect(state.runStats?.bia?.played).toBe(1);
+  });
+
+  it('accrues seat meters only while riding', () => {
+    const lift = createGame({ mode: 'ride', levelId: 'timber_drop', pair: ['kavis', 'bia'] });
+    run(lift, 30);
+    expect(lift.phase).toBe('lift');
+    expect(lift.runStats?.kavis).toMatchObject({ driverM: 0, copilotM: 0 });
+
+    const state = sandbox(() => {});
+    const startX = state.car.x;
+    run(state, 60);
+    const kavis = state.runStats?.kavis;
+    const meters = (state.car.x - startX) / PX_PER_METER;
+    expect(meters).toBeGreaterThan(5);
+    expect(kavis?.driverM).toBeCloseTo(meters, 5);
+    expect(state.runStats?.bia?.copilotM).toBeCloseTo(meters, 5);
+    expect(state.runStats?.bia?.driverM).toBe(0);
+    state.phase = 'respawn';
+    state.phaseTime = 0;
+    state.car.x += 100;
+    run(state, 10);
+    expect(state.runStats?.kavis?.driverM).toBeCloseTo(meters, 5);
+  });
+
+  it('tracks nothing when stats are off (the Demo)', () => {
+    const state = createGame({
+      mode: 'ride',
+      levelId: 'timber_drop',
+      pair: ['kavis', 'bia'],
+      trackStats: false,
+    });
+    const pilot = createAutopilot();
+    for (let frame = 0; frame < 600; frame++) stepGame(state, pilot(state));
+    expect(state.runStats).toBeNull();
+  });
+
+  it('merges by summing counts and keeping bests', () => {
+    const a = { kavis: { ...emptyStats(), coins: 3, bestChain: 4, endlessBestM: 100 } };
+    const b = {
+      kavis: { ...emptyStats(), coins: 2, bestChain: 2, endlessBestM: 300 },
+      bia: { ...emptyStats(), jumps: 1 },
+    };
+    expect(mergeStats(a, b)).toEqual({
+      kavis: { ...emptyStats(), coins: 5, bestChain: 4, endlessBestM: 300 },
+      bia: { ...emptyStats(), jumps: 1 },
+    });
+    expect(a.kavis.coins).toBe(3);
   });
 });
 

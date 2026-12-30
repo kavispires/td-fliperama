@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { friendIds, roleOf } from '../engine/characters';
 import { LEVEL_IDS } from '../engine/levels';
+import { emptyStats } from '../engine/stats';
 import type { RideResult } from '../engine/types';
 import { boxSlots } from '../engine/unlocks';
 import {
@@ -200,10 +201,14 @@ describe('useSaveStore', () => {
     save.toggleMute();
     save.setUnlockAll(true);
     save.setGoldenCar(false);
+    save.recordStats({ bia: { ...emptyStats(), coins: 3, bestChain: 2 } });
+    useSaveStore.getState().recordStats({ bia: { ...emptyStats(), coins: 2, bestChain: 5 } });
+    expect(useSaveStore.getState().stats.bia).toMatchObject({ coins: 5, bestChain: 5 });
     useSaveStore.getState().resetProgress();
     expect(useSaveStore.getState()).toMatchObject({
       rides: {},
       endless: { bestDistanceM: 0, bestCoins: 0 },
+      stats: {},
       unlockAll: false,
       selectedPair: initialSave.selectedPair,
       playerId: null,
@@ -284,6 +289,17 @@ describe('unlock progression', () => {
     expect(fresh).toMatchObject({ tutorialDone: false, partnerId: null, unlocked: [] });
     const merged = mergeSave(migrated, initialSave);
     expect(merged).toMatchObject({ tutorialDone: true, partnerId: 'kavis', unlockSeed: 5 });
-    expect(migrateSave(migrated, 2)).toBe(migrated);
+    expect(migrated.stats).toEqual({});
+    expect(migrateSave(migrated, 3)).toBe(migrated);
+  });
+
+  it('starts a version-2 save at zero stats and sanitizes saved ones', () => {
+    const v2 = { playerId: 'bia', tutorialDone: true, unlocked: ['kavis'], unlockSeed: 7 };
+    expect(migrateSave(v2, 2)).toEqual({ ...v2, stats: {} });
+    const merged = mergeSave(
+      { stats: { bia: { coins: 4, jumps: -2, driverM: 1.5, bogus: 9 }, nobody: { coins: 1 } } },
+      initialSave,
+    );
+    expect(merged.stats).toEqual({ bia: { ...emptyStats(), coins: 4, driverM: 1.5 } });
   });
 });

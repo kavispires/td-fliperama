@@ -36,6 +36,7 @@ import {
   RideResults,
   TitleScreen,
 } from './ui/Menus';
+import { StatsScreen } from './ui/Stats';
 import { TouchControls } from './ui/TouchControls';
 
 function useMediaQuery(query: string): boolean {
@@ -50,7 +51,7 @@ function useMediaQuery(query: string): boolean {
   return matches;
 }
 
-type MenuScreen = 'title' | 'pair' | 'map';
+type MenuScreen = 'title' | 'pair' | 'map' | 'stats';
 
 /** One ride (or Endless run, or Demo) in progress. */
 type Session = { id: number; config: GameConfig; demo: boolean; golden: boolean };
@@ -82,6 +83,8 @@ function Rolima() {
   const [showSettings, setShowSettings] = useState(false);
   const sessionCount = useRef(0);
   const calloutCount = useRef(0);
+  /** The last session whose run stats went into the save (each session commits once). */
+  const statsCommitted = useRef(0);
   const unlockAll = debug && save.unlockAll;
 
   const sound = useMemo(() => new SoundEngine(), []);
@@ -89,6 +92,14 @@ function Rolima() {
     () => (session ? new GameController(session.config, { cheats: debug, demo: session.demo }) : null),
     [session, debug],
   );
+
+  /** Adds the current run's per-friend stats to the save: once per session (finish, quit or restart). */
+  const commitStats = useCallback(() => {
+    if (!session || !controller || session.demo || statsCommitted.current === session.id) return;
+    statsCommitted.current = session.id;
+    const run = controller.state.runStats;
+    if (run) useSaveStore.getState().recordStats(run);
+  }, [session, controller]);
   useEffect(() => {
     if (!controller) return;
     controller.onMute = () => {
@@ -149,7 +160,7 @@ function Rolima() {
       setPrompt(null);
       setSession({
         id: sessionCount.current,
-        config: { ...config, seed: `${Date.now()}-${sessionCount.current}` },
+        config: { ...config, seed: `${Date.now()}-${sessionCount.current}`, trackStats: !demo },
         demo,
         golden: !demo && goldenCarUnlocked(store.rides) && store.goldenCar,
       });
@@ -216,7 +227,14 @@ function Rolima() {
   useDemoExit(!!session?.demo, leaveDemo);
   useEffect(() => () => window.clearTimeout(demoEnd.current), []);
 
+  /** Starts a ride again (or the next one), keeping what the run so far counted. */
+  const relaunch = (start: () => void) => {
+    commitStats();
+    start();
+  };
+
   const quit = (to: MenuScreen) => {
+    commitStats();
     setSession(null);
     setFinished(null);
     setShowSettings(false);
@@ -262,6 +280,7 @@ function Rolima() {
   const onResult = useCallback(
     (result: GameResult) => {
       if (!session || session.demo) return;
+      commitStats();
       const store = useSaveStore.getState();
       const outcome = recordResult(result, session.demo, {
         recordRide: store.recordRide,
@@ -272,7 +291,7 @@ function Rolima() {
       });
       setFinished({ result, outcome });
     },
-    [session],
+    [session, commitStats],
   );
 
   const toggleMute = () => {
@@ -320,6 +339,9 @@ function Rolima() {
         />
       );
     }
+    if (screen === 'stats') {
+      return <StatsScreen save={{ ...save, unlockAll }} onBack={() => setScreen('title')} />;
+    }
     if (screen === 'map') {
       return (
         <ParkMap
@@ -345,6 +367,7 @@ function Rolima() {
             setScreen('pair');
           }}
           onHowTo={() => setShowHowTo(true)}
+          onStats={() => setScreen('stats')}
           onDemo={startDemo}
           onSettings={() => setShowSettings(true)}
           onReset={save.resetProgress}
@@ -395,7 +418,7 @@ function Rolima() {
       {paused && !finished && (
         <PauseMenu
           onResume={() => controller.resume()}
-          onRestart={() => launch(session.config)}
+          onRestart={() => relaunch(() => launch(session.config))}
           onSettings={() => setShowSettings(true)}
           onQuit={() => quit(session.config.mode === 'ride' ? 'map' : 'title')}
         >
@@ -406,8 +429,8 @@ function Rolima() {
         <RideResults
           result={result}
           outcome={finished?.outcome?.kind === 'ride' ? finished.outcome : null}
-          onRetry={() => launch(session.config)}
-          onNext={nextId && nextOpen ? () => playRide(nextId) : null}
+          onRetry={() => relaunch(() => launch(session.config))}
+          onNext={nextId && nextOpen ? () => relaunch(() => playRide(nextId)) : null}
           onMap={() => quit('map')}
           onHome={() => quit('title')}
           playerId={save.playerId}
@@ -418,7 +441,7 @@ function Rolima() {
           result={result}
           outcome={finished?.outcome?.kind === 'endless' ? finished.outcome : null}
           bestDistanceM={save.endless.bestDistanceM}
-          onRetry={() => launch(session.config)}
+          onRetry={() => relaunch(() => launch(session.config))}
           onHome={() => quit('title')}
         />
       )}

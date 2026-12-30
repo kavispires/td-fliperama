@@ -64,6 +64,8 @@ export const CAR_WIDTH = 40;
 export const CAR_HEIGHT = 22;
 export const CAR_HALF_W = CAR_WIDTH / 2;
 export const CAR_HALF_H = CAR_HEIGHT / 2;
+/** Seat hip points relative to the car's centre (the renderer draws riders there; a bail-out starts in front). */
+export const CAR_SEATS = { back: { x: -9, y: -2 }, front: { x: 5, y: -2 } } as const;
 /** Hazards use a slightly smaller box than pickups. */
 export const HAZARD_INSET = 4;
 /** Max vertical step the car follows while riding before it becomes airborne. */

@@ -1,4 +1,5 @@
 import type { RosterMode } from '@shared/rosterMode';
+import type { RunStats } from './stats';
 
 /*
  * Rolimã Express engine types. World units are logical pixels of the 480×360 stage; +x runs along the ride and
@@ -797,6 +798,8 @@ export type GameConfig = {
   boxFriend?: FriendId;
   /** The ride's box friend is already unlocked: a small coin burst stands where the box would be. */
   boxCoins?: boolean;
+  /** Tally per-rider lifetime stats into `runStats` (default true; off for the Demo). */
+  trackStats?: boolean;
 };
 
 /** The whole simulation; mutated in place by `stepGame`. */
@@ -861,4 +864,6 @@ export type GameState = {
   rngState: number;
   prevInput: InputFrame;
   events: GameEvent[];
+  /** This run's per-rider stats (see `engine/stats.ts`); null when not tracked (the Demo). */
+  runStats: RunStats | null;
 };

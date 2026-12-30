@@ -26,6 +26,7 @@ import type {
   GameEvent,
   GameState,
   HitCause,
+  Parachute,
   Pickup,
   Rail,
   RiderId,
@@ -116,6 +117,16 @@ type Particle = {
 
 export { LETTER_COLORS } from './objectArt';
 
+/** The bailed driver's hop off the front seat, then the co-pilot's slide forward (skipped with reduced motion). */
+const EJECT_HOP_SEC = 0.45;
+const EJECT_TAU = 0.3;
+const EJECT_KICK = 70;
+const SEAT_SLIDE_SEC = 0.35;
+/** How far above the engine's parachute point the rider hangs once the canopy is open. */
+const CHUTE_LIFT = 20;
+
+const smoothstep = (t: number) => t * t * (3 - 2 * t);
+
 /** A found friend popping out of a broken mystery box. */
 type BoxPop = { friendId: FriendId; x: number; y: number; age: number };
 const BOX_POP_SEC = 1.8;
@@ -193,6 +204,10 @@ export class RolimaRenderer {
   private beatPulse = 0;
   /** 0 → 1 ease of the Slow-Mo tint. */
   private slowTint = 0;
+  /** Car speed when the driver bailed (drives the hop's forward carry); null = no hop. */
+  private ejectSpeed: number | null = null;
+  /** Seconds left in the co-pilot's slide to the front seat. */
+  private seatSlide = 0;
   private reduced = false;
   readonly res: number;
 
@@ -209,6 +224,8 @@ export class RolimaRenderer {
     this.shake = 0;
     this.beatPulse = 0;
     this.slowTint = 0;
+    this.ejectSpeed = null;
+    this.seatSlide = 0;
     this.gateOpen.clear();
   }
 
@@ -244,10 +261,15 @@ export class RolimaRenderer {
           this.burst(e.x, e.y, 14, 'debris', HIT_DEBRIS[e.cause], 140);
           if (!reducedMotion) this.shake = 0.25;
           break;
-        case 'buddyLost':
-          this.burst(e.x, e.y, 10, 'puff', '#f8fafc', 60);
+        case 'buddyLost': {
+          const chute = state.parachute;
+          this.burst(chute?.x ?? e.x, chute?.y ?? e.y, 10, 'puff', '#f8fafc', 60);
+          this.ejectSpeed = reducedMotion ? null : car.speed;
+          this.seatSlide = reducedMotion ? 0 : SEAT_SLIDE_SEC;
           break;
+        }
         case 'buddyBack':
+          this.seatSlide = 0;
           this.burst(car.x, car.y - 10, 14, 'star', '#f472b6', 90);
           this.popText(car.x, car.y - 30, '+1', '#f472b6');
           break;
@@ -261,6 +283,7 @@ export class RolimaRenderer {
           this.burst(car.x, car.y, 18, 'spark', '#67e8f9', 160);
           break;
         case 'swap':
+          this.seatSlide = 0;
           this.burst(car.x, car.y - 16, 8, 'star', '#ffffff', 60);
           break;
         case 'checkpoint':
@@ -474,6 +497,7 @@ export class RolimaRenderer {
     this.clock += step;
     this.reduced = opts.reducedMotion;
     this.beatPulse = Math.max(0, this.beatPulse - step * 3);
+    this.seatSlide = Math.max(0, this.seatSlide - step);
     const slowTarget = state.power?.id === 'slow_mo' ? 1 : 0;
     this.slowTint += (slowTarget - this.slowTint) * Math.min(1, step * 6);
     const car = state.car;
@@ -553,14 +577,7 @@ export class RolimaRenderer {
       if ((!e.defeated || e.tumble) && e.x > x0 && e.x < x1) drawEnemy(ctx, e, this.clock);
     for (const c of state.crates) if (!c.done && c.x > x0 && c.x < x1) drawCrate(ctx, c);
     if (state.chase) this.drawVillain(ctx, state.chase.villain, state.chase.villainX, state.chase.villainY);
-    if (state.parachute)
-      this.drawParachute(
-        ctx,
-        state.parachute.riderId,
-        state.parachute.x,
-        state.parachute.y,
-        state.parachute.age,
-      );
+    if (state.parachute) this.drawParachute(ctx, state.parachute, opts.reducedMotion);
     this.drawPlayer(ctx, state, opts);
     this.drawBoxPops(ctx, step);
     for (const cannon of track.cannons) {
@@ -1459,12 +1476,29 @@ export class RolimaRenderer {
     glow(ctx, x, y, 40, '#a855f7', 0.18);
   }
 
-  private drawParachute(ctx: Ctx2D, id: RiderId, x: number, y: number, age: number) {
-    const open = Math.min(1, age / 0.25);
-    const sway = Math.sin(age * 3) * 0.15;
+  /**
+   * The bailed driver: a hop up and forward off the front seat with a flip (carried by the car's momentum),
+   * then the canopy opens and they drift down and back. Reduced motion skips the hop.
+   */
+  private drawParachute(ctx: Ctx2D, chute: Parachute, reducedMotion: boolean) {
+    const { riderId: id, age } = chute;
+    const hop = !reducedMotion && this.ejectSpeed !== null;
+    let dx = 0;
+    let dy = -CHUTE_LIFT;
+    let spin = 0;
+    let open = Math.min(1, age / 0.25);
+    if (hop) {
+      const speed = this.ejectSpeed ?? 0;
+      const t = Math.min(1, age / EJECT_HOP_SEC);
+      dx = (speed + EJECT_KICK) * EJECT_TAU * (1 - Math.exp(-age / EJECT_TAU));
+      dy = -CHUTE_LIFT * smoothstep(t) - 16 * Math.sin(Math.PI * t);
+      spin = -TAU * smoothstep(t);
+      open = Math.max(0, Math.min(1, (age - EJECT_HOP_SEC) / 0.25));
+    }
+    const sway = open > 0 ? Math.sin(age * 3) * 0.15 * open : 0;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(sway);
+    ctx.translate(chute.x + dx, chute.y + dy);
+    ctx.rotate(sway + spin);
     const r = 14 * open;
     const cy = -30;
     if (r > 1) {
@@ -1535,6 +1569,7 @@ export class RolimaRenderer {
       wheelSpin: car.x / 4,
       clock: this.clock,
       headlight: state.dark,
+      frontSlide: this.seatSlide > 0 ? 1 - this.seatSlide / SEAT_SLIDE_SEC : 1,
     });
     ctx.restore();
     if (state.shield) {
@@ -1764,6 +1799,8 @@ export type CarLook = {
   wheelSpin: number;
   clock: number;
   headlight?: boolean;
+  /** 0 → 1 while the front rider slides up from the back seat (after the driver bails); default 1. */
+  frontSlide?: number;
   /** Which drop-in sheet to use (the golden car always uses `golden`). */
   sheet: CarSheetId;
 };
@@ -1789,7 +1826,9 @@ export function drawCoasterCar(ctx: Ctx2D, look: CarLook) {
   else drawCarBackArt(ctx, paint);
   // Riders (hip points sit inside the tub).
   if (look.back) drawRider(ctx, look.back, look.frame, CAR_SEATS.back.x, CAR_SEATS.back.y);
-  drawRider(ctx, look.front, look.frame, CAR_SEATS.front.x, CAR_SEATS.front.y);
+  const slide = smoothstep(Math.min(1, Math.max(0, look.frontSlide ?? 1)));
+  const frontX = CAR_SEATS.back.x + (CAR_SEATS.front.x - CAR_SEATS.back.x) * slide;
+  drawRider(ctx, look.front, look.frame, frontX, CAR_SEATS.front.y);
   if (sheet) cell(1, -CAR_CELL.originX, -CAR_CELL.originY);
   else drawCarBodyArt(ctx, paint);
   if (look.headlight) glow(ctx, 21, 0, 8, '#fef9c3', 0.8);

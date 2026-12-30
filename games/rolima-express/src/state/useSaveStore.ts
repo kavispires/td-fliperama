@@ -6,12 +6,13 @@ import { ALL_FRIEND_IDS, friendIds, roleOf, SECRET_RIDER } from '../engine/chara
 import { GOLDEN_CAR_STAMPS, RIVAL_COUNT, STAMPS_PER_RIDE } from '../engine/constants';
 import { LEVEL_IDS } from '../engine/levels';
 import { seedFromString } from '../engine/prng';
+import { emptyStats, mergeStats, type RunStats, STAT_KEYS } from '../engine/stats';
 import type { EndlessResult, FriendId, LevelId, RideResult, RiderId } from '../engine/types';
 import { boxSlots, pickPartner } from '../engine/unlocks';
 
 export const STORAGE_KEY = 'rolima-express:v1';
-/** Persist version: 2 added the tutorial and character unlocks. */
-export const SAVE_VERSION = 2;
+/** Persist version: 2 added the tutorial and character unlocks, 3 per-friend lifetime stats. */
+export const SAVE_VERSION = 3;
 
 /**
  * One ride's card. The four stamps are `cleared` (finish arch; Top 3 in a race), `coins` (100 coins in one
@@ -56,6 +57,8 @@ export type SaveData = {
   unlockSeed: number;
   /** The hub roster this save was played with. */
   rosterMode: RosterMode;
+  /** Lifetime numbers per friend (the Stats screen). */
+  stats: RunStats;
   muted: boolean;
   musicVolume: number;
   effectsVolume: number;
@@ -82,6 +85,8 @@ type SaveStore = SaveData & {
   completeTutorial: () => FriendId | null;
   /** Records an Endless run; returns true on a new best distance. */
   recordEndless: (result: EndlessResult) => boolean;
+  /** Adds one run's per-friend stats to the lifetime totals. */
+  recordStats: (run: RunStats) => void;
   setSelectedPair: (pair: [RiderId, RiderId]) => void;
   setEqualStats: (on: boolean) => void;
   setGoldenCar: (on: boolean) => void;
@@ -96,8 +101,8 @@ type SaveStore = SaveData & {
   toggleMute: () => void;
   setVolume: (channel: VolumeChannel, value: number) => void;
   /**
-   * Erases ride cards, Endless bests, Unlock All, the tutorial and every unlocked friend (a new box shuffle);
-   * keeps the profile, pair (validated at launch), Pure Skins, roster and sound.
+   * Erases ride cards, Endless bests, stats, Unlock All, the tutorial, the profile and every unlocked friend (a
+   * new box shuffle); keeps Pure Skins, the Golden Car pick, roster and sound.
    */
   resetProgress: () => void;
 };
@@ -126,6 +131,7 @@ export const initialSave: SaveData = {
   unlocked: [],
   unlockSeed: 0,
   rosterMode: 'classic',
+  stats: {},
   muted: false,
   musicVolume: 100,
   effectsVolume: 100,
@@ -189,6 +195,23 @@ function count(value: unknown): number {
 
 function positiveOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function amount(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+function sanitizeStats(raw: unknown): RunStats {
+  const stats: RunStats = {};
+  if (!raw || typeof raw !== 'object') return stats;
+  for (const [id, value] of Object.entries(raw)) {
+    if (!isRider(id) || !value || typeof value !== 'object') continue;
+    const saved = value as Record<string, unknown>;
+    const rider = emptyStats();
+    for (const key of STAT_KEYS) rider[key] = amount(saved[key]);
+    stats[id] = rider;
+  }
+  return stats;
 }
 
 function isFriend(value: unknown): value is FriendId {
@@ -255,6 +278,7 @@ export function mergeSave<T extends SaveData>(persisted: unknown, current: T): T
     unlocked: Array.isArray(saved.unlocked) ? [...new Set(saved.unlocked.filter(isFriend))] : [],
     unlockSeed: count(saved.unlockSeed),
     rosterMode: savedRosterMode(saved.rosterMode),
+    stats: sanitizeStats(saved.stats),
     muted: saved.muted === true,
     musicVolume: volumePercent(saved.musicVolume),
     effectsVolume: volumePercent(saved.effectsVolume),
@@ -262,13 +286,19 @@ export function mergeSave<T extends SaveData>(persisted: unknown, current: T): T
 }
 
 /**
- * Upgrades a version-1 save (before unlocks): the tutorial counts as done if any ride was cleared; the partner
+ * Upgrades an older save. Version 1 (before unlocks): the tutorial counts as done if any ride was cleared; the partner
  * is the saved pair's second friend when its role differs from the player's (else a random different-role
  * friend); the box friends of rides already cleared join right away. `seed` stands in for a fresh shuffle.
+ * Version 2 (before stats): stats start at zero.
  */
 export function migrateSave(persisted: unknown, version: number, seed = freshSeed(null)): unknown {
   if (version >= SAVE_VERSION || !persisted || typeof persisted !== 'object') return persisted;
   const saved = persisted as Record<string, unknown>;
+  const unlocks = version < 2 ? migrateUnlocks(saved, seed) : saved;
+  return { ...unlocks, stats: {} };
+}
+
+function migrateUnlocks(saved: Record<string, unknown>, seed: number): Record<string, unknown> {
   const rides = (saved.rides && typeof saved.rides === 'object' ? saved.rides : {}) as Record<
     string,
     unknown
@@ -364,6 +394,7 @@ export const useSaveStore = create<SaveStore>()(
         });
         return record;
       },
+      recordStats: (run) => set((state) => ({ stats: mergeStats(state.stats, run) })),
       setSelectedPair: (pair) => set({ selectedPair: sanitizePair(pair) }),
       setEqualStats: (equalStats) => set({ equalStats }),
       setGoldenCar: (goldenCar) => set({ goldenCar }),
@@ -433,6 +464,7 @@ export const useSaveStore = create<SaveStore>()(
         unlocked,
         unlockSeed,
         rosterMode,
+        stats,
         muted,
         musicVolume,
         effectsVolume,
@@ -449,6 +481,7 @@ export const useSaveStore = create<SaveStore>()(
         unlocked,
         unlockSeed,
         rosterMode,
+        stats,
         muted,
         musicVolume,
         effectsVolume,

@@ -4,7 +4,16 @@ import { rosterOrder } from '@shared/rosterOrder';
 import { ButtonPrompt, ControlsLine } from '@shared/ui/controls';
 import { Logo, MenuButton, Overlay, Screen, TitleExtras } from '@shared/ui/kit';
 import clsx from 'clsx';
-import { Check, Coins, Dice5, Infinity as InfinityIcon, Lock, Map as MapIcon, Trophy } from 'lucide-react';
+import {
+  BarChart3,
+  Check,
+  Coins,
+  Dice5,
+  Infinity as InfinityIcon,
+  Lock,
+  Map as MapIcon,
+  Trophy,
+} from 'lucide-react';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { CHARACTERS, friendIds, RIDERS, ROLE_IDS, SECRET_RIDER } from '../engine/characters';
 import { GOLDEN_CAR_STAMPS, LETTERS, STAMPS_PER_RIDE } from '../engine/constants';
@@ -49,14 +58,14 @@ import { formatTime, type Outcome } from './hudState';
 import { type PairTile, pairTiles } from './pairRoster';
 import { CarPreview, ParkScene, RiderPortrait } from './RiderPortrait';
 
-const HEADING = 'font-display text-3xl font-black italic text-white sm:text-4xl';
+export const HEADING = 'font-display text-3xl font-black italic text-white sm:text-4xl';
 
-function formatNumber(value: number, language: Language): string {
+export function formatNumber(value: number, language: Language): string {
   return value.toLocaleString(language === 'pt' ? 'pt-BR' : 'en-US');
 }
 
 /** A park's backdrop behind a whole screen, dimmed so menus stay readable. */
-function SceneBackdrop({ theme, drift }: { theme: ThemeId; drift?: boolean }) {
+export function SceneBackdrop({ theme, drift }: { theme: ThemeId; drift?: boolean }) {
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       <ParkScene theme={theme} drift={drift} className="size-full object-cover" />
@@ -107,6 +116,7 @@ interface TitleProps {
   onRides: () => void;
   onEndless: () => void;
   onHowTo: () => void;
+  onStats: () => void;
   onDemo: () => void;
   onSettings: () => void;
   onReset: () => void;
@@ -202,6 +212,11 @@ export function TitleScreen(props: TitleProps) {
                 </span>
               )
             )}
+          </span>
+        </MenuButton>
+        <MenuButton onClick={props.onStats}>
+          <span className="inline-flex items-center gap-1.5">
+            <BarChart3 className="size-4" aria-hidden="true" /> {t.stats}
           </span>
         </MenuButton>
         <TitleExtras onHowTo={onHowTo} onDemo={props.onDemo} onSettings={onSettings} />

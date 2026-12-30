@@ -14,6 +14,7 @@ import {
   CANNON_ROTATE_MAX_SEC,
   CAR_HALF_H,
   CAR_HALF_W,
+  CAR_SEATS,
   CEILING_IGNORE_SEC,
   CHASE_CAP_SEC,
   CHASE_MINUS_SEC,
@@ -118,6 +119,7 @@ import {
 } from './constants';
 import { getLevel } from './levels';
 import { randomInt, seedFrom, shuffle } from './prng';
+import { tallyEvent, tallyRide, tallyStart } from './stats';
 import { THEME_IDS } from './themes';
 import {
   addPowerBarrel,
@@ -324,7 +326,9 @@ export function createGame(config: GameConfig): GameState {
     rngState: rng.rngState,
     prevInput: IDLE_INPUT,
     events: [],
+    runStats: config.trackStats === false ? null : {},
   };
+  if (state.runStats) tallyStart(state.runStats, config.pair[0], config.pair[1]);
   if (gimmick === 'race' || gimmick === 'switch_race') {
     state.rivals = makeRivals(state, config.pair, config.rosterMode);
     state.rank = computeRank(state);
@@ -347,6 +351,7 @@ export function drainEvents(state: GameState): GameEvent[] {
 
 function emit(state: GameState, event: GameEvent): void {
   state.events.push(event);
+  if (state.runStats) tallyEvent(state.runStats, state.seats.front, event);
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -448,7 +453,19 @@ export function stepGame(state: GameState, input: InputFrame = IDLE_INPUT): Game
     case 'ride':
       break;
   }
+  const rideX = state.car.x;
+  stepRide(state, input, pressed, realDt);
+  if (state.runStats) tallyRide(state.runStats, state.seats, state.car.x - rideX);
+  return state;
+}
 
+/** The `ride` phase of one step (everything moves and touches). */
+function stepRide(
+  state: GameState,
+  input: InputFrame,
+  pressed: { jump: boolean; drop: boolean; swap: boolean },
+  realDt: number,
+): void {
   updatePower(state, realDt);
   const dt = hasPower(state, 'slow_mo') ? realDt * SLOW_MO_MULT : realDt;
   state.time += dt;
@@ -475,7 +492,7 @@ export function stepGame(state: GameState, input: InputFrame = IDLE_INPUT): Game
   const prevX = car.x;
   const prevY = car.y;
   moveCar(state, input, perks, dt);
-  if (state.phase !== 'ride') return state;
+  if (state.phase !== 'ride') return;
   announceCallouts(state);
 
   updateBeat(state);
@@ -488,26 +505,26 @@ export function stepGame(state: GameState, input: InputFrame = IDLE_INPUT): Game
   touchPickups(state, perks, dt, car.x - prevX, car.y - prevY);
   touchGates(state);
   touchBarrels(state, perks);
-  if (state.phase !== 'ride') return state;
+  if (state.phase !== 'ride') return;
   touchEnemies(state, perks, input, prevBottom);
-  if (state.phase !== 'ride') return state;
+  if (state.phase !== 'ride') return;
   touchCrates(state, perks, input, prevBottom);
-  if (state.phase !== 'ride') return state;
+  if (state.phase !== 'ride') return;
   touchWalls(state);
-  if (state.phase !== 'ride') return state;
+  if (state.phase !== 'ride') return;
   touchVents(state);
-  if (state.phase !== 'ride') return state;
+  if (state.phase !== 'ride') return;
   touchPendulums(state);
-  if (state.phase !== 'ride') return state;
+  if (state.phase !== 'ride') return;
   updateRivals(state, dt, perks);
   updateChase(state, dt);
-  if (state.phase !== 'ride') return state;
+  if (state.phase !== 'ride') return;
   updateSnowball(state, dt);
-  if (state.phase !== 'ride') return state;
+  if (state.phase !== 'ride') return;
 
   if (car.y - CAR_HALF_H > state.track.deathY) {
     fail(state, 'pit');
-    return state;
+    return;
   }
   if (state.track.checkpointX !== null && !state.checkpoint && car.x >= state.track.checkpointX) {
     takeSnapshot(state);
@@ -515,7 +532,7 @@ export function stepGame(state: GameState, input: InputFrame = IDLE_INPUT): Game
   }
   if (state.track.finishX !== null && car.x >= state.track.finishX) {
     finish(state);
-    return state;
+    return;
   }
   if (state.mode === 'endless') {
     const meters = distanceMeters(state);
@@ -527,7 +544,6 @@ export function stepGame(state: GameState, input: InputFrame = IDLE_INPUT): Game
     updateThemeZone(state);
     streamEndless(state);
   }
-  return state;
 }
 
 function setPhase(state: GameState, phase: GameState['phase']): void {
@@ -1201,12 +1217,21 @@ function hitCar(state: GameState, cause: HitCause): boolean {
     seats.front = seats.back;
     seats.back = null;
     car.invuln = INVULN_SEC;
-    state.parachute = { riderId: bailed, x: car.x, y: car.y - 20, age: 0 };
+    state.parachute = { riderId: bailed, ...frontSeatPoint(car), age: 0 };
     emit(state, { type: 'buddyLost', riderId: bailed, x: car.x, y: car.y });
     return true;
   }
   fail(state, 'crash');
   return true;
+}
+
+/** Where the driver sits in world space (the car tilts with the track and flips under ceiling rails). */
+export function frontSeatPoint(car: Pick<Car, 'x' | 'y' | 'angle' | 'inverted'>): { x: number; y: number } {
+  const sx = CAR_SEATS.front.x;
+  const sy = car.inverted ? -CAR_SEATS.front.y : CAR_SEATS.front.y;
+  const cos = Math.cos(car.angle);
+  const sin = Math.sin(car.angle);
+  return { x: car.x + sx * cos - sy * sin, y: car.y + sx * sin + sy * cos };
 }
 
 function updateParachute(state: GameState, dt: number): void {

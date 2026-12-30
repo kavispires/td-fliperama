@@ -3,7 +3,10 @@
  * riders), the body (tub, lap bar, decals, chassis; in front of them) and one wheel (drawn at each hub and
  * spun). Kept free of asset globs so the template script can draw it under Node.
  */
+import { CAR_SEATS } from '../engine/constants';
 import { type Ctx2D, circle, dark, light, line, rect, roundRect, star, TAU } from './draw';
+
+export { CAR_SEATS };
 
 /** Body colour of the player's car. */
 export const PLAYER_CAR = '#e11d48';
@@ -15,13 +18,12 @@ export const RIVAL_COLORS = ['#ef4444', '#22c55e', '#a855f7', '#3b82f6', '#f59e0
  * cells with that point on the car's centre, and the wheel cell centred on each hub.
  */
 export const CAR_CELL = { width: 48, height: 32, originX: 24, originY: 18 } as const;
-/** Wheel hubs and seat hip points, relative to the car's centre. */
+/** Wheel hubs relative to the car's centre (seat hip points: `CAR_SEATS`). */
 export const CAR_HUBS = [
   { x: -12, y: 9.5 },
   { x: 12, y: 9.5 },
 ] as const;
 export const WHEEL_RADIUS = 3.2;
-export const CAR_SEATS = { back: { x: -9, y: -2 }, front: { x: 5, y: -2 } } as const;
 
 export type CarPaint = { body: string; golden: boolean };
 

@@ -41,3 +41,18 @@ export function pairTiles(
     tiles.push({ id: SECRET_RIDER, open: true, foundIn: null, afterTutorial: false });
   return tiles;
 }
+
+/**
+ * The Stats screen's rows: every open rider in picker order (the secret rider only once unlocked, so her row
+ * never gives her away), and how many roster friends are still locked.
+ */
+export function statsRoster(
+  save: UnlockSave & { tutorialDone: boolean },
+  roster: readonly FriendId[],
+): { riders: RiderId[]; locked: number } {
+  const tiles = pairTiles(save, roster);
+  return {
+    riders: tiles.filter((tile) => tile.open).map((tile) => tile.id),
+    locked: tiles.filter((tile) => !tile.open).length,
+  };
+}

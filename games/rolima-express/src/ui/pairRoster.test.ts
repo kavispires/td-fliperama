@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { friendIds, SECRET_RIDER } from '../engine/characters';
 import { LEVEL_IDS } from '../engine/levels';
 import type { LevelId } from '../engine/types';
-import { pairTiles } from './pairRoster';
+import { pairTiles, statsRoster } from './pairRoster';
 
 const roster = friendIds('extended');
 const base = {
@@ -35,5 +35,16 @@ describe('pairTiles', () => {
       expect(pairTiles(save, roster).some((tile) => tile.id === SECRET_RIDER)).toBe(false);
     const tiles = pairTiles({ ...base, tutorialDone: true, rides: allGolden }, roster);
     expect(tiles.at(-1)).toEqual({ id: SECRET_RIDER, open: true, foundIn: null, afterTutorial: false });
+  });
+});
+
+describe('statsRoster', () => {
+  it('lists open riders and counts the locked ones, without the secret rider until unlocked', () => {
+    const before = statsRoster({ ...base, tutorialDone: true, unlockAll: true }, roster);
+    expect(before).toEqual({ riders: expect.arrayContaining([...roster]), locked: 0 });
+    expect(before.riders).not.toContain(SECRET_RIDER);
+    expect(statsRoster(base, roster)).toEqual({ riders: [roster[0]], locked: roster.length - 1 });
+    const after = statsRoster({ ...base, tutorialDone: true, rides: allGolden }, roster);
+    expect(after.riders).toContain(SECRET_RIDER);
   });
 });
