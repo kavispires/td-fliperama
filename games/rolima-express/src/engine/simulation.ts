@@ -101,6 +101,8 @@ import {
   SNOWBALL_START_GAP,
   SPEED_ACCEL,
   SPRING_BOUNCE_PEAK,
+  SPRING_RUNWAY_SEC,
+  SPRING_SAFE_SCALES,
   STOMP_BURST_MULT,
   STOMP_COINS,
   STOMP_MIN_VY,
@@ -1571,6 +1573,7 @@ function stompEnemy(state: GameState, perks: RolePerks, input: InputFrame, e: En
   const peak = e.kind === 'spring_cruiser' ? SPRING_BOUNCE_PEAK : 1;
   const { combo, coins, high } = comboBounce(state, perks, input, peak);
   defeatEnemy(e);
+  if (e.kind === 'spring_cruiser') car.vy = safeSpringVy(state, car.vy);
   emit(state, {
     type: 'stomp',
     target: 'enemy',
@@ -1581,6 +1584,99 @@ function stompEnemy(state: GameState, perks: RolePerks, input: InputFrame, e: En
     high,
     enemy: e.kind,
   });
+}
+
+/**
+ * Where a launch at `vy` from the car's spot comes down (speed is constant in the air), and how many seconds
+ * of riding it leaves to react before the next gap (or before a critter walking into that run-up, which also
+ * needs room to be hopped); `-1` when it comes down in a pit.
+ */
+function springLandingSlack(state: GameState, vy: number): number {
+  const car = state.car;
+  const track = state.track;
+  const balloon = hasPower(state, 'balloon');
+  const gravity = GRAVITY * (balloon ? BALLOON_GRAVITY_MULT : 1);
+  const maxFall = MAX_FALL_SPEED * (balloon ? BALLOON_FALL_MULT : 1);
+  let x = car.x;
+  let y = car.y;
+  let v = vy;
+  let t = 0;
+  while (y - CAR_HALF_H < track.deathY && t < 6) {
+    const prevBottom = y + CAR_HALF_H;
+    v = Math.min(maxFall, v + gravity * FIXED_DT);
+    x += car.speed * FIXED_DT;
+    y += v * FIXED_DT;
+    t += FIXED_DT;
+    if (springFlightHurts(state, x, y, prevBottom, v, t)) return -1;
+    if (v <= 0) continue;
+    const bottom = y + CAR_HALF_H;
+    for (const rail of railsAt(track, x, 'upper')) {
+      if (!railSolid(rail, state.time + t)) continue;
+      const ry = railY(rail, x, state.time + t);
+      if (prevBottom <= ry + 2 && bottom >= ry) return SPRING_RUNWAY_SEC;
+    }
+    const gy = groundYAt(track, x);
+    if (gy === null || bottom < gy) continue;
+    if (prevBottom > gy + LAND_TOLERANCE) return -1;
+    const speed = Math.max(1, car.speed);
+    let runway = 0;
+    while (runway < speed * 4 && groundYAt(track, x + runway + 4) !== null) runway += 4;
+    // A critter walking into the run-up must be hopped first: react, jump it, react again before the lip.
+    const hop = (speed * 2 * -JUMP_VELOCITY) / GRAVITY;
+    let catchSec = Number.POSITIVE_INFINITY;
+    for (const e of track.enemies) {
+      if (e.defeated || e.lane !== 'ground' || e.kind === 'drifter') continue;
+      const walk = state.baseSpeed * e.speedFactor;
+      const ahead = e.x + walk * t - x - ENEMY_HALF_W - CAR_HALF_W;
+      if (ahead < -ENEMY_HALF_W || speed <= walk) continue;
+      const sec = Math.max(0, ahead) / (speed - walk);
+      if (sec * speed < runway) catchSec = Math.min(catchSec, sec);
+    }
+    const extra = Number.isFinite(catchSec) ? hop + speed * SPRING_RUNWAY_SEC : 0;
+    const slack = Math.min((runway - extra) / speed, catchSec);
+    return slack;
+  }
+  return -1;
+}
+
+/** Would the car at (`x`, `y`), `t` s into a spring flight, run into a walking critter (spikies always hurt)? */
+function springFlightHurts(
+  state: GameState,
+  x: number,
+  y: number,
+  prevBottom: number,
+  vy: number,
+  t: number,
+): boolean {
+  for (const e of state.track.enemies) {
+    if (e.defeated || e.lane !== 'ground' || e.kind === 'drifter') continue;
+    const ex = e.x + state.baseSpeed * e.speedFactor * t;
+    if (Math.abs(ex - x) >= CAR_HALF_W + ENEMY_HALF_W - HAZARD_INSET) continue;
+    const gy = groundYAt(state.track, ex);
+    if (gy === null) continue;
+    const ey = gy - ENEMY_HALF_H;
+    if (Math.abs(ey - y) >= CAR_HALF_H + ENEMY_HALF_H - HAZARD_INSET) continue;
+    if (e.kind === 'spiky' || vy < STOMP_MIN_VY || prevBottom > ey + 2) return true;
+  }
+  return false;
+}
+
+/**
+ * Spring stomps never strand the car: keep the bounce the player chose unless it comes down in a pit or too
+ * close to the next gap or critter to react, then take the nearest launch strength that leaves room.
+ */
+function safeSpringVy(state: GameState, vy: number): number {
+  let best = vy;
+  let bestSlack = Number.NEGATIVE_INFINITY;
+  for (const scale of SPRING_SAFE_SCALES) {
+    const slack = springLandingSlack(state, vy * scale);
+    if (slack >= SPRING_RUNWAY_SEC) return vy * scale;
+    if (slack > bestSlack) {
+      bestSlack = slack;
+      best = vy * scale;
+    }
+  }
+  return best;
 }
 
 // ---------------------------------------------------------------------------------------------------------

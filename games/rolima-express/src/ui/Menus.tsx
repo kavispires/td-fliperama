@@ -262,6 +262,10 @@ interface PairProps {
   onGoldenCar: (on: boolean) => void;
   onConfirm: () => void;
   onBack: () => void;
+  /** The ride about to start (Rides mode). */
+  levelId?: LevelId;
+  /** Riders the last ride brought into the crew, announced above the picker. */
+  newcomers?: readonly RiderId[];
 }
 
 /**
@@ -277,6 +281,8 @@ export function PairSelect({
   onGoldenCar,
   onConfirm,
   onBack,
+  levelId,
+  newcomers = [],
 }: PairProps) {
   const text = useTranslation(TEXT);
   const t = text.pair;
@@ -314,8 +320,24 @@ export function PairSelect({
     <Screen className="gap-4">
       <SceneBackdrop theme={mode === 'endless' ? 'neon_park' : 'boardwalk'} />
       <h2 className={clsx(HEADING, '[text-shadow:0_2px_8px_#000]')}>
-        {mode === 'endless' ? t.endlessHeading : t.heading}
+        {mode === 'endless'
+          ? t.endlessHeading
+          : levelId
+            ? t.rideHeading(rideName(levelId, language))
+            : t.heading}
       </h2>
+      {newcomers.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-2">
+          {newcomers.map((id) => (
+            <NewRiderCard
+              key={id}
+              id={id}
+              title={text.results.joins(RIDERS[id].name)}
+              text={t.newcomerText}
+            />
+          ))}
+        </div>
+      )}
       <div className="flex w-full max-w-4xl flex-col gap-4 md:flex-row">
         <section className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-ink/80 p-4 backdrop-blur-sm md:w-80">
           <CarPreview
@@ -495,7 +517,7 @@ export function PairSelect({
           {t.leave}
         </MenuButton>
         <MenuButton icon="next" primary autoFocus onClick={onConfirm}>
-          {mode === 'endless' ? t.go : text.map.heading}
+          {t.go}
         </MenuButton>
       </div>
     </Screen>
@@ -832,6 +854,26 @@ interface RideResultsProps {
   onHome: () => void;
   /** The player, for the first partner's welcome after the Tutorial. */
   playerId: FriendId | null;
+}
+
+/** The pause card's "where am I": the ride (number and name, park below), the Tutorial, or Endless and its park. */
+export function PauseWhere({ levelId, theme }: { levelId: LevelId | null; theme: ThemeId }) {
+  const text = useTranslation(TEXT);
+  const language = useLanguage();
+  const title =
+    levelId === null
+      ? text.menu.endless
+      : levelId === 'tutorial'
+        ? rideName(levelId, language)
+        : `${text.map.ride(getLevel(levelId).index + 1)} · ${rideName(levelId, language)}`;
+  return (
+    <div className="-mt-2 flex flex-col items-center">
+      <p className="font-display text-lg font-black text-white/85">{title}</p>
+      {levelId !== 'tutorial' && (
+        <p className="text-xs tracking-widest text-white/60 uppercase">{parkName(theme, language)}</p>
+      )}
+    </div>
+  );
 }
 
 /** After a ride crash: Try again (from the checkpoint, or the start) or quit to the Park Map. */

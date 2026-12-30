@@ -185,12 +185,23 @@ export const HIGH_BOUNCE_MULT = 1.15;
 export const LOW_BOUNCE_MULT = 0.85;
 /** Spring cruisers launch this much higher (peak multiplier). */
 export const SPRING_BOUNCE_PEAK = 1.3;
+/**
+ * A spring bounce never strands the car: it must land on a rail with at least this much ride time (s) before
+ * the next gap, else the launch scales to the nearest safe one (`SPRING_SAFE_SCALES`, closest first).
+ */
+export const SPRING_RUNWAY_SEC = 0.35;
+export const SPRING_SAFE_SCALES = [
+  1, 0.95, 1.05, 0.9, 1.1, 0.85, 1.15, 0.8, 1.2, 0.75, 1.25, 0.7, 1.3, 0.65, 0.6, 0.55, 0.5, 0.45, 0.4, 0.35,
+  0.3,
+] as const;
 /** Tumble-off kick (px/s) and how long the tumble is drawn. */
 export const TUMBLE_VX = -40;
 export const TUMBLE_VY = -110;
 export const TUMBLE_SEC = 1.6;
 /** Small automatic hop enemies use to clear gaps. */
 export const ENEMY_HOP_VELOCITY = -230;
+/** Drifters' hover height (px from the ground to their center). */
+export const DRIFTER_HOVER = 45;
 /** Drifters bob this much (px) around `baseY` with this period. */
 export const DRIFTER_BOB = 10;
 export const DRIFTER_BOB_SEC = 1.4;

@@ -24,6 +24,50 @@ const POWER_JINGLE: Record<PowerUpId, readonly number[]> = {
  * flames, gates, rivals, stomp chains, cannons, power barrels, the beat-flip tick, fanfares) plus the soundtrack, on separate music / effects gains under one master.
  * No asset files.
  */
+/** Victory jingle voices as [MIDI note or rest, length in steps]; chords as [start step, notes]. */
+const VICTORY_MELODY = [
+  [67, 1],
+  [72, 1],
+  [76, 1],
+  [79, 1],
+  [84, 3],
+  [79, 1],
+  [81, 2],
+  [83, 2],
+  [84, 1],
+  [83, 1],
+  [81, 1],
+  [79, 1],
+  [77, 2],
+  [81, 2],
+  [79, 2],
+  [76, 1],
+  [79, 1],
+  [84, 6],
+] as const;
+const VICTORY_BASS = [
+  [null, 4],
+  [48, 2],
+  [55, 2],
+  [53, 2],
+  [55, 2],
+  [48, 2],
+  [52, 2],
+  [53, 2],
+  [53, 2],
+  [55, 2],
+  [55, 2],
+  [48, 6],
+] as const;
+const VICTORY_CHORDS = [
+  [4, [60, 64, 67]],
+  [8, [65, 69, 72]],
+  [12, [64, 67, 72]],
+  [16, [65, 69, 72]],
+  [20, [62, 67, 71]],
+  [24, [60, 64, 67, 72]],
+] as const;
+
 export class SoundEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -129,6 +173,29 @@ export class SoundEngine {
     notes.forEach((note, i) => {
       this.tone(note, note, step * 1.6, wave, volume, i * step);
     });
+  }
+
+  /** Fades the soundtrack out now (the app keeps it at 0 until the next ride starts). */
+  private stopMusic() {
+    if (this.ctx && this.master && this.track) this.music.play(this.ctx, this.master, this.track, 0);
+  }
+
+  /** A short original victory jingle (~3.3 s): a rising pickup, a bright fanfare line, bass and chord stabs. */
+  private victorySong() {
+    const step = 0.11;
+    const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
+    const line = (notes: readonly (readonly [number | null, number])[], wave: Wave, volume: number) => {
+      let at = 0;
+      for (const [midi, steps] of notes) {
+        if (midi !== null) this.tone(hz(midi), hz(midi), steps * step * 0.95, wave, volume, at * step);
+        at += steps;
+      }
+    };
+    line(VICTORY_MELODY, 'square', 0.12);
+    line(VICTORY_BASS, 'triangle', 0.16);
+    for (const [at, chord] of VICTORY_CHORDS)
+      for (const midi of chord)
+        this.tone(hz(midi), hz(midi), at === 24 ? 0.7 : 0.3, 'square', 0.04, at * step);
   }
 
   /** The lift hill's ratchet: a dry wooden click with a metal tick on top. */
@@ -376,11 +443,14 @@ export class SoundEngine {
           this.tone(300, 600, 0.15, 'triangle', 0.1);
           break;
         case 'finish': {
-          const cleared = e.result.kind === 'endless' || e.result.cleared;
-          if (cleared) {
-            this.arpeggio([523, 659, 784, 1047, 784, 1047, 1319], 0.09, 'square', 0.14);
-            this.arpeggio([262, 330, 392, 523], 0.16, 'triangle', 0.12);
-          } else this.arpeggio([392, 370, 349, 330], 0.14, 'triangle', 0.14);
+          if (e.result.kind === 'ride') {
+            this.stopMusic();
+            if (e.result.cleared) this.victorySong();
+            else this.arpeggio([392, 370, 349, 330], 0.14, 'triangle', 0.14);
+            break;
+          }
+          this.arpeggio([523, 659, 784, 1047, 784, 1047, 1319], 0.09, 'square', 0.14);
+          this.arpeggio([262, 330, 392, 523], 0.16, 'triangle', 0.12);
           break;
         }
         default:

@@ -170,6 +170,10 @@ export type ChunkOptions = {
   golden?: boolean;
   buddy?: boolean;
   intensity?: number;
+  /** `stomp_chain` only: 0-based critter platforms whose trailing gap is solid ground instead. */
+  bridged?: number[];
+  /** `cannon_vault` only: a ramp low in the chasm catches a fall and climbs back up to the far side. */
+  catchRamp?: boolean;
   /** A tutorial prompt at the chunk's start. */
   callout?: CalloutId;
 };
@@ -194,6 +198,8 @@ export type LevelSpec = {
   gimmick: GimmickId;
   /** Bonus power barrels, placed in order near the start of chunks 1, 3, 5… (see `buildLevelTrack`). */
   powerUps?: readonly PowerUpId[];
+  /** Extra power barrels on the floor at these distances (m from the start line; nudged forward off gaps). */
+  powersAt?: readonly { meters: number; power: PowerUpId }[];
   /** Cruising speed in px/s before lean, boosts and slopes. */
   baseSpeed: number;
   chunks: readonly ChunkSpec[];

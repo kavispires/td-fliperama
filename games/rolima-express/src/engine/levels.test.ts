@@ -66,7 +66,7 @@ describe('levels', () => {
       expect([...letters].sort()).toEqual([...LETTERS].sort());
       expect(count('golden')).toBe(1);
       expect(count('buddy')).toBe(2);
-      expect(count('power')).toBe(level.powerUps?.length ?? 0);
+      expect(count('power')).toBe((level.powerUps?.length ?? 0) + (level.powersAt?.length ?? 0));
       expect(new Set(track.pickups.map((p) => p.id)).size).toBe(track.pickups.length);
 
       expect(track.checkpointX).not.toBeNull();

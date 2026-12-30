@@ -8,9 +8,9 @@ import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/soundEngine';
 import type { TrackId } from './audio/soundtrack';
-import { friendIds, RIDERS } from './engine/characters';
+import { friendIds, RIDERS, SECRET_RIDER } from './engine/characters';
 import { LEVEL_IDS } from './engine/levels';
-import type { FriendId, GameConfig, GameEvent, GameResult, LevelId } from './engine/types';
+import type { FriendId, GameConfig, GameEvent, GameResult, LevelId, RiderId } from './engine/types';
 import { boxConfig, kaflaUnlocked, playablePair } from './engine/unlocks';
 import { TEXT } from './i18n/text';
 import { goldenCarUnlocked, isRideUnlocked, useSaveStore } from './state/useSaveStore';
@@ -35,6 +35,7 @@ import {
   NameSelect,
   PairSelect,
   ParkMap,
+  PauseWhere,
   RideResults,
   TitleScreen,
 } from './ui/Menus';
@@ -75,6 +76,9 @@ function Rolima() {
   const debug = useMemo(() => isDebugMode(), []);
   const [screen, setScreen] = useState<MenuScreen>('title');
   const [pairMode, setPairMode] = useState<'ride' | 'endless'>('ride');
+  /** The ride Pair Select starts (Rides go Park Map → Pair Select → ride), and who just joined the crew. */
+  const [pairRide, setPairRide] = useState<LevelId>(LEVEL_IDS[0]);
+  const [newcomers, setNewcomers] = useState<RiderId[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [finished, setFinished] = useState<{ result: GameResult; outcome: Outcome | null } | null>(null);
@@ -116,17 +120,19 @@ function Rolima() {
 
   const track: TrackId = controller ? controller.state.theme : 'title';
   const quiet = paused || down || finished !== null;
+  const rideOver = finished?.result.kind === 'ride';
   useEffect(() => {
     sound.muted = save.muted;
     sound.setEffectsVolume(save.muted ? 0 : save.effectsVolume / 100);
     const update = () => {
-      const level = !session ? 0.45 : quiet ? 0.22 : 0.6;
+      // A finished ride keeps the music off for the victory jingle and the results card.
+      const level = !session ? 0.45 : rideOver ? 0 : quiet ? 0.22 : 0.6;
       sound.setMusic(track, save.muted || document.hidden ? 0 : level * (save.musicVolume / 100));
     };
     update();
     document.addEventListener('visibilitychange', update);
     return () => document.removeEventListener('visibilitychange', update);
-  }, [sound, save.muted, save.effectsVolume, save.musicVolume, track, session, quiet]);
+  }, [sound, save.muted, save.effectsVolume, save.musicVolume, track, session, quiet, rideOver]);
 
   // M mutes on menus; during a ride the controller handles M (and the pad's View button).
   useEffect(() => {
@@ -241,6 +247,15 @@ function Rolima() {
     start();
   };
 
+  /** Rides pick the ride first, then the pair (the solo Tutorial skips the pair). */
+  const pickRide = (levelId: LevelId, joined: RiderId[] = []) => {
+    if (levelId === 'tutorial') return playRide(levelId);
+    setPairMode('ride');
+    setPairRide(levelId);
+    setNewcomers(joined);
+    setScreen('pair');
+  };
+
   const quit = (to: MenuScreen) => {
     commitStats();
     setSession(null);
@@ -344,8 +359,10 @@ function Rolima() {
           onPair={save.setSelectedPair}
           onEqualStats={save.setEqualStats}
           onGoldenCar={save.setGoldenCar}
-          onConfirm={() => (pairMode === 'endless' ? playEndless() : setScreen('map'))}
-          onBack={() => setScreen('title')}
+          levelId={pairMode === 'ride' ? pairRide : undefined}
+          newcomers={pairMode === 'ride' ? newcomers : []}
+          onConfirm={() => (pairMode === 'endless' ? playEndless() : playRide(pairRide))}
+          onBack={() => setScreen(pairMode === 'endless' ? 'title' : 'map')}
         />
       );
     }
@@ -356,8 +373,8 @@ function Rolima() {
       return (
         <ParkMap
           save={{ ...save, unlockAll }}
-          onPlay={playRide}
-          onBack={() => setScreen('pair')}
+          onPlay={(id) => pickRide(id)}
+          onBack={() => setScreen('title')}
           onUnlockAll={debug ? save.setUnlockAll : undefined}
         />
       );
@@ -368,10 +385,7 @@ function Rolima() {
           save={{ ...save, unlockAll }}
           player={player}
           onTutorial={() => playRide('tutorial')}
-          onRides={() => {
-            setPairMode('ride');
-            setScreen('pair');
-          }}
+          onRides={() => setScreen('map')}
           onEndless={() => {
             setPairMode('endless');
             setScreen('pair');
@@ -395,6 +409,11 @@ function Rolima() {
     nextId !== undefined &&
     isRideUnlocked({ rides: save.rides, unlockAll, tutorialDone: save.tutorialDone }, nextId);
   const result = finished?.result;
+  const rideOutcome = finished?.outcome?.kind === 'ride' ? finished.outcome : null;
+  /** Friends this ride brought in (not the Tutorial's first partner: there's no pair to choose yet). */
+  const joined: RiderId[] = [];
+  if (rideOutcome?.update.newFriend && levelId !== 'tutorial') joined.push(rideOutcome.update.newFriend);
+  if (rideOutcome?.secretUnlocked) joined.push(SECRET_RIDER);
 
   return (
     <main
@@ -433,6 +452,7 @@ function Rolima() {
           onSettings={() => setShowSettings(true)}
           onQuit={() => quit(session.config.mode === 'ride' ? 'map' : 'title')}
         >
+          <PauseWhere levelId={levelId ?? null} theme={controller.state.theme} />
           <ControlsCard />
         </PauseMenu>
       )}
@@ -449,7 +469,16 @@ function Rolima() {
           result={result}
           outcome={finished?.outcome?.kind === 'ride' ? finished.outcome : null}
           onRetry={() => relaunch(() => launch(session.config))}
-          onNext={nextId && nextOpen ? () => relaunch(() => playRide(nextId)) : null}
+          onNext={
+            nextId && nextOpen
+              ? joined.length > 0
+                ? () => {
+                    quit('pair');
+                    pickRide(nextId, joined);
+                  }
+                : () => relaunch(() => playRide(nextId))
+              : null
+          }
           onMap={() => quit('map')}
           onHome={() => quit('title')}
           playerId={save.playerId}

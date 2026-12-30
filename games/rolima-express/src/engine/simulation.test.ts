@@ -9,6 +9,7 @@ import {
   CHASE_START_SEC,
   COIN_LIFT,
   CRASH_SEC,
+  ENEMY_HALF_H,
   FIXED_DT,
   GRAVITY,
   JUMP_VELOCITY,
@@ -32,7 +33,7 @@ import {
   stepGame,
 } from './simulation';
 import { emptyStats, mergeStats, tallyEvent } from './stats';
-import { addPickup, createBuilder, flat, gap, type TrackBuilder } from './trackBuilder';
+import { addEnemy, addPickup, createBuilder, flat, gap, type TrackBuilder } from './trackBuilder';
 import type { FriendId, GameEvent, GameState, InputFrame, LevelId } from './types';
 
 const GROUND = 250;
@@ -94,6 +95,36 @@ function autopilotRun(levelId: LevelId, pair: [FriendId, FriendId] = ['alessia',
   }
   return { state, events, types: new Set(events.map((e) => e.type)) };
 }
+
+describe('spring cruisers', () => {
+  it('never bounce the car into a pit: the launch eases to land short of the gap', () => {
+    let lip = 0;
+    const state = sandbox((b) => {
+      const ex = b.x + 40;
+      flat(b, 140);
+      addEnemy(b, 'spring_cruiser', ex);
+      lip = b.x;
+      gap(b, 110);
+    });
+    const spring = state.track.enemies[0];
+    spring.activated = true;
+    spring.speedFactor = 0;
+    Object.assign(state.car, {
+      x: spring.x,
+      y: spring.y - ENEMY_HALF_H - CAR_HALF_H - 2,
+      vy: 120,
+      surface: 'air',
+    });
+    const events: GameEvent[] = [];
+    for (let f = 0; f < 240 && !events.some((e) => e.type === 'land' || e.type === 'fail'); f++) {
+      stepGame(state, IDLE_INPUT);
+      events.push(...drainEvents(state));
+    }
+    expect(events.some((e) => e.type === 'stomp' && e.enemy === 'spring_cruiser')).toBe(true);
+    expect(events.some((e) => e.type === 'fail')).toBe(false);
+    expect(state.car.x).toBeLessThan(lip);
+  });
+});
 
 describe('lift hill', () => {
   it('clacks up the lift, then rides', () => {

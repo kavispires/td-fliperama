@@ -34,6 +34,8 @@ const en = {
   pair: {
     heading: 'Pick your pair',
     endlessHeading: 'Endless Coaster: pick your pair',
+    rideHeading: (ride: string) => `${ride}: pick your pair`,
+    newcomerText: 'Keep your pair, or pick a new one for this ride.',
     front: 'Driver (front)',
     back: 'Co-pilot (back)',
     frontHint: 'Only the driver’s perks are active. Swap mid-ride to switch seats.',
@@ -330,6 +332,8 @@ const pt: Localized<typeof en>['pt'] = {
   pair: {
     heading: 'Escolha a dupla',
     endlessHeading: 'Montanha Sem Fim: escolha a dupla',
+    rideHeading: (ride) => `${ride}: escolha a dupla`,
+    newcomerText: 'Mantenha a dupla ou escolha outra para este brinquedo.',
     front: 'Piloto (frente)',
     back: 'Copiloto (trás)',
     frontHint: 'Só a habilidade do piloto vale. Troque de lugar durante o passeio.',

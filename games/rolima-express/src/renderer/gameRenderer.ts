@@ -1352,11 +1352,11 @@ export class RolimaRenderer {
     const r = BARREL_RADIUS;
     ctx.save();
     ctx.translate(x, y);
+    ctx.rotate(spin);
     if (cell && drawObjectCell(ctx, cell)) {
       ctx.restore();
       return;
     }
-    ctx.rotate(spin);
     drawRoundBarrelArt(ctx, body);
     ctx.restore();
     circle(ctx, x - r * 0.35, y - r * 0.4, r * 0.22, alpha('#ffffff', 0.25));

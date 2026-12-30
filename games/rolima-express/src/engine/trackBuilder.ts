@@ -9,6 +9,7 @@ import {
   CAR_HALF_H,
   CEILING_CLEARANCE,
   COIN_LIFT,
+  DRIFTER_HOVER,
   ENEMY_HALF_H,
   ENEMY_SPEED_FACTORS,
   FIXED_DT,
@@ -21,6 +22,7 @@ import {
   LIFT_SPEED,
   MAX_FALL_SPEED,
   MYSTERY_BOX_HALF,
+  PX_PER_METER,
   TOSS_SEC,
   TRACK_MAX_Y,
   TRACK_MIN_Y,
@@ -59,6 +61,8 @@ import type {
 
 /** Below the lowest ground a car is lost. */
 export const DEATH_Y = TRACK_MAX_Y + 90;
+/** How far below the track a cannon chasm's catch ramp starts (well above `DEATH_Y`). */
+const CATCH_RAMP_DEPTH = 56;
 
 /** Chunk text for `ch(kind, opts)` in level recipes. */
 export function ch(kind: ChunkKind, opts: ChunkOptions = {}): ChunkSpec {
@@ -423,13 +427,12 @@ function addGate(b: TrackBuilder, x: number, open = false): number {
 
 /**
  * A parked enemy at `x`. Ground enemies sit on the main line (or on `railY` for the Twin Rails top lane);
- * drifters hover `UPPER_CLEARANCE` above the ground, high enough for the car to ride under.
+ * drifters hover `DRIFTER_HOVER` above the ground, high enough for the car to ride under.
  */
 export function addEnemy(b: TrackBuilder, kind: EnemyKind, x: number, onRailY?: number): number {
   const gy = groundYAt(b.track, x) ?? b.y;
   const lane = onRailY !== undefined ? 'upper' : 'ground';
-  const y =
-    kind === 'drifter' ? gy - UPPER_CLEARANCE - 10 : (onRailY !== undefined ? onRailY : gy) - ENEMY_HALF_H;
+  const y = kind === 'drifter' ? gy - DRIFTER_HOVER : (onRailY !== undefined ? onRailY : gy) - ENEMY_HALF_H;
   const id = nextId(b);
   b.track.enemies.push({
     id,
@@ -854,12 +857,18 @@ function stompChain(b: TrackBuilder, o: ChunkOptions, i: number): void {
     coinRow(b, xs + 20, xs + 60, 2);
     // A high coin trail only a spring bounce reaches.
     for (let c = 0; c < 3; c++) addPickup(b, { kind: 'coin', x: xs + 110 + c * 22, y: b.y - 92 - c * 4 });
-    const lip = hop(b, 58 + 8 * i + (k % 2) * 8, 0, 4);
+    const width = 58 + 8 * i + (k % 2) * 8;
+    const lip = { x: b.x, y: b.y };
+    if (o.bridged?.includes(k)) {
+      flat(b, width);
+      coinArc(b, lip.x, lip.y, 4, b.speed);
+    } else hop(b, width, 0, 4);
     if (k === 1) letterSpot = arcApex(lip.x, lip.y, b.speed);
   }
   if (i >= 2) addEnemy(b, 'spiky', b.x + 60);
   placeLetter(b, o, letterSpot);
-  chunkEnd(b, o, 140, 4);
+  // The spiky walks toward the next chunk's first gap: leave room to hop it and still react before the lip.
+  chunkEnd(b, o, i >= 2 ? 240 : 140, 4);
 }
 
 /**
@@ -885,6 +894,7 @@ function cannonVault(b: TrackBuilder, o: ChunkOptions, i: number): void {
   const power = cannonPowerFor(width + 60, minAngle);
   addCannon(b, { x: cx, y: cy, mode: rotate ? 'rotate' : 'auto', angle, sweep, period: 1.8, power });
   gap(b, width, 0);
+  if (o.catchRamp) addRail(b, 'upper', lipX + 8, lipX + width, gy + CATCH_RAMP_DEPTH, gy);
   const longest = Math.max(cannonRange(power, angle), cannonRange(power, angle - sweep));
   const path = cannonPath(power, angle);
   const ring = path.filter((_, k) => k % 4 === 2).slice(0, 7);
@@ -893,7 +903,8 @@ function cannonVault(b: TrackBuilder, o: ChunkOptions, i: number): void {
     else addPickup(b, { kind: 'coin', x: cx + p.x, y: cy + p.y });
   }
   const land = b.x;
-  flat(b, Math.max(160, cx + longest - land + 90));
+  // A golden branch follows: give even the longest throw a run-up to the secret rail.
+  flat(b, Math.max(160, cx + longest - land + 90) + (o.golden ? 120 : 0));
   coinRow(b, land + 20, land + 120, 4);
   chunkEnd(b, o, 100, 3);
 }
@@ -1538,6 +1549,8 @@ export function buildLevelTrack(level: LevelSpec, box?: BoxOption): Track {
     appendChunk(b, spec);
     if (index % 2 === 1 && powers.length > 0) addPowerBarrel(b, start + 24, powers.shift() as PowerUpId);
   }
+  for (const { meters, power } of level.powersAt ?? [])
+    addPowerBarrel(b, b.track.startX + meters * PX_PER_METER, power);
   const fx = b.x;
   flat(b, 140);
   b.track.finishX = fx + 70;
