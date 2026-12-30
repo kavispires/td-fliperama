@@ -8,7 +8,7 @@ import {
   NITRO_MULT,
   POWER_SEC,
   SLOW_MO_MULT,
-  STOMP_COMBO_COINS,
+  STOMP_COINS,
   TURBO_BURST_SEC,
   UPPER_CLEARANCE,
 } from './constants';
@@ -88,7 +88,7 @@ describe('enemies', () => {
     expect(enemy.x).toBeGreaterThan(enemy.baseX);
   });
 
-  it('stomps chain a combo (2 → 3 → 5 → 8 coins) that resets on touching a rail', () => {
+  it('stomps chain a combo (1 coin each) that resets on touching a rail', () => {
     const state = sandbox((b) => {
       for (let k = 0; k < 4; k++) addEnemy(b, 'cruiser', 200 + k * 60);
     });
@@ -102,7 +102,7 @@ describe('enemies', () => {
       expect(enemy.defeated).toBe(true);
       expect(enemy.tumble).not.toBeNull();
     }
-    expect(coins).toEqual([...STOMP_COMBO_COINS]);
+    expect(coins).toEqual([STOMP_COINS, STOMP_COINS, STOMP_COINS, STOMP_COINS]);
     expect(state.car.stompCombo).toBe(4);
     run(state, 120);
     expect(state.car.surface).toBe('ground');

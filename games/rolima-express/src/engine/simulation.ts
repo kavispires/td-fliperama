@@ -39,7 +39,6 @@ import {
   ENDLESS_SPEED_MAX_MULT,
   ENDLESS_SPEED_PER_KM,
   ENDLESS_SPEED_START,
-  ENEMY_COINS,
   ENEMY_HALF_H,
   ENEMY_HALF_W,
   ENEMY_WAKE_MARGIN,
@@ -102,7 +101,7 @@ import {
   SPEED_ACCEL,
   SPRING_BOUNCE_PEAK,
   STOMP_BURST_MULT,
-  STOMP_COMBO_COINS,
+  STOMP_COINS,
   STOMP_MIN_VY,
   SWAP_COOLDOWN_SEC,
   TOSS_MAX,
@@ -1522,13 +1521,12 @@ function comboBounce(
   state: GameState,
   perks: RolePerks,
   input: InputFrame,
-  baseCoins: number,
   peak: number,
 ): { combo: number; coins: number; high: boolean } {
   const car = state.car;
   const combo = car.stompCombo;
   car.stompCombo++;
-  const coins = Math.max(baseCoins, STOMP_COMBO_COINS[Math.min(combo, STOMP_COMBO_COINS.length - 1)]);
+  const coins = STOMP_COINS;
   const high = input.jump;
   car.vy = bounceVelocity(perks, peak * (high ? HIGH_BOUNCE_MULT : LOW_BOUNCE_MULT));
   car.jumpRising = false;
@@ -1542,7 +1540,7 @@ function stompEnemy(state: GameState, perks: RolePerks, input: InputFrame, e: En
   const car = state.car;
   car.y = Math.min(car.y, e.y - ENEMY_HALF_H - CAR_HALF_H + 2);
   const peak = e.kind === 'spring_cruiser' ? SPRING_BOUNCE_PEAK : 1;
-  const { combo, coins, high } = comboBounce(state, perks, input, ENEMY_COINS[e.kind], peak);
+  const { combo, coins, high } = comboBounce(state, perks, input, peak);
   defeatEnemy(e);
   emit(state, {
     type: 'stomp',
@@ -1621,7 +1619,7 @@ function touchCrates(state: GameState, perks: RolePerks, input: InputFrame, prev
     crate.done = true;
     emit(state, { type: 'crateSmash', crateId: crate.id, x: crate.x, y: crate.y });
     if (car.surface === 'air' && car.vy >= STOMP_MIN_VY && prevBottom <= crate.y + 2) {
-      const { combo, coins, high } = comboBounce(state, perks, input, 0, 1);
+      const { combo, coins, high } = comboBounce(state, perks, input, 1);
       emit(state, {
         type: 'stomp',
         target: 'crate',

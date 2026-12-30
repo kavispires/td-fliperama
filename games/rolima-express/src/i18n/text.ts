@@ -208,7 +208,7 @@ const en = {
     gimmicks: 'Ride tricks',
     enemies: 'Critters',
     enemiesText:
-      'Critters sleep until you get close, then roll along the rail. Land on a round top to stomp it, and chain stomps in one jump for more coins.',
+      'Critters sleep until you get close, then roll along the rail. Land on a round top to stomp it for a coin, and chain stomps in one jump to keep bouncing.',
     enemyList: {
       cruiser: 'Cruiser: a slow cart. Stomp it.',
       spring_cruiser: 'Spring Cruiser: stomp it for an extra-high bounce.',
@@ -444,7 +444,7 @@ const pt: Localized<typeof en>['pt'] = {
     gimmicks: 'Truques dos brinquedos',
     enemies: 'Bichinhos',
     enemiesText:
-      'Os bichinhos dormem até você chegar perto e aí saem rodando pelo trilho. Caia no topo redondo para pisar neles e emende pisões num pulo só para ganhar mais moedas.',
+      'Os bichinhos dormem até você chegar perto e aí saem rodando pelo trilho. Caia no topo redondo para pisar neles e ganhar uma moeda, e emende pisões num pulo só para continuar quicando.',
     enemyList: {
       cruiser: 'Carrinho: devagar e sempre. Pise nele.',
       spring_cruiser: 'Carrinho-mola: pise para dar um quique bem alto.',

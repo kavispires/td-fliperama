@@ -171,10 +171,8 @@ export const ENEMY_SPEED_FACTORS = {
   tosser: 0.6,
   spiky: 0.4,
 } as const;
-/** Coins a stomp pops by kind (spiky can't be stomped). */
-export const ENEMY_COINS = { cruiser: 2, spring_cruiser: 3, drifter: 2, tosser: 5, spiky: 0 } as const;
-/** Escalating coins per mid-air stomp in a chain (2 → 3 → 5 → 8, then stays at 8). */
-export const STOMP_COMBO_COINS = [2, 3, 5, 8] as const;
+/** Coins every stomp pops (enemy or crate, at any point in a chain). */
+export const STOMP_COINS = 1;
 /** Enemy body half-size (a 26×20 box). */
 export const ENEMY_HALF_W = 13;
 export const ENEMY_HALF_H = 10;

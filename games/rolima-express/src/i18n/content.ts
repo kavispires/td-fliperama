@@ -114,7 +114,7 @@ const GIMMICK_TEXT: Record<Language, Record<GimmickId, { name: string; summary: 
     },
     traffic: {
       name: 'Critter Traffic',
-      summary: 'Rails packed with critters. Chain stomps in one jump for bigger coin combos.',
+      summary: 'Rails packed with critters. Chain stomps in one jump to bounce across them.',
     },
     updrafts: { name: 'Updrafts', summary: 'Hold Jump inside a gust to glide and rise. Let go to dive.' },
     snowball: {
@@ -191,7 +191,7 @@ const GIMMICK_TEXT: Record<Language, Record<GimmickId, { name: string; summary: 
     },
     traffic: {
       name: 'Trânsito',
-      summary: 'Trilhos lotados de bichinhos. Pise em vários num pulo só para combos de moedas.',
+      summary: 'Trilhos lotados de bichinhos. Pise em vários num pulo só para quicar por cima deles.',
     },
     updrafts: {
       name: 'Correntes de Ar',
