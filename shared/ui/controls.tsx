@@ -195,7 +195,8 @@ export function ControlsTable({
   rows,
 }: {
   headings: { action: string; scheme: Record<ControlScheme, string> };
-  move: { label: string; touch: string };
+  /** The standard movement row; leave out when a game binds its own directions as rows. */
+  move?: { label: string; touch: string };
   rows: readonly ControlRow[];
 }) {
   const scheme = useControls();
@@ -208,12 +209,14 @@ export function ControlsTable({
         </tr>
       </thead>
       <tbody>
-        <tr className="border-t border-white/10">
-          <td className="py-1 pr-2 text-white/70">{move.label}</td>
-          <td className="py-1">
-            <MoveBindings scheme={scheme} touchLabel={move.touch} />
-          </td>
-        </tr>
+        {move && (
+          <tr className="border-t border-white/10">
+            <td className="py-1 pr-2 text-white/70">{move.label}</td>
+            <td className="py-1">
+              <MoveBindings scheme={scheme} touchLabel={move.touch} />
+            </td>
+          </tr>
+        )}
         {rows
           .filter((row) => row.binding[scheme].length > 0)
           .map((row) => (
@@ -235,20 +238,23 @@ export function ControlsLine({
   rows,
   className,
 }: {
-  move: { label: string; touch: string };
+  /** The standard movement item; leave out when a game binds its own directions as rows. */
+  move?: { label: string; touch: string };
   rows: readonly ControlRow[];
   className?: string;
 }) {
   const scheme = useControls();
   const items: ReactNode[] = [
-    <span key="move" className="inline-flex items-center gap-1">
-      {scheme === 'keyboard' ? (
-        <Keys keys={['↑', '←', '↓', '→']} />
-      ) : (
-        <MoveBindings scheme={scheme} touchLabel={move.touch} />
-      )}
-      {move.label}
-    </span>,
+    move && (
+      <span key="move" className="inline-flex items-center gap-1">
+        {scheme === 'keyboard' ? (
+          <Keys keys={['↑', '←', '↓', '→']} />
+        ) : (
+          <MoveBindings scheme={scheme} touchLabel={move.touch} />
+        )}
+        {move.label}
+      </span>
+    ),
     ...rows
       .filter((row) => row.binding[scheme].length > 0)
       .map((row) => (

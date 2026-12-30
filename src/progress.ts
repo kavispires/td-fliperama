@@ -5,6 +5,7 @@ import { campaignProgress as girlsPop } from '../games/girls-pop/src/progress';
 import { campaignProgress as josistas } from '../games/josistas/src/progress';
 import { campaignProgress as kabum } from '../games/kabum/src/progress';
 import { campaignProgress as metralhadores } from '../games/metralhadores/src/progress';
+import { campaignProgress as rolimaExpress } from '../games/rolima-express/src/progress';
 import { campaignProgress as tdFight } from '../games/td-fight/src/progress';
 import { campaignProgress as tdKart } from '../games/td-kart/src/progress';
 
@@ -24,6 +25,7 @@ export const PROGRESS_SOURCES: Readonly<Record<string, ProgressSource>> = {
   'boss-battles': { key: 'boss-battles:v1', campaignProgress: bossBattles },
   metralhadores: { key: 'metralhadores:v1', campaignProgress: metralhadores },
   'flaviane-mugs': { key: 'flaviane-mugs:v1', campaignProgress: flavianeMugs },
+  'rolima-express': { key: 'rolima-express:v1', campaignProgress: rolimaExpress },
 };
 
 /** A game's progress from its save, or null when it has none yet (or reports none). */

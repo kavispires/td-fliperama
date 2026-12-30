@@ -139,6 +139,21 @@ export const games: GameEntry[] = [
     accent: '#facc15',
     hidden: true,
   },
+  {
+    id: 'rolima-express',
+    title: 'Rolimã Express',
+    inspiredBy: 'Donkey Kong Country 2 & 3',
+    tagline: {
+      en: 'Ride a rattling two-seat coaster through twelve unhinged park rides: jump gaps, flip onto ceiling rails, out-race rivals and swap seats mid-air.',
+      pt: 'Pilote um carrinho de dois lugares por doze atrações malucas do parque: pule buracos, grude nos trilhos do teto, vença rivais e troque de lugar no meio do salto.',
+    },
+    tags: {
+      en: ['Runner', 'Platformer', 'Endless mode'],
+      pt: ['Corrida', 'Plataforma', 'Modo infinito'],
+    },
+    accent: '#facc15',
+    hidden: true,
+  },
 ];
 
 export function gameUrl(id: string, base: string = import.meta.env.BASE_URL): string {

@@ -13,6 +13,9 @@ import { campaignProgress as kabum } from '../games/kabum/src/progress';
 import { STORAGE_KEY as KABUM_KEY } from '../games/kabum/src/state/useSaveStore';
 import { campaignProgress as metralhadores } from '../games/metralhadores/src/progress';
 import { STORAGE_KEY as METRALHADORES_KEY } from '../games/metralhadores/src/state/useSaveStore';
+import { LEVEL_IDS as ROLIMA_RIDE_IDS } from '../games/rolima-express/src/engine/levels';
+import { PROGRESS_RIDE_IDS, campaignProgress as rolimaExpress } from '../games/rolima-express/src/progress';
+import { STORAGE_KEY as ROLIMA_KEY } from '../games/rolima-express/src/state/useSaveStore';
 import { rosterFighterIds } from '../games/td-fight/src/engine/fighters';
 import { campaignProgress as tdFight } from '../games/td-fight/src/progress';
 import { STORAGE_KEY as TD_FIGHT_KEY } from '../games/td-fight/src/state/useSaveStore';
@@ -42,6 +45,7 @@ describe('hub progress sources', () => {
       'boss-battles': BOSS_BATTLES_KEY,
       metralhadores: METRALHADORES_KEY,
       'flaviane-mugs': FLAVIANE_MUGS_KEY,
+      'rolima-express': ROLIMA_KEY,
     });
   });
 
@@ -113,5 +117,18 @@ describe('campaignProgress', () => {
     expect(fraction(flavianeMugs({ clearedCities: [0, 1, 1, 42, -1] }))).toBeCloseTo(2 / 12);
     expect(flavianeMugs({ clearedCities: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] })?.complete).toBe(false);
     expect(flavianeMugs({ clearedCities: [11] })?.complete).toBe(true);
+  });
+
+  it('Rolimã Express counts the twelve rides cleared, and its ride list matches the levels', () => {
+    expect(PROGRESS_RIDE_IDS).toEqual(ROLIMA_RIDE_IDS);
+    const rides = {
+      timber_drop: { cleared: true },
+      gate_crasher: { cleared: false, coins: true },
+      bogus: { cleared: true },
+    };
+    expect(fraction(rolimaExpress({ rides }))).toBeCloseTo(1 / 12);
+    expect(rolimaExpress({ rides: { gate_crasher: { cleared: false } } })).toBeNull();
+    const all = Object.fromEntries(PROGRESS_RIDE_IDS.map((id) => [id, { cleared: true }]));
+    expect(rolimaExpress({ rides: all })?.complete).toBe(true);
   });
 });
