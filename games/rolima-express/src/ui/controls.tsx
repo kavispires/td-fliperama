@@ -7,10 +7,10 @@ export type ControlAction = 'lean' | 'jump' | 'drop' | 'swap' | 'pause' | 'mute'
 /** One binding per action (spec §7), shown by the shared controls components. */
 export function controlBindings(touch: (typeof TEXT)['en']['touch']): Record<ControlAction, Binding> {
   return {
-    lean: { keyboard: ['←', '→', 'A', 'D'], xbox: ['LS', 'D-pad'], touch: [] },
+    lean: { keyboard: ['←', '→', 'A', 'D'], xbox: ['LS', 'D-pad'], touch: ['◀', '▶'] },
     jump: { keyboard: ['Space', 'W', '↑'], xbox: ['A'], touch: [touch.hold] },
-    drop: { keyboard: ['S', '↓'], xbox: ['B', 'D-pad'], touch: [touch.drop] },
-    swap: { keyboard: ['Shift', 'C', 'E'], xbox: ['X'], touch: [touch.swap] },
+    drop: { keyboard: ['S', '↓'], xbox: ['B', 'D-pad'], touch: ['▼'] },
+    swap: { keyboard: ['Shift', 'C', 'E'], xbox: ['X'], touch: ['▲'] },
     pause: { keyboard: ['Esc', 'P'], xbox: ['Menu'], touch: ['❚❚'] },
     mute: { keyboard: ['M'], xbox: ['View'], touch: ['🔊'] },
     back: { keyboard: [], xbox: ['B'], touch: [] },

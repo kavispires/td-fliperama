@@ -1,6 +1,6 @@
 import { useTranslation } from '@shared/i18n';
 import clsx from 'clsx';
-import { ArrowDownToLine, Repeat } from 'lucide-react';
+import { ArrowDownToLine, ChevronLeft, ChevronsRight, Repeat } from 'lucide-react';
 import { type PointerEvent, type ReactNode, useRef } from 'react';
 import { TEXT } from '../i18n/text';
 import type { Control, GameController } from './gameController';
@@ -51,8 +51,9 @@ function PadButton({
 }
 
 /**
- * Spec §7 phone layout: hold anywhere on the screen to jump (longer hold, higher jump), with compact Drop and
- * Swap buttons bottom-left. Pause and mute live in the HUD's top-right corner, above this layer.
+ * Spec §7 phone layout: a D-pad bottom-left (◀ brake, ▶ boost, ▼ drop, ▲ swap) for the left thumb, and hold
+ * anywhere else to jump (longer hold, higher jump) with the right. Each button holds its own touch, so the pad and
+ * the jump work together. Pause and mute live in the HUD's top-right corner, above this layer.
  */
 export function TouchControls({
   controller,
@@ -61,7 +62,7 @@ export function TouchControls({
 }: {
   controller: GameController;
   onPress: () => void;
-  /** Show Swap (only while both seats are filled). */
+  /** Swap works only while both seats are filled; otherwise ▲ shows dimmed. */
   swap: boolean;
 }) {
   const t = useTranslation(TEXT).touch;
@@ -77,6 +78,7 @@ export function TouchControls({
     pointers.current.delete(event.pointerId);
     if (pointers.current.size === 0) controller.setTouch('jump', false);
   };
+  const pad = 'size-16 text-[10px]';
   return (
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: a full-screen hold surface, not a focusable button */}
@@ -91,29 +93,70 @@ export function TouchControls({
         onContextMenu={(event) => event.preventDefault()}
         className="fixed inset-0 z-[5] touch-none select-none"
       />
-      <div className="pointer-events-auto fixed touch-px touch-inset-bottom touch-inset-left z-20 flex items-end gap-2 opacity-85">
-        <PadButton
-          control="drop"
-          controller={controller}
-          label={t.drop}
-          onPress={onPress}
-          className="size-16 border-sky-300/60 bg-sky-500/30 active:bg-sky-500/60"
-        >
-          <ArrowDownToLine className="size-6" aria-hidden="true" />
-          {t.drop}
-        </PadButton>
-        {swap && (
+      <div className="pointer-events-auto fixed touch-px touch-inset-bottom touch-inset-left z-20 grid grid-cols-3 grid-rows-3 gap-1 opacity-85">
+        {swap ? (
           <PadButton
             control="swap"
             controller={controller}
             label={t.swap}
             onPress={onPress}
-            className="size-14 border-amber-300/60 bg-amber-500/30 active:bg-amber-500/60"
+            className={clsx(pad, 'col-start-2 border-amber-300/60 bg-amber-500/30 active:bg-amber-500/60')}
           >
             <Repeat className="size-5" aria-hidden="true" />
             {t.swap}
           </PadButton>
+        ) : (
+          <div
+            aria-hidden="true"
+            className={clsx(
+              pad,
+              'col-start-2 flex flex-col items-center justify-center gap-0.5 border border-white/10 bg-black/20 font-display font-black tracking-wider text-white/30 uppercase',
+            )}
+          >
+            <Repeat className="size-5" />
+            {t.swap}
+          </div>
         )}
+        <PadButton
+          control="left"
+          controller={controller}
+          label={t.brake}
+          onPress={onPress}
+          className={clsx(
+            pad,
+            'col-start-1 row-start-2 border-rose-300/60 bg-rose-500/30 active:bg-rose-500/60',
+          )}
+        >
+          <ChevronLeft className="size-6" aria-hidden="true" />
+          {t.brake}
+        </PadButton>
+        <PadButton
+          control="right"
+          controller={controller}
+          label={t.boost}
+          onPress={onPress}
+          className={clsx(
+            pad,
+            'col-start-3 row-start-2 border-emerald-300/60 bg-emerald-500/30 active:bg-emerald-500/60',
+          )}
+        >
+          <ChevronsRight className="size-6" aria-hidden="true" />
+          {t.boost}
+        </PadButton>
+        {/* ▼ moves down a track: off an upper rail onto the one below, or off a ceiling rail. */}
+        <PadButton
+          control="drop"
+          controller={controller}
+          label={t.drop}
+          onPress={onPress}
+          className={clsx(
+            pad,
+            'col-start-2 row-start-3 border-sky-300/60 bg-sky-500/30 active:bg-sky-500/60',
+          )}
+        >
+          <ArrowDownToLine className="size-5" aria-hidden="true" />
+          {t.drop}
+        </PadButton>
       </div>
       <p className="pointer-events-none fixed touch-px touch-inset-bottom touch-inset-right z-[6] rounded-full bg-black/40 px-3 py-1 font-display text-xs text-white/75">
         {t.jump}

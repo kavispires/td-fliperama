@@ -90,7 +90,7 @@ export function TutorialPromptBanner({
   // Leaning forward is the "right" half of the lean binding.
   const binding =
     action === 'lean'
-      ? { ...bindings.lean, keyboard: ['→'], xbox: ['LS'] }
+      ? { ...bindings.lean, keyboard: ['→'], xbox: ['LS'], touch: ['▶'] }
       : action
         ? bindings[action]
         : null;
