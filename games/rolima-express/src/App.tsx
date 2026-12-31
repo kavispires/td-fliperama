@@ -7,7 +7,7 @@ import { PauseMenu, SettingsModal } from '@shared/ui/kit';
 import { useGamepadMenu } from '@shared/useGamepadMenu';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/soundEngine';
-import type { TrackId } from './audio/soundtrack';
+import { type TrackId, trackFor } from './audio/soundtrack';
 import { friendIds, RIDERS, SECRET_RIDER } from './engine/characters';
 import { LEVEL_IDS } from './engine/levels';
 import type { FriendId, GameConfig, GameEvent, GameResult, LevelId, RiderId } from './engine/types';
@@ -118,7 +118,7 @@ function Rolima() {
   const down = hud?.phase === 'down' && finished === null;
   useGamepadMenu(!session || showSettings || paused || down || finished !== null);
 
-  const track: TrackId = controller ? controller.state.theme : 'title';
+  const track: TrackId = controller ? trackFor(controller.state) : 'title';
   const quiet = paused || down || finished !== null;
   const rideOver = finished?.result.kind === 'ride';
   useEffect(() => {

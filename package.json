@@ -1,7 +1,7 @@
 {
   "name": "td-fliperama",
   "private": true,
-  "version": "2.4.1",
+  "version": "2.4.2",
   "description": "Solo remakes of arcade and action games, built with Copilot just for fun.",
   "type": "module",
   "packageManager": "yarn@4.18.0",
@@ -37,6 +37,7 @@
     "templates:metralhadores": "tsx games/metralhadores/scripts/generate-templates.ts",
     "templates:flaviane-mugs": "tsx games/flaviane-mugs/scripts/generate-templates.ts",
     "templates:rolima-express": "tsx games/rolima-express/scripts/generate-templates.ts",
+    "bench:rolima-express": "tsx games/rolima-express/scripts/benchmark.ts",
     "midi:metralhadores": "tsx games/metralhadores/scripts/export-midi.ts",
     "midi:rolima-express": "tsx games/rolima-express/scripts/export-midi.ts",
     "bench:metralhadores": "tsx games/metralhadores/scripts/benchmark.ts"

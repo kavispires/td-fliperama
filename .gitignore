@@ -9,3 +9,4 @@ dist
 coverage
 .yarn/*
 !.yarn/releases
+games/rolima-express/docs/benchmark-results.json

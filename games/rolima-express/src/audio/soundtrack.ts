@@ -1,13 +1,14 @@
-import { loopScore, type Note, type Theme } from '@shared/music/score';
-import type { ThemeId } from '../engine/types';
+import { DRUM, LOOP_BEATS, loopScore, type Note, type Theme } from '@shared/music/score';
+import { BEAT_SEC, BEATS_PER_BAR } from '../engine/constants';
+import type { GameState, ThemeId } from '../engine/types';
 
-/** The title theme and one song per park. */
-export type TrackId = 'title' | ThemeId;
+/** The title theme, one song per park, and Disco Flip's beat-locked song. */
+export type TrackId = 'title' | ThemeId | 'disco';
 
 /**
  * Original 16-bit coaster loops: a brassy fairground title march, a sunny boardwalk shuffle, a creaky spooky
  * midway waltz-feel, a bouncy jungle marimba, a twangy canyon
- * gallop, a twinkly alpine sprint, a heavy Magma Foundry stomp and a driving neon-park synth run. Melody offsets are semitones
+ * gallop, a twinkly alpine sprint, a heavy Magma Foundry stomp, a driving neon-park synth run and Disco Flip's beat-locked disco. Melody offsets are semitones
  * from `root`; `null` holds the previous note (or rests on a downbeat). None of these quote an existing song.
  */
 export const THEMES: Record<TrackId, Theme & { major: boolean }> = {
@@ -94,10 +95,67 @@ export const THEMES: Record<TrackId, Theme & { major: boolean }> = {
     question: [0, null, 0, 3, 1, null, 0, 6],
     answer: [5, 3, 1, 0, 1, null, -1, 0],
   },
+  disco: {
+    // Disco Flip: four-on-the-floor at the beat-flip clock's tempo; each bar is one rail colour.
+    bpm: 60 / BEAT_SEC,
+    root: 57,
+    wave: 'square',
+    program: 81,
+    major: false,
+    chords: [0, 5, 8, 7],
+    question: [0, 7, 12, 10, 12, null, 15, 12],
+    answer: [10, null, 7, 5, 7, null, 3, null],
+  },
 };
 
 export const TRACK_IDS = Object.keys(THEMES) as TrackId[];
 
 export function scoreFor(id: TrackId): Note[] {
-  return loopScore(THEMES[id], THEMES[id].major);
+  return id === 'disco' ? discoScore() : loopScore(THEMES[id], THEMES[id].major);
+}
+
+/** The song for a run: Disco Flip's rides lock to the beat-flip clock, everything else plays its park's song. */
+export function trackFor(state: GameState): TrackId {
+  return state.gimmick === 'beat_flip' ? 'disco' : state.theme;
+}
+
+/**
+ * Disco Flip's song, built so the ear can time the swaps. Beat 0 of the loop is beat 0 of the beat-flip clock
+ * (the engine keeps them locked), and every bar is one rail colour:
+ * - the shared melody and arps, with disco drums and an octave-bouncing bass;
+ * - a chord stab and a crash on every downbeat, the moment the colours swap;
+ * - a rising four-note riser on beat 4, the warning beat when the rails flash.
+ */
+function discoScore(): Note[] {
+  const theme = THEMES.disco;
+  // Its own drums and bass; beat 4 clears the arps for the riser.
+  const notes = loopScore(theme, theme.major).filter(
+    (n) => n.voice !== 'drums' && n.voice !== 'bass' && !(n.voice === 'arp' && n.beat % BEATS_PER_BAR >= 3),
+  );
+  const add = (beat: number, duration: number, pitch: number, voice: Note['voice'], velocity: number) =>
+    notes.push({ beat, duration, pitch, voice, velocity });
+  const bars = LOOP_BEATS / BEATS_PER_BAR;
+  for (let bar = 0; bar < bars; bar++) {
+    const start = bar * BEATS_PER_BAR;
+    const section = Math.floor(bar / 4);
+    const key = theme.root + (section === 3 ? 2 : 0);
+    const chord = key + theme.chords[bar % 4];
+    // The swap: a stab of the new bar's chord and a crash.
+    for (const tone of [0, 3, 7, 12]) add(start, 0.3, chord + tone, 'harmony', 96);
+    add(start, 1.2, DRUM.crash, 'drums', section === 0 ? 64 : 80);
+    for (let beat = 0; beat < BEATS_PER_BAR; beat++) {
+      add(start + beat, 0.12, DRUM.kick, 'drums', 108);
+      add(start + beat + 0.5, 0.3, DRUM.openHat, 'drums', 46);
+      if (beat % 2 === 1) add(start + beat, 0.12, DRUM.snare, 'drums', 90);
+      if (section > 0) add(start + beat + 0.25, 0.06, DRUM.hat, 'drums', 30);
+      add(start + beat, 0.2, chord - 24, 'bass', 96);
+      add(start + beat + 0.5, 0.2, chord - 12, 'bass', 80);
+    }
+    // The warning beat: a riser up the new chord, getting louder into the swap.
+    const nextBar = (bar + 1) % bars;
+    const next = theme.root + (Math.floor(nextBar / 4) === 3 ? 2 : 0) + theme.chords[nextBar % 4];
+    for (const [i, tone] of [0, 3, 7, 12].entries())
+      add(start + 3 + i / 4, 0.18, next + 12 + tone, 'arp', 60 + i * 14);
+  }
+  return notes.sort((a, b) => a.beat - b.beat);
 }

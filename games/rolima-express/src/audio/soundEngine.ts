@@ -1,3 +1,5 @@
+import { SLOW_MO_MULT } from '../engine/constants';
+import { beatClock } from '../engine/simulation';
 import type { GameEvent, GameState, PowerUpId } from '../engine/types';
 import { createMusicPlayer } from './music';
 import type { TrackId } from './soundtrack';
@@ -89,7 +91,10 @@ export class SoundEngine {
   setMusic(track: TrackId, volume: number): void {
     this.track = track;
     this.musicVolume = volume;
-    if (this.ctx && this.master) this.music.play(this.ctx, this.master, track, volume);
+    if (!this.ctx || !this.master) return;
+    // Only the disco song follows the ride clock (and its slow-mo); every other song plays at normal speed.
+    if (track !== 'disco') this.music.setRate(this.ctx, 1);
+    this.music.play(this.ctx, this.master, track, volume);
   }
 
   /** Browsers only allow audio after a user gesture; call this from one. */
@@ -461,6 +466,14 @@ export class SoundEngine {
 
   /** Call every frame: ticks the chase countdown each second once it runs low. */
   tick(state: GameState): void {
+    // Disco Flip's song follows the beat clock, so its bars land on the rail swaps (slow-mo slows both).
+    const clock = this.track === 'disco' ? beatClock(state) : null;
+    if (this.ctx && clock !== null)
+      this.music.sync(
+        this.ctx,
+        clock,
+        state.phase === 'ride' && state.power?.id === 'slow_mo' ? SLOW_MO_MULT : 1,
+      );
     const chase = state.chase;
     if (!chase || state.phase !== 'ride' || chase.timer > CHASE_TICK_FROM) {
       this.lastChaseTick = -1;

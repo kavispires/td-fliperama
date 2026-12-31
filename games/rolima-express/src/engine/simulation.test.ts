@@ -23,6 +23,7 @@ import {
 } from './constants';
 import { LEVEL_IDS } from './levels';
 import {
+  beatClock,
   cheatWin,
   continueRun,
   createGame,
@@ -794,5 +795,22 @@ describe('magnet', () => {
     expect(frames).toBeGreaterThan(2);
     for (let i = 1; i < gaps.length; i++) expect(gaps[i]).toBeLessThan(gaps[i - 1]);
     expect(state.coins).toBe(1);
+  });
+});
+
+describe('beatClock', () => {
+  it('counts in through the lift and runs on without a jump when the ride starts', () => {
+    const state = createGame({ mode: 'ride', levelId: 'disco_flip', pair: ['bia', 'kavis'] });
+    let prev = beatClock(state);
+    expect(prev).toBeLessThan(0);
+    for (let i = 0; i < LIFT_FRAMES + 30; i++) {
+      stepGame(state);
+      const clock = beatClock(state);
+      expect(clock).not.toBeNull();
+      expect((clock ?? 0) - (prev ?? 0)).toBeCloseTo(FIXED_DT, 6);
+      prev = clock;
+    }
+    expect(state.phase).toBe('ride');
+    expect(beatClock(state)).toBeCloseTo(state.time, 9);
   });
 });

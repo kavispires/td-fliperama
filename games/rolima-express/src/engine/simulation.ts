@@ -665,6 +665,24 @@ function updatePower(state: GameState, realDt: number): void {
   }
 }
 
+/**
+ * Where the beat-flip clock (`state.time`) is, for music locked to it. It counts in through the lift and the
+ * respawn (negative = seconds until the ride clock starts or resumes) and is null while a crash or a fall
+ * holds the ride clock still.
+ */
+export function beatClock(state: GameState): number | null {
+  switch (state.phase) {
+    case 'ride':
+      return state.time;
+    case 'lift':
+      return state.time - Math.max(0, liftDuration(state) - state.phaseTime);
+    case 'respawn':
+      return state.time - Math.max(0, RESPAWN_SEC - state.phaseTime);
+    default:
+      return null;
+  }
+}
+
 /** Runs the beat clock while beat-flip rails are near (always on `beat_flip` rides) and emits each beat. */
 function updateBeat(state: GameState): void {
   const car = state.car;

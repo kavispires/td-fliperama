@@ -97,6 +97,9 @@ export class MusicPlayer<Id extends string> {
   private buffers = new Map<Id, AudioBuffer>();
   private current: Id | null = null;
   private rate = 1;
+  /** Playback position (seconds into the loop) at context time `anchorAt`, for `sync`. */
+  private anchorPos = 0;
+  private anchorAt = 0;
 
   constructor(private readonly render: (id: Id) => Float32Array<ArrayBuffer>) {}
 
@@ -110,25 +113,64 @@ export class MusicPlayer<Id extends string> {
         buffer.copyToChannel(samples, 0);
         this.buffers.set(id, buffer);
       }
-      this.source = ctx.createBufferSource();
-      this.source.buffer = buffer;
-      this.source.loop = true;
-      this.source.playbackRate.value = this.rate;
       this.volume = ctx.createGain();
       this.volume.gain.value = volume;
-      this.source.connect(this.volume).connect(target);
-      this.source.start();
+      this.volume.connect(target);
+      this.startSource(ctx, buffer, 0);
       this.current = id;
     } else {
       this.volume?.gain.setTargetAtTime(volume, ctx.currentTime, 0.035);
     }
   }
 
+  private startSource(ctx: AudioContext, buffer: AudioBuffer, offset: number) {
+    if (!this.volume) return;
+    this.source = ctx.createBufferSource();
+    this.source.buffer = buffer;
+    this.source.loop = true;
+    this.source.playbackRate.value = this.rate;
+    this.source.connect(this.volume);
+    this.source.start(0, offset);
+    this.anchorPos = offset;
+    this.anchorAt = ctx.currentTime;
+  }
+
+  private position(ctx: AudioContext): number {
+    const duration = this.source?.buffer?.duration ?? 0;
+    if (!duration) return 0;
+    return (this.anchorPos + (ctx.currentTime - this.anchorAt) * this.rate) % duration;
+  }
+
   /** Playback speed (1 = normal); faster also raises the pitch, like an arcade hurry-up. Kept across tracks. */
   setRate(ctx: AudioContext, rate: number) {
     if (rate === this.rate) return;
+    this.anchorPos = this.position(ctx);
+    this.anchorAt = ctx.currentTime;
     this.rate = rate;
     this.source?.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.15);
+  }
+
+  /**
+   * Locks the loop to an external clock: `seconds` is where the music should be (wrapped to the loop) and `rate`
+   * how fast that clock runs. The rate changes at once, and the song jumps when it drifts more than `tolerance`.
+   */
+  sync(ctx: AudioContext, seconds: number, rate = 1, tolerance = 0.06) {
+    const buffer = this.source?.buffer;
+    if (!this.source || !buffer) return;
+    if (rate !== this.rate) {
+      this.anchorPos = this.position(ctx);
+      this.anchorAt = ctx.currentTime;
+      this.rate = rate;
+      this.source.playbackRate.setValueAtTime(rate, ctx.currentTime);
+    }
+    const duration = buffer.duration;
+    const target = ((seconds % duration) + duration) % duration;
+    let drift = Math.abs(this.position(ctx) - target);
+    drift = Math.min(drift, duration - drift);
+    if (drift <= tolerance) return;
+    this.source.stop();
+    this.source.disconnect();
+    this.startSource(ctx, buffer, target);
   }
 
   stop() {

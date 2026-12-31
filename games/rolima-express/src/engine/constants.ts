@@ -270,7 +270,7 @@ export const FAST_RAIL_MULT = 1.25;
 export const BEAT_SEC = 0.5;
 export const BEATS_PER_BAR = 4;
 /** Boss air raid. */
-export const RETICLE_SEC = 1.2;
+export const RETICLE_SEC = 0.9;
 export const RETICLE_EVERY_SEC = 1.6;
 /** Reticles are painted this many seconds of travel ahead of the car. */
 export const RETICLE_LEAD_SEC = 1.5;
