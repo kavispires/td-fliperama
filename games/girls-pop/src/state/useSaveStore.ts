@@ -1,12 +1,16 @@
+import { mergeStatBooks, sanitizeStatBook } from '@shared/stats';
 import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { type GirlId, type GirlOutfit, isGirl, isOutfitOf } from '../engine/girls';
+import { GIRLS, type GirlId, type GirlOutfit, isGirl, isOutfitOf } from '../engine/girls';
 import { STAGES_PER_TOUR, TOUR_IDS, TOURS } from '../engine/stages';
+import { type GirlStats, STAT_BESTS, STAT_KEYS } from '../engine/stats';
 import type { GameMode, GameSpeed, TourId } from '../engine/types';
 import { BIA_SKINS, type BiaSkin } from '../renderer/biaSprite';
 
 export const STORAGE_KEY = 'girls-pop:v1';
+/** Persist version: 2 added per-girl lifetime stats. */
+export const SAVE_VERSION = 2;
 /** Saves from when the game was Bia Pop!, then Pop Rush; the newest one is read if there is no Girls Pop! save yet. */
 export const LEGACY_STORAGE_KEYS = ['bia-pop:v1', 'pop-rush:v1'] as const;
 
@@ -42,6 +46,8 @@ export interface SaveData {
   outfits: { alessia: GirlOutfit<'alessia'>; liana: GirlOutfit<'liana'> };
   /** Settings: how fast the game runs. */
   speed: GameSpeed;
+  /** Lifetime numbers per girl (the Stats screen). */
+  stats: GirlStats;
 }
 
 interface SaveStore extends SaveData {
@@ -57,7 +63,9 @@ interface SaveStore extends SaveData {
   /** Sets the outfit of whoever `girl` is. */
   setOutfit: (girl: GirlId, outfit: GirlOutfit) => void;
   setSpeed: (speed: GameSpeed) => void;
-  /** Erases scores and unlocked stages; keeps sound settings, speed and the girls' looks. */
+  /** Adds one run's per-girl stats to the lifetime totals. */
+  recordStats: (run: GirlStats) => void;
+  /** Erases scores, unlocked stages and stats; keeps sound settings, speed and the girls' looks. */
   resetSave: () => void;
 }
 
@@ -76,6 +84,7 @@ export const initialSave: SaveData = {
   girl: 'bia',
   outfits: { alessia: 'jersey', liana: 'dress' },
   speed: 'normal',
+  stats: {},
 };
 
 const SPEEDS: readonly GameSpeed[] = ['slow', 'normal', 'fast'];
@@ -119,6 +128,17 @@ export function migrateTours(
     completedTours: TOUR_IDS.filter((id) => completed.has(id)),
     highScoresByTour,
   };
+}
+
+/** Keeps only real numbers for known girls and stats. */
+export function sanitizeStats(raw: unknown): GirlStats {
+  return sanitizeStatBook(raw, GIRLS, STAT_KEYS);
+}
+
+/** Upgrades an older persisted save. Version 1 (before stats): stats start at zero; everything else stays. */
+export function migrateSave(persisted: unknown, version: number): unknown {
+  if (version >= SAVE_VERSION || !persisted || typeof persisted !== 'object') return persisted;
+  return { ...persisted, stats: {} };
 }
 
 function volumePercent(value: unknown): number {
@@ -169,6 +189,7 @@ export const useSaveStore = create<SaveStore>()(
           return { outfits: { ...state.outfits, [girl]: outfit } };
         }),
       setSpeed: (speed) => set({ speed }),
+      recordStats: (run) => set((state) => ({ stats: mergeStatBooks(state.stats, run, STAT_BESTS) })),
       resetSave: () => {
         const { muted, musicVolume, effectsVolume, skin, girl, outfits, speed } = get();
         for (const key of LEGACY_STORAGE_KEYS) localStorage.removeItem(key);
@@ -177,7 +198,8 @@ export const useSaveStore = create<SaveStore>()(
     }),
     {
       name: STORAGE_KEY,
-      version: 1,
+      version: SAVE_VERSION,
+      migrate: (persisted, version) => migrateSave(persisted, version) as SaveStore,
       storage: createJSONStorage(() => ({
         getItem: (name) => localStorage.getItem(name) ?? readLegacySave(),
         setItem: (name, value) => localStorage.setItem(name, value),
@@ -198,6 +220,7 @@ export const useSaveStore = create<SaveStore>()(
         girl,
         outfits,
         speed,
+        stats,
       }) => ({
         highScores,
         bestPanicLevel,
@@ -213,6 +236,7 @@ export const useSaveStore = create<SaveStore>()(
         girl,
         outfits,
         speed,
+        stats,
       }),
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<SaveData>;
@@ -233,6 +257,7 @@ export const useSaveStore = create<SaveStore>()(
               : 'dress',
           },
           speed: SPEEDS.includes(saved.speed as GameSpeed) ? (saved.speed as GameSpeed) : 'normal',
+          stats: sanitizeStats(saved.stats),
         };
       },
     },

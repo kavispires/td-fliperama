@@ -3,6 +3,7 @@ import { connectedGamepad, PAD_START, padDirections, padPressed } from '@shared/
 import { type Autopilot, createAutopilot } from '../engine/autopilot';
 import { FIXED_DT, MAX_FRAME_DT } from '../engine/constants';
 import { cheatWin, createBattle, drainEvents, stepBattle } from '../engine/simulation';
+import { type HeroStatBook, tallyEvent, tallyWin } from '../engine/stats';
 import type { BattleConfig, BattleState, GameEvent, InputState } from '../engine/types';
 
 export type Control = 'left' | 'right' | 'up' | 'down' | 'jump' | 'spin' | 'run' | 'fire';
@@ -83,6 +84,8 @@ export class GameController {
 
   /** Demo mode: the autopilot plays the hero and the real inputs are ignored. */
   private autopilot: Autopilot | null;
+  /** This fight's stats for the player's hero not yet saved, tallied as events drain (null in the Demo). */
+  private runStats: HeroStatBook | null;
 
   constructor(
     config: BattleConfig,
@@ -90,6 +93,7 @@ export class GameController {
   ) {
     this.state = createBattle(config);
     this.autopilot = demo ? createAutopilot() : null;
+    this.runStats = demo ? null : {};
     this.cheat = cheats ? new CheatCode(() => cheatWin(this.state)) : null;
     for (const [index] of PAD_BUTTONS) this.suppressedPad.add(index);
   }
@@ -229,7 +233,23 @@ export class GameController {
     }
   }
 
+  /** Hands over the stats tallied since the last call (null in the Demo: nothing counts). */
+  takeStats(): HeroStatBook | null {
+    const run = this.runStats;
+    if (run) this.runStats = {};
+    return run;
+  }
+
   drainEvents(): GameEvent[] {
-    return drainEvents(this.state);
+    const events = drainEvents(this.state);
+    const run = this.runStats;
+    if (run) {
+      const { config } = this.state;
+      for (const event of events) {
+        tallyEvent(run, config.heroId, event);
+        if (event.type === 'victory') tallyWin(run, config, this.state.time);
+      }
+    }
+    return events;
   }
 }

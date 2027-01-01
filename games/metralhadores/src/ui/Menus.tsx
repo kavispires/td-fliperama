@@ -5,8 +5,9 @@ import { rosterOrder as sharedRosterOrder } from '@shared/rosterOrder';
 import type { Binding, ControlRow } from '@shared/ui/controls';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { Logo, MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
+import { kitText } from '@shared/ui/text';
 import clsx from 'clsx';
-import { Bandage, Droplets, Lock, Map as MapIcon, Star, Trophy } from 'lucide-react';
+import { Bandage, BarChart3, Droplets, Lock, Map as MapIcon, Star, Trophy } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ALL_CHARACTER_IDS, CHARACTERS, charactersFor } from '../engine/characters';
 import { TONIC_CHECKPOINTS, TONIC_GIFT_KILLS, TONIC_MAX } from '../engine/constants';
@@ -105,6 +106,7 @@ export function Title({
   debugTools,
   onCampaign,
   onTrophies,
+  onStats,
   onDemo,
   onSettings,
   onHowTo,
@@ -116,6 +118,7 @@ export function Title({
   debugTools: boolean;
   onCampaign: () => void;
   onTrophies: () => void;
+  onStats: () => void;
   onDemo: () => void;
   onSettings: () => void;
   onHowTo: () => void;
@@ -125,6 +128,7 @@ export function Title({
 }) {
   const t = useTranslation(metralhadoresText).title;
   const controls = useTranslation(metralhadoresText).controls;
+  const kit = useTranslation(kitText).title;
   const [confirm, setConfirm] = useState(false);
   return (
     <Screen className="relative isolate justify-end pb-10 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:pb-4">
@@ -155,6 +159,11 @@ export function Title({
         <MenuButton onClick={onTrophies}>
           <span className="inline-flex items-center gap-2">
             <Trophy className="size-5" aria-hidden="true" /> {t.trophies}
+          </span>
+        </MenuButton>
+        <MenuButton onClick={onStats}>
+          <span className="inline-flex items-center gap-2">
+            <BarChart3 className="size-5" aria-hidden="true" /> {kit.stats}
           </span>
         </MenuButton>
         <TitleExtras
@@ -370,10 +379,7 @@ export function CharacterSelect({
           {tonic < TONIC_MAX && <TonicNext save={save} id={selected} />}
           {tonic === 0 && <p className="text-xs text-white/70">{t.tonicHint}</p>}
           <p className="mt-1 text-xs text-white/70 tabular-nums">
-            {t.record(
-              save.heroStats[selected]?.kills ?? 0,
-              formatHearts(save.heroStats[selected]?.damageTaken ?? 0),
-            )}
+            {t.record(save.stats[selected]?.kills ?? 0, formatHearts(save.stats[selected]?.damageTaken ?? 0))}
           </p>
         </div>
       </div>

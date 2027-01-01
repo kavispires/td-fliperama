@@ -12,8 +12,9 @@ import {
   releaseMatch,
 } from '../engine/match';
 import type { StageDef } from '../engine/stages';
+import { creditedJosista, type JosistaStats, tallyCup, tallyEvent, tallyStart } from '../engine/stats';
 import { type TutorialStep, type TutorialStop, tutorialStops } from '../engine/tutorial';
-import type { FaceButton, GameEvent, InputDir, PlayerInput, SeatOccupant } from '../engine/types';
+import type { FaceButton, GameEvent, InputDir, JosistaId, PlayerInput, SeatOccupant } from '../engine/types';
 import { FACE_KEYS } from './controlBindings';
 
 const KEY_INPUTS: Record<string, PlayerInput> = {
@@ -99,6 +100,8 @@ export class GameController {
   private started = false;
   private cheat: CheatCode | null;
   private readonly demo: boolean;
+  /** This match's numbers for its Captain; null in the Demo or with only the Rookie at South. */
+  readonly stats: { id: JosistaId; book: JosistaStats } | null;
 
   constructor(
     session: Session,
@@ -114,6 +117,14 @@ export class GameController {
     this.cheat = cheats && !session.demo ? new CheatCode(() => cheatWin(this.match)) : null;
     this.demo = !!session.demo;
     this.stops = session.stage?.tutorial && !session.demo ? tutorialStops(this.match.chart) : [];
+    const captain = session.demo ? null : creditedJosista(session.seats);
+    this.stats = captain ? { id: captain, book: {} } : null;
+    if (this.stats) tallyStart(this.stats.book, this.stats.id);
+  }
+
+  /** A cup run just finished with a trophy: credit it to this match's Captain. */
+  creditCup(): void {
+    if (this.stats) tallyCup(this.stats.book, this.stats.id);
   }
 
   /** Starts the song clock; `clock` is the sound engine when its AudioContext is running. */
@@ -240,6 +251,8 @@ export class GameController {
   }
 
   drainEvents(): GameEvent[] {
-    return drainEvents(this.match);
+    const events = drainEvents(this.match);
+    if (this.stats) for (const event of events) tallyEvent(this.stats.book, this.stats.id, event);
+    return events;
   }
 }

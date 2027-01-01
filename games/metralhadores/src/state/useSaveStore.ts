@@ -5,8 +5,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { DEFAULT_HORDE_OPTIONS, sanitizeHordeOptions } from '../engine/hordeOptions';
 import { freshSeed } from '../engine/prng';
 import {
-  addHeroStats,
   addKills,
+  addStats,
   addTonicKills,
   applyStageClear,
   type ClearOutcome,
@@ -14,6 +14,7 @@ import {
   emptySave,
   type Foe,
   migrateHeartsToQuarters,
+  migrateHeroStats,
   migrateTwelveStages,
   newSave,
   playableCharacters,
@@ -22,7 +23,8 @@ import {
   setTonicDue,
 } from '../engine/progress';
 import { STAGE_COUNT } from '../engine/stages';
-import type { CharacterId, HeroStats, HordeOptions, SaveData } from '../engine/types';
+import type { HeroBook } from '../engine/stats';
+import type { CharacterId, HordeOptions, SaveData } from '../engine/types';
 
 export const STORAGE_KEY = 'metralhadores:v1';
 
@@ -46,8 +48,8 @@ interface SaveStore extends StoredState {
   recordClear: (stage: number, score: number, hero?: CharacterId) => ClearOutcome;
   /** Adds a run's kills to the Trophy Room. */
   recordKills: (counts: Partial<Record<Foe, number>>) => void;
-  /** Adds a run's kills and hearts lost to `id`'s lifetime totals. */
-  recordHeroStats: (id: CharacterId, run: HeroStats) => void;
+  /** Adds a run's per-friend numbers to the lifetime stats (the Stats screen). */
+  recordStats: (run: HeroBook) => void;
   /** `id` starts their first campaign run on `stage` (it never offers them a Biotônico). */
   recordDebut: (id: CharacterId, stage: number) => void;
   /** A Biotônico bottle was drunk by `id` on `stage`: their boost is permanent. */
@@ -67,7 +69,7 @@ interface SaveStore extends StoredState {
   resetSave: () => void;
   /**
    * The hub switched rosters: back to "Who are you?" tagged with the new roster (cages, unlocks, Biotônico
-   * boosts, stories and Party Mode reset). Keeps best scores, the Trophy Room, hero stats, goo and sound.
+   * boosts, stories and Party Mode reset). Keeps best scores, the Trophy Room, stats, goo and sound.
    */
   resetForRoster: (mode: RosterMode) => void;
 }
@@ -100,6 +102,16 @@ export function mergeStored(persisted: unknown): StoredState {
   };
 }
 
+/** Persist version: 2 quarter hearts, 3 the 12-stage campaign, 4 per-friend stats (seeded from `heroStats`). */
+export const SAVE_VERSION = 4;
+
+/** Brings a blob persisted at `version` up to `SAVE_VERSION` (`mergeStored` then validates it). */
+export function migrateStored(persisted: unknown, version: number): unknown {
+  const quarters = version < 2 ? migrateHeartsToQuarters(persisted) : persisted;
+  const twelve = version < 3 ? migrateTwelveStages(quarters) : quarters;
+  return version < 4 ? migrateHeroStats(twelve) : twelve;
+}
+
 function sceneryIndex(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < STAGE_COUNT
     ? value
@@ -125,7 +137,7 @@ export const useSaveStore = create<SaveStore>()(
         return outcome;
       },
       recordKills: (counts) => set({ save: addKills(get().save, counts) }),
-      recordHeroStats: (id, run) => set({ save: addHeroStats(get().save, id, run) }),
+      recordStats: (run) => set({ save: addStats(get().save, run) }),
       recordDebut: (id, stage) => set({ save: recordDebut(get().save, id, stage) }),
       recordTonic: (id, stage) => set({ save: drinkTonic(get().save, id, stage) }),
       recordTonicKills: (id, kills, campaign) =>
@@ -146,17 +158,14 @@ export const useSaveStore = create<SaveStore>()(
         set({ save: emptySave(get().save.rosterMode), muted, musicVolume, effectsVolume });
       },
       resetForRoster: (mode) => {
-        const { bestScores, kills, heroStats, exaggeratedGoo } = get().save;
-        set({ save: { ...emptySave(mode), bestScores, kills, heroStats, exaggeratedGoo } });
+        const { bestScores, kills, stats, exaggeratedGoo } = get().save;
+        set({ save: { ...emptySave(mode), bestScores, kills, stats, exaggeratedGoo } });
       },
     }),
     {
       name: STORAGE_KEY,
-      version: 3,
-      migrate: (persisted, version) => {
-        const quarters = version < 2 ? migrateHeartsToQuarters(persisted) : persisted;
-        return (version < 3 ? migrateTwelveStages(quarters) : quarters) as never;
-      },
+      version: SAVE_VERSION,
+      migrate: (persisted, version) => migrateStored(persisted, version) as never,
       storage: createJSONStorage(() => localStorage),
       partialize: ({ save, muted, musicVolume, effectsVolume, hordeOptions, hordeScenery }) => ({
         save,

@@ -5,7 +5,7 @@ import { EMPTY_INPUT } from './inputBuffer';
 import { getMove, isSpecialKind, UNIVERSAL_COMBO } from './moves';
 import { createMatch, toHudSnapshot } from './simulation';
 import { eventsOf, fightingMatch, p2Of, press, run, script } from './testUtils';
-import type { Button, Facing, FighterId, InputFrame, Motion, MotionDir } from './types';
+import type { Button, Facing, FighterId, GameEvent, InputFrame, Motion, MotionDir } from './types';
 
 const idle = EMPTY_INPUT;
 
@@ -296,11 +296,11 @@ describe('specials', () => {
     const state = fightingMatch('kavis', 'astephanie', { x1: 250, x2: 450 });
     script(state, command('kavis', 'kavis_sound_wave'));
     while (state.projectiles.length === 0 || state.projectiles[0].x < 350) run(state, 1);
-    const events: string[] = [];
+    const events: GameEvent[] = [];
     for (const [input, frames] of command('astephanie', 'astephanie_prism_mirror', -1))
-      for (let i = 0; i < frames; i++) events.push(...eventsOf(state, 1, idle, input).map((e) => e.type));
-    events.push(...eventsOf(state, 80).map((e) => e.type));
-    expect(events).toContain('reflect');
+      for (let i = 0; i < frames; i++) events.push(...eventsOf(state, 1, idle, input));
+    events.push(...eventsOf(state, 80));
+    expect(events.find((e) => e.type === 'reflect')).toMatchObject({ slot: 1 });
     expect(p2Of(state).hp).toBe(p2Of(state).maxHp);
     expect(state.p1.hp).toBe(100 - 10);
   });
@@ -309,7 +309,7 @@ describe('specials', () => {
     const state = fightingMatch('marcelo', 'kavis', { x1: 300, x2: 360 });
     script(state, command('marcelo', 'marcelo_roll_for_initiative'));
     const events = eventsOf(state, 30, idle, press('lp'));
-    expect(events.some((e) => e.type === 'armor')).toBe(true);
+    expect(events.find((e) => e.type === 'armor')).toMatchObject({ slot: 0 });
     expect(p2Of(state).hp).toBe(100 - 14);
   });
 

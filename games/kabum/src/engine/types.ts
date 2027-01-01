@@ -376,7 +376,12 @@ export type GameEvent =
       chained: boolean;
       flameTiles: number;
     }
-  | { type: 'block_destroyed'; x: number; y: number }
+  | {
+      type: 'block_destroyed';
+      x: number;
+      y: number /** Whose flame broke it (null: a vent). */;
+      byId: BomberId | null;
+    }
   | {
       type: 'bomber_ko';
       bomberId: BomberId;
@@ -441,7 +446,12 @@ export type GameEvent =
       y: number;
       bombs: number;
     }
-  | { type: 'boss_hit'; bomberId: BomberId; hp: number }
+  | {
+      type: 'boss_hit';
+      bomberId: BomberId;
+      hp: number /** Whose flame landed the hit. */;
+      byId: BomberId | null;
+    }
   | {
       type: 'catapult';
       entity: 'bomber' | 'bomb';

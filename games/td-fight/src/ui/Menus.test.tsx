@@ -247,6 +247,7 @@ describe('Settings', () => {
         onHowTo={vi.fn()}
         onDemo={vi.fn()}
         onSettings={open}
+        onStats={vi.fn()}
         onReset={vi.fn()}
       />,
     );
@@ -375,6 +376,7 @@ describe('Portuguese', () => {
         onHowTo={vi.fn()}
         onDemo={vi.fn()}
         onSettings={vi.fn()}
+        onStats={vi.fn()}
         onReset={vi.fn()}
       />,
     );

@@ -90,6 +90,13 @@
 >   `cannonball`, `balloon`, `gum_blob`, `tire`, `brick`), the new props row (`trampoline`, `waffle`, `car`,
 >   `zone_gum`) and a map redraw with the forks.
 > - **Hub:** listed in `src/games.ts` as `hidden: true` until release.
+> - **As built: Stats.** The title's **Stats** button opens the shared per-hero lifetime table (`ui/Stats.tsx`):
+>   Combat (boss damage, stomps, crits, shots, clinks), Survival (hits taken, KOs, no-hit wins), Items (power-ups,
+>   bonus points, Star smashes, `?` blocks) and Progress (battles, bosses beaten, castle wins, fastest win). Only the
+>   player's hero is credited, in the campaign and Free Battle, never the Demo. `GameController` tallies drained
+>   events (`engine/stats.ts`) and the App saves them at the result or when the fight is left. Rows are the playable
+>   heroes (Kafladidristemarmaris once beaten). Saved as `stats` (persist version 2); a reset clears them, a roster
+>   switch keeps them. A Phase 4 checkpoint retry doesn't set a fastest win.
 
 > **How to use this file:** Drop this file into your repository (e.g., `games/boss-battles/boss_battles_spec.md`). Review the **Product Defaults** table in Section 2, adjust any checkbox you want to change, and then feed the **Phased Copilot Prompts** in Section 12 to GitHub Copilot one phase at a time.
 

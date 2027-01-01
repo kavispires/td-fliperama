@@ -42,6 +42,7 @@ import {
 } from './ui/Menus';
 import { OverworldView } from './ui/OverworldView';
 import { SpriteInspector } from './ui/SpriteInspector';
+import { StatsScreen } from './ui/Stats';
 import { StorySlides } from './ui/Story';
 import { type Story, storyAfterBattle, storyBeforeBattle } from './ui/storyline';
 import { TouchControls } from './ui/TouchControls';
@@ -61,10 +62,10 @@ function useMediaQuery(query: string): boolean {
 /** Free Battle's rank-curve slot: the middle of the eight map fights. */
 const FREE_BATTLE_SLOT = 5;
 
-type ScreenId = 'title' | 'overworld' | 'free' | 'sprites';
+type ScreenId = 'title' | 'overworld' | 'free' | 'stats' | 'sprites';
 
 /**
- * `free`: a Free Battle (nothing is saved); `demo`: the autopilot plays (nothing is saved); `node`: the map
+ * `free`: a Free Battle (only hero stats are saved); `demo`: the autopilot plays (nothing is saved); `node`: the map
  * node being fought (retries go back to it).
  */
 /** The roster's dogs that can parachute in a `?` block (Nova joins in the Extended Roster). */
@@ -123,6 +124,21 @@ function BossBattles() {
     () => (session ? new GameController(session.config, { cheats: debug, demo: session.demo }) : null),
     [session, debug],
   );
+
+  /** Saves a fight's hero stats tallied so far: at the result, and when the fight is left (quit, retry). */
+  const commitStats = useCallback((fight: GameController) => {
+    const run = fight.takeStats();
+    if (run && Object.keys(run).length) useSaveStore.getState().recordStats(run);
+  }, []);
+  useEffect(() => {
+    if (!controller) return;
+    const onHide = () => commitStats(controller);
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      commitStats(controller);
+    };
+  }, [controller, commitStats]);
 
   useEffect(() => {
     if (debug && controller) (window as { __bossBattles?: unknown }).__bossBattles = { controller };
@@ -369,6 +385,7 @@ function BossBattles() {
     if (!controller || !session) return;
     const b = text.banners;
     const isFinal = session.config.bossId === FINAL_BOSS_ID;
+    if (events.some((e) => e.type === 'victory' || e.type === 'defeat')) commitStats(controller);
     for (const e of events) {
       if (session.demo && (e.type === 'victory' || e.type === 'defeat')) {
         window.clearTimeout(demoEnd.current);
@@ -448,6 +465,8 @@ function BossBattles() {
       );
     }
     if (screen === 'sprites' && debug) return <SpriteInspector onClose={() => setScreen('title')} />;
+    if (screen === 'stats')
+      return <StatsScreen save={save} stats={store.stats} onBack={() => setScreen('title')} />;
     if (screen === 'free') {
       return (
         <>
@@ -531,6 +550,7 @@ function BossBattles() {
             sound.unlock();
             setScreen('free');
           }}
+          onStats={() => setScreen('stats')}
           onSettings={() => setShowSettings(true)}
           onHowTo={() => setShowHowTo(true)}
           onInspector={() => setScreen('sprites')}

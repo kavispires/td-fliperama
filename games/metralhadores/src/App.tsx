@@ -29,6 +29,7 @@ import {
 } from './engine/progress';
 import { lastWonLock } from './engine/simulation';
 import { FINAL_STAGE, STAGES } from './engine/stages';
+import { countsForStats, type HeroBook, tallyClear, tallyEvent, tallyStart } from './engine/stats';
 import type { CharacterId, GameConfig, GameEvent, HudSnapshot, SaveData } from './engine/types';
 import { foeName, stageName } from './i18n/content';
 import { metralhadoresText } from './i18n/text';
@@ -52,6 +53,7 @@ import { Overworld } from './ui/Overworld';
 import { PickupCallout } from './ui/PickupCallout';
 import { type PickupSplash, splashFor } from './ui/pickupSplash';
 import { SpriteInspector } from './ui/SpriteInspector';
+import { StatsScreen } from './ui/Stats';
 import { StorySlides } from './ui/Story';
 import { type Story, storyAfterStage, storyBeforeStage } from './ui/storyline';
 import { TouchControls } from './ui/TouchControls';
@@ -73,7 +75,7 @@ function useMediaQuery(query: string): boolean {
  * `pick` asks who plays before a campaign stage (`pickFor`) or a Trophy Room horde; a horde first passes
  * through `hordeOptions` (Trophy Room → options → friend → fight).
  */
-type ScreenId = 'title' | 'map' | 'pick' | 'trophies' | 'hordeOptions' | 'sprites';
+type ScreenId = 'title' | 'map' | 'pick' | 'trophies' | 'hordeOptions' | 'stats' | 'sprites';
 type PickFor = { kind: 'stage'; stage: number } | { kind: 'horde' };
 
 /** `demo`: the autopilot plays (nothing is saved). */
@@ -158,25 +160,20 @@ function Metralhadores() {
   const [mapNode, setMapNode] = useState(() => newestStage(useSaveStore.getState().save));
   const [pickFor, setPickFor] = useState<PickFor>({ kind: 'stage', stage: 0 });
   const [hordePick, setHordePick] = useState<Foe[]>([]);
-  // Kills (and the hero's totals) pile up here during a run and reach the save once it ends, so the store
-  // isn't written per splat.
+  // Kills and the hero's stats pile up here during a run and reach the save once it ends, so the store
+  // isn't written per splat. `pendingHero` is null when nothing counts (the Demo, a cheat horde).
   const pendingKills = useRef<Kills>({});
-  const pendingHero = useRef<{
-    id: CharacterId;
-    kills: number;
-    damageTaken: number;
-    campaign: boolean;
-  } | null>(null);
+  const pendingHero = useRef<{ id: CharacterId; campaign: boolean; stats: HeroBook } | null>(null);
   const flushKills = useCallback(() => {
     const counts = pendingKills.current;
     const hero = pendingHero.current;
     pendingKills.current = {};
-    if (hero) pendingHero.current = { ...hero, kills: 0, damageTaken: 0 };
+    if (hero) pendingHero.current = { ...hero, stats: {} };
     const store = useSaveStore.getState();
     if (Object.keys(counts).length) store.recordKills(counts);
     if (hero) {
-      store.recordHeroStats(hero.id, hero);
-      store.recordTonicKills(hero.id, hero.kills, hero.campaign);
+      store.recordStats(hero.stats);
+      store.recordTonicKills(hero.id, hero.stats[hero.id]?.kills ?? 0, hero.campaign);
     }
   }, []);
   const storyCount = useRef(0);
@@ -199,13 +196,13 @@ function Metralhadores() {
     [session, debug],
   );
 
-  // A run ending any way (quit, retry, leaving the page) banks its kills.
+  // A run ending any way (quit, retry, leaving the page) banks its kills and stats.
   useEffect(() => {
     if (!session) return;
-    pendingHero.current =
-      session.demo || !banksKills(session.config.hordeOptions)
-        ? null
-        : { id: session.config.characterId, kills: 0, damageTaken: 0, campaign: !session.config.horde };
+    pendingHero.current = countsForStats(session.config, session.demo)
+      ? { id: session.config.characterId, campaign: !session.config.horde, stats: {} }
+      : null;
+    if (pendingHero.current?.campaign) tallyStart(pendingHero.current.stats, pendingHero.current.id);
     return flushKills;
   }, [session, flushKills]);
   useEffect(() => {
@@ -444,6 +441,8 @@ function Metralhadores() {
     const splash = splashFor(events, state, text.pickups, text.perks);
     if (splash) setPickupSplash({ ...splash, key: Date.now() });
     for (const e of events) {
+      const counting = pendingHero.current;
+      if (counting) tallyEvent(counting.stats, counting.id, e);
       switch (e.type) {
         case 'stage_start':
           if (state.stage.horde) showBanner(b.horde, 'alarm');
@@ -456,10 +455,6 @@ function Metralhadores() {
         case 'kill':
           if (!session.demo && banksKills(session.config.hordeOptions))
             pendingKills.current[e.kind] = (pendingKills.current[e.kind] ?? 0) + 1;
-          if (pendingHero.current) pendingHero.current.kills += 1;
-          break;
-        case 'player_hurt':
-          if (pendingHero.current) pendingHero.current.damageTaken += e.lost;
           break;
         case 'lock':
           if (e.tag === 3) showBanner(b.finalHorde, 'boss');
@@ -497,6 +492,8 @@ function Metralhadores() {
             const kills = { ...pendingKills.current };
             const hero = session.config.characterId;
             const levelBefore = tonicLevel(useSaveStore.getState().save, hero);
+            const run = pendingHero.current;
+            if (e.type === 'stage_clear' && run?.campaign) tallyClear(run.stats, run.id, e.score);
             flushKills();
             const levelAfter = tonicLevel(useSaveStore.getState().save, hero);
             const tonicGift = levelAfter > levelBefore ? levelAfter : undefined;
@@ -668,6 +665,14 @@ function Metralhadores() {
         </>
       );
     }
+    if (screen === 'stats') {
+      return (
+        <>
+          <StatsScreen save={save} onBack={() => setScreen('title')} />
+          <HubLink />
+        </>
+      );
+    }
     if (screen === 'hordeOptions') {
       return (
         <>
@@ -715,6 +720,7 @@ function Metralhadores() {
             sound.unlock();
             setScreen('trophies');
           }}
+          onStats={() => setScreen('stats')}
           onDemo={startDemo}
           onSettings={() => setShowSettings(true)}
           onHowTo={() => setShowHowTo(true)}

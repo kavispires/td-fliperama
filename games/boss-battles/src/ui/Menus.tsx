@@ -3,7 +3,8 @@ import { useTranslation } from '@shared/i18n';
 import type { Binding, ControlRow } from '@shared/ui/controls';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
-import { Map as MapIcon, Star, Swords } from 'lucide-react';
+import { kitText } from '@shared/ui/text';
+import { BarChart3, Map as MapIcon, Star, Swords } from 'lucide-react';
 import { useState } from 'react';
 import { CHARACTERS, regularIds } from '../engine/characters';
 import type { ClearOutcome } from '../engine/overworld';
@@ -59,6 +60,7 @@ export function Title({
   debugTools,
   onPlay,
   onFree,
+  onStats,
   onDemo,
   onSettings,
   onHowTo,
@@ -70,6 +72,7 @@ export function Title({
   debugTools: boolean;
   onPlay: () => void;
   onFree: () => void;
+  onStats: () => void;
   onDemo: () => void;
   onSettings: () => void;
   onHowTo: () => void;
@@ -79,6 +82,7 @@ export function Title({
 }) {
   const t = useTranslation(bossBattlesText).title;
   const controls = useTranslation(bossBattlesText).controls;
+  const kit = useTranslation(kitText).title;
   const [confirm, setConfirm] = useState(false);
   const cleared = save.clearedBossIds.length + (save.bossDefeated ? 1 : 0);
   const total = regularIds(save.rosterMode).length;
@@ -101,6 +105,11 @@ export function Title({
         <MenuButton onClick={onFree}>
           <span className="inline-flex items-center gap-2">
             <Swords className="size-5" aria-hidden="true" /> {t.freeBattle}
+          </span>
+        </MenuButton>
+        <MenuButton onClick={onStats}>
+          <span className="inline-flex items-center gap-2">
+            <BarChart3 className="size-5" aria-hidden="true" /> {kit.stats}
           </span>
         </MenuButton>
         <TitleExtras

@@ -1,5 +1,6 @@
 /** Engine types for Metralhadores (spec §10). Pure data: no React, DOM or canvas. */
 import type { RosterMode } from '@shared/rosterMode';
+import type { HeroBook } from './stats';
 
 export type CharacterId =
   | 'flaviane'
@@ -773,8 +774,8 @@ export type SaveData = {
   debuts: Partial<Record<CharacterId, number>>;
   /** How many of each mutant and boss this save has beaten (the Trophy Room shows only these). */
   kills: Partial<Record<EnemyKind | BossId, number>>;
-  /** Each friend's lifetime totals across every (non-demo) run. */
-  heroStats: Partial<Record<CharacterId, HeroStats>>;
+  /** Each friend's lifetime numbers (the Stats screen and the picker's record); see `engine/stats.ts`. */
+  stats: HeroBook;
   /** Each friend's progress toward their next Biotônico (reset with the roster, like `tonicsTaken`). */
   tonicProgress: Partial<Record<CharacterId, TonicProgress>>;
 };
@@ -785,5 +786,8 @@ export type SaveData = {
  */
 export type TonicProgress = { campaignKills: number; kills: number; due: number };
 
-/** `kills`: mutants and bosses smashed; `damageTaken`: quarter hearts lost. */
+/**
+ * Save v3's per-friend totals (`heroStats`), before the Stats screen: `kills`: mutants and bosses smashed;
+ * `damageTaken`: quarter hearts lost. Save v4 seeds `stats` from them.
+ */
 export type HeroStats = { kills: number; damageTaken: number };

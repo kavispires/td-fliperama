@@ -1,4 +1,5 @@
 import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
+import { mergeStatBooks, sanitizeStatBook } from '@shared/stats';
 import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -14,10 +15,13 @@ import {
   type Trophy,
 } from '../engine/progression';
 import { ALL_PLAYABLE_IDS, ALL_RACER_IDS } from '../engine/racers';
+import { KART_STAT_BESTS, KART_STAT_KEYS, type KartStatBook } from '../engine/stats';
 import { CUP_IDS, TRACK_IDS } from '../engine/tracks';
 import type { CupId, EngineClass, ItemType, RacerId, TrackId } from '../engine/types';
 
 export const STORAGE_KEY = 'td-kart:v1';
+/** Persist version: 2 added per-racer lifetime stats. */
+export const SAVE_VERSION = 2;
 
 export const CC_CLASSES: readonly EngineClass[] = ['50cc', '100cc', '150cc', '200cc'];
 
@@ -42,6 +46,8 @@ export interface SaveData {
   muted: boolean;
   musicVolume: number;
   effectsVolume: number;
+  /** Lifetime numbers per racer (the Stats screen). */
+  stats: KartStatBook;
 }
 
 interface SaveStore extends SaveData {
@@ -58,16 +64,18 @@ interface SaveStore extends SaveData {
     lapMs: number,
     totalMs: number,
   ) => { lap: boolean; total: boolean };
+  /** Adds one race's stats (human kart only) to the lifetime totals. */
+  recordStats: (run: KartStatBook) => void;
   setUnlockAll: (on: boolean) => void;
   setAutoGas: (on: boolean) => void;
   setItemEnabled: (item: ItemType, on: boolean) => void;
   toggleMute: () => void;
   setVolume: (channel: VolumeChannel, value: number) => void;
-  /** Erases progress and setup (back to "Who are you?"); keeps sound and touch settings. */
+  /** Erases progress, setup and stats (back to "Who are you?"); keeps sound and touch settings. */
   resetSave: () => void;
   /**
    * The hub switched rosters: back to "Who are you?" with no recruits, cleared courses, boss win or
-   * Party Mode, tagged with the new roster. Keeps best times, cup trophies and every setting.
+   * Party Mode, tagged with the new roster. Keeps best times, cup trophies, stats and every setting.
    */
   resetForRoster: (mode: RosterMode) => void;
 }
@@ -89,7 +97,18 @@ export const initialSave: SaveData = {
   muted: false,
   musicVolume: 100,
   effectsVolume: 100,
+  stats: {},
 };
+
+export function sanitizeStats(raw: unknown): KartStatBook {
+  return sanitizeStatBook(raw, ALL_RACER_IDS, KART_STAT_KEYS);
+}
+
+/** Version 1 (before stats): everything carries over and stats start at zero. */
+export function migrateSave(persisted: unknown, version: number): unknown {
+  if (version >= SAVE_VERSION || !persisted || typeof persisted !== 'object') return persisted;
+  return { ...(persisted as Record<string, unknown>), stats: {} };
+}
 
 function volumePercent(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value)
@@ -208,6 +227,7 @@ export const useSaveStore = create<SaveStore>()(
         recordGpRace: (trackId, player, rank) => update((p) => applyGpRace(p, trackId, player, rank)),
         awardCupTrophy: (cup, cc, place) => update((p) => awardTrophy(p, cup, cc, place)),
         winBoss: () => update(applyBossWin),
+        recordStats: (run) => set((state) => ({ stats: mergeStatBooks(state.stats, run, KART_STAT_BESTS) })),
         recordTrial: (trackId, cc, lapMs, totalMs) =>
           update((p) => recordTimeTrial(p, trackId, cc, lapMs, totalMs)),
         setUnlockAll: (on) =>
@@ -249,9 +269,10 @@ export const useSaveStore = create<SaveStore>()(
     },
     {
       name: STORAGE_KEY,
-      version: 1,
+      version: SAVE_VERSION,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ progress, setup, autoGas, enabledItems, muted, musicVolume, effectsVolume }) => ({
+      migrate: (persisted, version) => migrateSave(persisted, version) as SaveStore,
+      partialize: ({ progress, setup, autoGas, enabledItems, muted, musicVolume, effectsVolume, stats }) => ({
         progress,
         setup,
         autoGas,
@@ -259,6 +280,7 @@ export const useSaveStore = create<SaveStore>()(
         muted,
         musicVolume,
         effectsVolume,
+        stats,
       }),
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<SaveData>;
@@ -271,6 +293,7 @@ export const useSaveStore = create<SaveStore>()(
           muted: saved.muted === true,
           musicVolume: volumePercent(saved.musicVolume),
           effectsVolume: volumePercent(saved.effectsVolume),
+          stats: sanitizeStats(saved.stats),
         };
       },
     },

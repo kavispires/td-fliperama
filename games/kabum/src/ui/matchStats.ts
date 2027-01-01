@@ -37,14 +37,3 @@ export function tallyEvents(stats: MatchStats, events: readonly GameEvent[]): Ma
   }
   return stats;
 }
-
-/** The player's bombs placed and rivals KO'd in a batch of events (feeds the lifetime per-friend tallies). */
-export function playerTally(events: readonly GameEvent[]): { bombs: number; kills: number } {
-  let bombs = 0;
-  let kills = 0;
-  for (const event of events) {
-    if (event.type === 'bomb_placed' && event.ownerId === 'p1') bombs += 1;
-    else if (event.type === 'bomber_ko' && event.byId === 'p1' && event.bomberId !== 'p1') kills += 1;
-  }
-  return { bombs, kills };
-}

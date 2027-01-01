@@ -150,3 +150,21 @@ describe('tutorial', () => {
     expect(stops).toEqual(['tira_bota']);
   });
 });
+
+describe('stats', () => {
+  it("tallies the Captain's drained events, but never in the Demo", () => {
+    const { controller, at, find } = setup();
+    const sip = find('sip');
+    at(sip.timeSec);
+    controller.keyDown('KeyJ', false);
+    controller.drainEvents();
+    expect(controller.stats?.id).toBe('kavis');
+    expect(controller.stats?.book.kavis).toMatchObject({ matches: 1, perfects: 1, sipHits: 1 });
+
+    const demo = new GameController({ ...session(), seats: [...session().seats], demo: true });
+    demo.start(null);
+    demo.tick();
+    demo.drainEvents();
+    expect(demo.stats).toBeNull();
+  });
+});

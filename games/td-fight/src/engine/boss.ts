@@ -216,7 +216,7 @@ function updateHeart(state: MatchState, boss: BossState, target: FighterState): 
   const amount = Math.min(BOSS_HEART_HEAL, target.maxHp - target.hp);
   target.hp += amount;
   boss.heart = null;
-  state.events.push({ type: 'heal', x: target.x, y: target.y - 80, amount });
+  state.events.push({ type: 'heal', x: target.x, y: target.y - 80, amount, slot: target.slot });
 }
 
 function chooseAttack(state: MatchState, boss: BossState): BossAttack {

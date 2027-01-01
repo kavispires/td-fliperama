@@ -130,6 +130,7 @@ describe('bombs and chains', () => {
       bomb.fuse = 0.001;
       run(state, 1);
       expect(eventsOf(state, 'block_destroyed')).toHaveLength(pierce ? 2 : 1);
+      expect(eventsOf(state, 'block_destroyed').every((e) => e.byId === 'p1')).toBe(true);
     }
   });
 });

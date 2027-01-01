@@ -5,10 +5,10 @@ import { MenuButton, Screen } from '@shared/ui/kit';
 import clsx from 'clsx';
 import { ArrowRight, Lock } from 'lucide-react';
 import { CHARACTERS, rosterIds } from '../engine/characters';
+import type { FriendStats } from '../engine/stats';
 import type { FriendId } from '../engine/types';
 import { perkText, powerUpText } from '../i18n/content';
 import { kabumText } from '../i18n/text';
-import type { CharacterTally } from '../state/useSaveStore';
 import { Portrait, PowerUpIcon, SpriteFrame } from './SpriteFrame';
 
 interface Props {
@@ -17,8 +17,8 @@ interface Props {
   selected: FriendId;
   /** Friends recruited in the Campaign; the rest show as locked. */
   unlocked: readonly FriendId[];
-  /** Lifetime bombs and KOs per friend. */
-  lifetime: Partial<Record<FriendId, CharacterTally>>;
+  /** Lifetime numbers per friend (bombs placed and rivals K.O.'d show here). */
+  lifetime: FriendStats;
   onSelect: (id: FriendId) => void;
   onNext: () => void;
   onBack: () => void;
@@ -126,8 +126,8 @@ export function CharacterSelect({ roster, selected, unlocked, lifetime, onSelect
           <p className="text-sm text-white/85">{perk.perkSummary}</p>
           <p className="flex flex-wrap items-center gap-x-3 text-xs text-white/70">
             <b className="text-white/80">{t.lifetime}:</b>
-            <span>💣 {t.bombsPlaced(lifetime[selected]?.bombs ?? 0)}</span>
-            <span>💥 {t.kills(lifetime[selected]?.kills ?? 0)}</span>
+            <span>💣 {t.bombsPlaced(lifetime[selected]?.bombsPlaced ?? 0)}</span>
+            <span>💥 {t.kills(lifetime[selected]?.rivalKOs ?? 0)}</span>
           </p>
           <p className="text-xs text-white/60">
             <b className="text-white/80">{t.tradeOff}:</b> {perk.tradeOff}

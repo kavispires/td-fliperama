@@ -178,6 +178,15 @@
 >   seats' hands on their landing circles, South's back view 8 px lower so its head clears its circle, North
 >   (104 px) drawn behind the table with its bench and legs clipped under the far rim (`NORTH_TUCK_Y`), and the
 >   boss shifted left of North with its props on its far side.
+> - **As built: Stats.** The title's **Stats** / **Estatísticas** button opens the shared per-character Stats screen
+>   (`src/ui/Stats.tsx`, tallied by `src/engine/stats.ts` in `GameController.drainEvents`). Every number goes to
+>   the match's Captain (South); the Rookie stand-in and the Demo never count, League, cups, Endless and the
+>   Tutorial do. Groups: **Rhythm** (Perfect, Good, Miss, best streak, points), **Moves** (hits per move: Pass,
+>   Tira!, Bota!, Deixa ficar, Zigue-zigue, Sip, Across, Freeze, Slam, plus emphasis hits), **Colours** (collected,
+>   lost, bonks) and **Progress** (matches started, stages cleared, cup trophies, Endless best BPM and streak, d20
+>   rolls). Accuracy is not shown (the shared screen has no ratio column). A match commits once: at its end, or on
+>   quit / restart. Rows are the recruited Josistas of the current roster, the boss only once recruited. The save
+>   (still `josistas:v1`) is persist version 2 with a `stats` slice; Reset save clears it, roster changes keep it.
 
 # TD Josistas — Liga Nacional de Escravos de Jó (LNEJ)
 

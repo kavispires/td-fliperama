@@ -210,7 +210,6 @@ const en = {
     back: 'Back',
   },
   stats: {
-    heading: 'Stats',
     intro: 'Everything your crew has done. The driver gets the credit; both seats count their meters.',
     groups: {
       collecting: 'Collecting',
@@ -243,12 +242,8 @@ const en = {
       driverM: 'Driving',
       copilotM: 'Co-piloting',
     },
-    friend: 'Friend',
-    total: 'Totals',
-    sortBy: (label: string) => `Sort by ${label}`,
     empty: 'Ride to start counting!',
     stillToFind: (n: number) => (n === 1 ? '1 friend still to find' : `${n} friends still to find`),
-    back: 'Back',
   },
   howTo: {
     title: 'How to play',
@@ -317,7 +312,7 @@ const pt: Localized<typeof en>['pt'] = {
     rides: 'Brinquedos',
     startTutorial: 'Tutorial',
     endless: 'Montanha Sem Fim',
-    stats: 'Números',
+    stats: 'Estatísticas',
     tutorialFirst: 'Termine o Tutorial primeiro',
     ridesProgress: (cleared, total) => `${cleared}/${total}`,
     bestDistance: (meters) => `Recorde ${meters} m`,
@@ -508,7 +503,6 @@ const pt: Localized<typeof en>['pt'] = {
     back: 'Voltar',
   },
   stats: {
-    heading: 'Números',
     intro: 'Tudo o que a turma já fez. O crédito vai para quem pilota; os dois lugares contam os metros.',
     groups: {
       collecting: 'Coleta',
@@ -541,13 +535,9 @@ const pt: Localized<typeof en>['pt'] = {
       driverM: 'Pilotando',
       copilotM: 'De copiloto',
     },
-    friend: 'Amigo',
-    total: 'Total',
-    sortBy: (label) => `Ordenar por ${label}`,
     empty: 'Dê uma volta para começar a contar!',
     stillToFind: (n) =>
       n === 1 ? 'Ainda falta 1 amigo para encontrar' : `Ainda faltam ${n} amigos para encontrar`,
-    back: 'Voltar',
   },
   howTo: {
     title: 'Como jogar',

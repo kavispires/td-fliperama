@@ -17,8 +17,9 @@ import {
   TitleExtras,
   type VolumeChannel,
 } from '@shared/ui/kit';
+import { kitText } from '@shared/ui/text';
 import clsx from 'clsx';
-import { Droplet, Gamepad2, Swords, Trophy, Zap } from 'lucide-react';
+import { ChartColumn, Droplet, Gamepad2, Swords, Trophy, Zap } from 'lucide-react';
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
 import { BOSS_NAME } from '../engine/boss';
 import { EASY_TAPS } from '../engine/constants';
@@ -149,6 +150,7 @@ interface TitleProps {
   onArcade: () => void;
   onQuickMatch?: () => void;
   onPractice?: () => void;
+  onStats: () => void;
   onInspector?: () => void;
   onHowTo: () => void;
   onDemo: () => void;
@@ -160,6 +162,7 @@ interface TitleProps {
 export function TitleScreen(props: TitleProps) {
   const { save } = props;
   const t = useTranslation(tdFightText).title;
+  const kit = useTranslation(kitText).title;
   const [confirmReset, setConfirmReset] = useState(false);
   const player = save.playerId ? FIGHTERS[save.playerId] : null;
   const lockedModesHint = !props.onQuickMatch || !props.onPractice ? 'locked-modes-hint' : undefined;
@@ -214,6 +217,11 @@ export function TitleScreen(props: TitleProps) {
             {t.lockedModes}
           </p>
         )}
+        <MenuButton onClick={props.onStats}>
+          <span className="inline-flex items-center gap-2">
+            <ChartColumn className="size-5" aria-hidden="true" /> {kit.stats}
+          </span>
+        </MenuButton>
         <TitleExtras
           onHowTo={props.onHowTo}
           onDemo={props.onDemo}

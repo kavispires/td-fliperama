@@ -165,7 +165,7 @@ export function resolveFighterHit(state: MatchState, defender: FighterState, ctx
   const stop = HITSTOP[def.weight];
 
   if (isParrying(defender, defMove) && !isUnblockable(def)) {
-    state.events.push({ type: 'parry', x: defender.x, y: defender.y - 60 });
+    state.events.push({ type: 'parry', x: defender.x, y: defender.y - 60, slot: defender.slot });
     defender.flash = 10;
     // Skip straight to the parry's recovery.
     if (defMove) defender.moveFrame = defMove.startup + defMove.active;
@@ -197,7 +197,7 @@ export function resolveFighterHit(state: MatchState, defender: FighterState, ctx
     defender.flash = 8;
     defender.hitstop = stop;
     if (attacker && !ctx.isProjectile) attacker.hitstop = stop;
-    state.events.push({ type: 'armor', x: defender.x, y: defender.y - 60 });
+    state.events.push({ type: 'armor', x: defender.x, y: defender.y - 60, slot: defender.slot });
     return 'armored';
   }
 
@@ -215,7 +215,7 @@ export function resolveFighterHit(state: MatchState, defender: FighterState, ctx
       ctx.dir,
       ctx.source === 'boss' ? 'boss' : ctx.source,
     );
-    state.events.push({ type: 'block', x: ctx.x, y: ctx.y });
+    state.events.push({ type: 'block', x: ctx.x, y: ctx.y, slot: defender.slot });
     return 'blocked';
   }
 
@@ -258,7 +258,7 @@ export function resolveFighterHit(state: MatchState, defender: FighterState, ctx
     if (attacker.comboCount >= 2)
       state.events.push({ type: 'combo', slot: attacker.slot, hits: attacker.comboCount });
   }
-  if (def.knockdown) state.events.push({ type: 'knockdown', x: defender.x });
+  if (def.knockdown) state.events.push({ type: 'knockdown', x: defender.x, attacker: ctx.source });
   return 'hit';
 }
 

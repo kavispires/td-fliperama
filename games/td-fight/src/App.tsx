@@ -12,8 +12,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/soundEngine';
 import { ladderDifficulty } from './engine/ai';
 import { BOSS_NAME } from './engine/boss';
-import { FIGHTERS, getFighter, isFighterId } from './engine/fighters';
+import { FIGHTERS, getFighter, isFighterId, rosterFighterIds } from './engine/fighters';
 import { buildLadder, fighterUnlockOrder, GENERIC_STAGES, type LadderMatch } from './engine/progression';
+import { tallyArcadeClear } from './engine/stats';
 import type { FighterId, GameEvent, GameMode, HudSnapshot, OpponentId } from './engine/types';
 import { fighterText, moveName } from './i18n/content';
 import { tdFightText } from './i18n/text';
@@ -37,6 +38,7 @@ import {
   UnlockModal,
 } from './ui/Menus';
 import { SpriteInspector } from './ui/SpriteInspector';
+import { StatsScreen } from './ui/Stats';
 import { TouchControls } from './ui/TouchControls';
 
 function useMediaQuery(query: string): boolean {
@@ -78,6 +80,7 @@ type Screen =
   | { kind: 'fight' }
   | { kind: 'victory' }
   | { kind: 'credits' }
+  | { kind: 'stats' }
   | { kind: 'inspector' };
 
 type Outcome = { kind: 'none' } | { kind: 'won' } | { kind: 'lost' } | { kind: 'unlock'; id: FighterId };
@@ -188,11 +191,19 @@ function TdFight() {
             },
             difficulty: session.difficulty,
             cpuP1: session.p1Cpu,
+            demo: session.demo,
             cheats: debugTools,
           })
         : null,
     [session, debugTools],
   );
+  /** The last session whose stats went into the save (each session commits once: match end, retry or quit). */
+  const statsCommitted = useRef(0);
+  const commitStats = useCallback(() => {
+    if (!session || !controller || statsCommitted.current === session.id) return;
+    statsCommitted.current = session.id;
+    if (controller.runStats) useSaveStore.getState().recordStats(controller.runStats);
+  }, [session, controller]);
   useEffect(() => {
     if (controller) controller.state.easySpecials = save.easySpecials;
   }, [controller, save.easySpecials]);
@@ -270,6 +281,7 @@ function TdFight() {
 
   const startSession = useCallback(
     (next: Omit<Session, 'id' | 'seed'>) => {
+      commitStats();
       sound.unlock();
       if (next.p2 !== 'fusion') sound.ui('fight');
       sessionCount.current += 1;
@@ -284,7 +296,7 @@ function TdFight() {
       });
       setScreen({ kind: 'fight' });
     },
-    [sound],
+    [sound, commitStats],
   );
 
   const startLadderMatch = useCallback(
@@ -332,6 +344,9 @@ function TdFight() {
       return;
     }
     const won = controller.state.matchWinner === 0;
+    if (won && controller.runStats && session.mode === 'arcade' && session.p2 === 'boss')
+      tallyArcadeClear(controller.runStats, session.p1);
+    commitStats();
     if (!won) {
       setOutcome({ kind: 'lost' });
       return;
@@ -344,7 +359,7 @@ function TdFight() {
     }
     if (session.mode === 'arcade' && session.p2 === 'boss') useSaveStore.getState().defeatBoss();
     setOutcome({ kind: 'won' });
-  }, [hud?.phase, session, controller, sound]);
+  }, [hud?.phase, session, controller, sound, commitStats]);
 
   const practice = session?.mode === 'practice';
   useEffect(() => {
@@ -371,6 +386,7 @@ function TdFight() {
   }, [controller, showSettings, sound]);
 
   const toTitle = () => {
+    commitStats();
     window.clearTimeout(demoEnd.current);
     setSession(null);
     setRun(null);
@@ -485,6 +501,20 @@ function TdFight() {
     );
   }
 
+  if (screen.kind === 'stats') {
+    return (
+      <>
+        <StatsScreen
+          stats={save.stats}
+          fighters={available}
+          locked={Math.max(0, rosterFighterIds(save.rosterMode).length - available.length)}
+          onBack={() => setScreen({ kind: 'title' })}
+        />
+        <HubLink />
+      </>
+    );
+  }
+
   if (screen.kind === 'credits') return <CreditsRoll onDone={toTitle} />;
 
   if (screen.kind === 'victory' && run) {
@@ -543,7 +573,14 @@ function TdFight() {
               fighterId={session.p1}
               onResume={togglePause}
               onRetry={retry}
-              onQuit={arcade ? () => setScreen({ kind: 'ladder' }) : toTitle}
+              onQuit={
+                arcade
+                  ? () => {
+                      commitStats();
+                      setScreen({ kind: 'ladder' });
+                    }
+                  : toTitle
+              }
               onSettings={() => setShowSettings(true)}
             />
           )}
@@ -698,6 +735,7 @@ function TdFight() {
         onArcade={() => setScreen({ kind: 'select', mode: 'arcade' })}
         onQuickMatch={sideModesUnlocked ? () => setScreen({ kind: 'select', mode: 'versus_ai' }) : undefined}
         onPractice={sideModesUnlocked ? () => setScreen({ kind: 'select', mode: 'practice' }) : undefined}
+        onStats={() => setScreen({ kind: 'stats' })}
         onInspector={debugTools ? () => setScreen({ kind: 'inspector' }) : undefined}
         onHowTo={() => setShowHowTo(true)}
         onDemo={startDemo}

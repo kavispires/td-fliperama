@@ -24,6 +24,7 @@ import {
 } from './engine/progression';
 import { BOSS_ID, playableIds, RACERS } from './engine/racers';
 import { debugFireItem, humanKart, type RaceResult, raceResults } from './engine/simulation';
+import { type KartStatBook, recordLapTimes, statDriver, tallyEvent } from './engine/stats';
 import { CUP_TRACKS, TRACK_IDS, TRACKS } from './engine/tracks';
 import type { CupId, GameEvent, GameMode, HudSnapshot, ItemType, RaceConfig, RacerId } from './engine/types';
 import { cupName, trackName } from './i18n/content';
@@ -38,6 +39,7 @@ import { CALLOUTS, type Callout, formatTime, Hud, Officials } from './ui/Hud';
 import { HowToPlay, PauseOverlay, SettingsModal, Title } from './ui/Menus';
 import { Banner, Podium, type ResultAction, ResultsOverlay } from './ui/Results';
 import { SpriteInspector } from './ui/SpriteInspector';
+import { StatsScreen } from './ui/Stats';
 import { TouchControls } from './ui/TouchControls';
 
 function useMediaQuery(query: string): boolean {
@@ -52,7 +54,7 @@ function useMediaQuery(query: string): boolean {
   return matches;
 }
 
-type Screen = 'title' | 'setup' | 'sprites' | 'podium';
+type Screen = 'title' | 'setup' | 'sprites' | 'podium' | 'stats';
 
 /** A Grand Prix in progress: the cup, the race index (0-2) and the standings before that race. */
 type GpRun = { cup: CupId; race: number; standings: Standing[] };
@@ -226,6 +228,10 @@ function TdKart() {
     unlocked200: boolean;
   } | null>(null);
   const sessionCount = useRef(0);
+  /** The human kart's stats for the current session (never the demo). */
+  const runStats = useRef<KartStatBook>({});
+  /** The last session whose stats went into the save (each session commits once). */
+  const statsCommitted = useRef(0);
   const demoEnd = useRef(0);
   /** Winning the Rainbow Showdown: congratulations and the credits before the results. */
   const [ending, setEnding] = useState(false);
@@ -355,9 +361,18 @@ function TdKart() {
     return () => window.clearTimeout(id);
   }, [showGo]);
 
+  /** Adds the session's stats to the save: once per session (race end, quit or restart). */
+  const commitStats = useCallback(() => {
+    if (!session || session.demo || statsCommitted.current === session.id) return;
+    statsCommitted.current = session.id;
+    useSaveStore.getState().recordStats(runStats.current);
+  }, [session]);
+
   const launch = useCallback(
     (config: RaceConfig, gp: GpRun | null, demo = false) => {
       sound.unlock();
+      commitStats();
+      runStats.current = {};
       sessionCount.current += 1;
       const boss = config.mode === 'boss_showdown';
       const instantFusionSkip = boss && fusionSeen.current;
@@ -377,7 +392,7 @@ function TdKart() {
         demo,
       });
     },
-    [sound],
+    [sound, commitStats],
   );
 
   const startFromSetup = () => {
@@ -389,6 +404,7 @@ function TdKart() {
 
   const toTitle = () => {
     window.clearTimeout(demoEnd.current);
+    commitStats();
     setSession(null);
     setFinish(null);
     setPaused(false);
@@ -398,6 +414,7 @@ function TdKart() {
   useDemoExit(!!session?.demo, toTitle);
 
   const toSetup = () => {
+    commitStats();
     setSession(null);
     setFinish(null);
     setPaused(false);
@@ -420,6 +437,7 @@ function TdKart() {
     let record: Finish['record'] = null;
     let bossWon: boolean | null = null;
     const { config } = current;
+    commitStats();
     if (current.gp) {
       outcome = store.recordGpRace(config.trackId, config.playerRacer, rank);
       standings = addRacePoints(current.gp.standings, results);
@@ -450,8 +468,16 @@ function TdKart() {
 
   const onEvents = (events: GameEvent[]) => {
     if (!controller || !session) return;
-    const humanId = humanKart(controller.state)?.id;
+    const human = humanKart(controller.state);
+    const humanId = human?.id;
+    const driver =
+      session.demo || statsCommitted.current === session.id ? null : statDriver(controller.state);
     for (const event of events) {
+      if (driver && human) {
+        tallyEvent(runStats.current, driver, event);
+        if (event.type === 'finish' && event.kartId === driver.kartId)
+          recordLapTimes(runStats.current, driver.racerId, human.lapTimesMs);
+      }
       if (event.type === 'go') {
         showCallout(CALLOUTS.go, 'go');
         setShowGo(true);
@@ -500,6 +526,7 @@ function TdKart() {
       );
     }
     if (screen === 'sprites' && debug) return <SpriteInspector onClose={() => setScreen('title')} />;
+    if (screen === 'stats') return <StatsScreen save={save} onBack={() => setScreen('title')} />;
     if (screen === 'podium' && podium) {
       return (
         <Podium
@@ -544,6 +571,7 @@ function TdKart() {
           }}
           onSettings={() => setShowSettings(true)}
           onHowTo={() => setShowHowTo(true)}
+          onStats={() => setScreen('stats')}
           onDemo={() => launch(demoConfig(), null, true)}
           onInspector={() => setScreen('sprites')}
           onUnlockAll={save.setUnlockAll}

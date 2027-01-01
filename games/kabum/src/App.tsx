@@ -20,7 +20,6 @@ import {
   stageConfig,
   stageDef,
 } from './engine/campaign';
-import { isFriend } from './engine/characters';
 import type { FriendId, GameEvent, GameMode, HudSnapshot, MatchConfig } from './engine/types';
 import { kabumText } from './i18n/text';
 import { type CampaignSave, useSaveStore } from './state/useSaveStore';
@@ -35,9 +34,10 @@ import { GameController, type Session } from './ui/gameController';
 import { MatchSetup } from './ui/MatchSetup';
 import { type CampaignOutcome, HowToPlay, PhaseOverlay, TitleScreen } from './ui/Menus';
 import { buildMatchConfig, fitSetup } from './ui/matchConfig';
-import { emptyStats, type MatchStats, playerTally, tallyEvents } from './ui/matchStats';
+import { emptyStats, type MatchStats, tallyEvents } from './ui/matchStats';
 import { PowerUpCallout, type PowerUpSplash, splashFor } from './ui/PowerUpCallout';
 import { SpriteInspector } from './ui/SpriteInspector';
+import { StatsScreen } from './ui/Stats';
 import { TouchControls } from './ui/TouchControls';
 
 function useMediaQuery(query: string): boolean {
@@ -52,7 +52,7 @@ function useMediaQuery(query: string): boolean {
   return matches;
 }
 
-type MenuScreen = 'title' | 'map' | 'intro' | 'select' | 'setup' | 'sprites';
+type MenuScreen = 'title' | 'map' | 'intro' | 'select' | 'setup' | 'sprites' | 'stats';
 
 /** Unlocks as the result screen should see them: arenas count once their first stage is cleared. */
 function announcedUnlocks(campaign: CampaignSave, cleared: number, roster: CampaignRoster) {
@@ -97,6 +97,8 @@ function Kabum() {
   const text = useTranslation(kabumText);
   const sessionCount = useRef(0);
   const stats = useRef<MatchStats>(emptyStats());
+  /** The last session whose lifetime stats went into the save (each session commits once). */
+  const statsCommitted = useRef(0);
   const cameos = useMemo(() => new DogCameos(Math.random, rosterDogs(save.rosterMode)), [save.rosterMode]);
   const debug = useMemo(() => isDebugMode(), []);
   const player = save.campaign.playerId;
@@ -128,6 +130,13 @@ function Kabum() {
     () => (session ? new GameController(session.config, { cheats: debug, demo: session.demo }) : null),
     [session, debug],
   );
+
+  /** Adds the match's per-friend stats to the save: once per session (match end, quit or restart). */
+  const commitStats = useCallback(() => {
+    if (!session || !controller || session.demo || statsCommitted.current === session.id) return;
+    statsCommitted.current = session.id;
+    useSaveStore.getState().recordStats(controller.runStats);
+  }, [session, controller]);
 
   const phase = hud?.phase;
   useGamepadMenu(!session || showSettings || phase === 'paused' || phase === 'match_end');
@@ -267,12 +276,6 @@ function Kabum() {
     (events: GameEvent[]) => {
       if (!controller) return;
       tallyEvents(stats.current, events);
-      if (!session?.demo) {
-        const { bombs, kills } = playerTally(events);
-        const me = controller.state.bombers.find((b) => b.id === 'p1')?.characterId;
-        if (me && isFriend(me) && (bombs || kills))
-          useSaveStore.getState().addCharacterTally(me, bombs, kills);
-      }
       const picked = splashFor(events, getLanguage());
       if (picked) {
         splashCount.current += 1;
@@ -289,6 +292,7 @@ function Kabum() {
         } else if (event.type === 'match_end') {
           const { state } = controller;
           const p1 = state.bombers.find((b) => b.id === 'p1');
+          commitStats();
           setResults(structuredClone(stats.current));
           setNewBest(
             useSaveStore.getState().recordMatch({
@@ -313,7 +317,7 @@ function Kabum() {
         }
       }
     },
-    [controller, cameos, sound, campaignStage, session, leaveDemo, roster],
+    [controller, cameos, sound, campaignStage, session, leaveDemo, roster, commitStats],
   );
 
   const settings = showSettings && (
@@ -330,6 +334,16 @@ function Kabum() {
 
   if (!session || !controller) {
     if (screen === 'sprites' && debug) return <SpriteInspector onClose={() => setScreen('title')} />;
+    if (screen === 'stats' && player) {
+      return (
+        <StatsScreen
+          rosterMode={save.rosterMode}
+          unlocked={unlocks.characters}
+          stats={save.friendStats}
+          onBack={() => setScreen('title')}
+        />
+      );
+    }
     if (!player) {
       return (
         <>
@@ -383,7 +397,7 @@ function Kabum() {
           roster={roster.mode}
           selected={freePlayer}
           unlocked={unlocks.characters}
-          lifetime={save.stats.characters}
+          lifetime={save.friendStats}
           onSelect={save.setPreferredCharacter}
           onBack={() => setScreen('title')}
           onNext={() => setScreen('setup')}
@@ -420,6 +434,7 @@ function Kabum() {
             setScreen('select');
           }}
           onHowTo={() => setShowHowTo(true)}
+          onStats={() => setScreen('stats')}
           onDemo={startDemo}
           onSettings={() => setShowSettings(true)}
           onReset={save.resetSave}
@@ -487,9 +502,13 @@ function Kabum() {
                   : null
               }
               onResume={() => controller.resume()}
-              onRestart={() => launch(session.config)}
+              onRestart={() => {
+                commitStats();
+                launch(session.config);
+              }}
               onSettings={() => setShowSettings(true)}
               onMenu={() => {
+                commitStats();
                 if (campaignStage !== null) return toMap();
                 setSession(null);
                 setScreen('title');

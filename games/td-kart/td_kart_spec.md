@@ -211,6 +211,12 @@ games/td-kart/
 - **Single Race (VS):** Pick any unlocked racer, any unlocked course, CC class, and optional **Equal Stats** toggle; race 7 CPUs.
 - **Time Trial:** Solo run on any unlocked course starting with 3 Mushrooms; saves best lap and total time in `localStorage`.
 
+### As built: Stats
+
+- A **Stats** button on the Title opens the shared per-racer Stats screen (`src/ui/Stats.tsx`): tabs Racing (races, wins, podiums, laps, best lap, best place, wrong ways), Driving (hops, drift sparks, mini-turbos, jumps, dog rescues, wall hits), Items (boxes, items used, hits taken, spin-outs, coxinhas grabbed / dropped) and Records (Rainbow Showdown wins).
+- `src/engine/stats.ts` tallies the human kart's events only (never CPUs or the autopilot demo); every mode counts, Time Trial included (a solo run adds races, laps and best lap but no wins/podiums/place). In the 1v1 showdown only 1st is a podium.
+- The race's numbers go into the save once per race (race end, or quit/restart mid-race). Save `td-kart:v1` is now persist version 2 (v1 saves start with empty stats). Reset save clears stats; a roster switch keeps them. Rows: unlocked racers of the active roster; the boss only once unlocked.
+
 ---
 
 ## 5. The 10 Racers (Stats & Visual Reference)

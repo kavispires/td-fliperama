@@ -1013,7 +1013,7 @@ function explode(state: GameState, bomb: Bomb): void {
         addFlame(x, y, last || bomb.kind !== 'pierce' ? 'tip' : 'mid', dir);
         if (!state.crumbles.some((c) => c.x === x && c.y === y)) {
           state.crumbles.push({ x, y, timer: CRUMBLE_SEC, creditId: bomb.creditId });
-          state.events.push({ type: 'block_destroyed', x, y });
+          state.events.push({ type: 'block_destroyed', x, y, byId: bomb.creditId });
         }
         if (bomb.kind !== 'pierce') break;
         continue;
@@ -1188,7 +1188,7 @@ function erupt(state: GameState, vent: FlameVent): void {
     addFlame(x, y, part, dir);
     if (kind === 'soft' && !state.crumbles.some((c) => c.x === x && c.y === y)) {
       state.crumbles.push({ x, y, timer: CRUMBLE_SEC, creditId: null });
-      state.events.push({ type: 'block_destroyed', x, y });
+      state.events.push({ type: 'block_destroyed', x, y, byId: null });
     }
     const pickup = state.pickups.find((p) => p.x === x && p.y === y);
     if (pickup) hitPickup(state, pickup.id);
@@ -1231,7 +1231,7 @@ function hurtBomber(state: GameState, b: Bomber, byId: BomberId | null): void {
   if (b.hp > 1) {
     b.hp -= 1;
     b.invulnTimer = BOSS_HIT_INVULN_SEC;
-    state.events.push({ type: 'boss_hit', bomberId: b.id, hp: b.hp });
+    state.events.push({ type: 'boss_hit', bomberId: b.id, hp: b.hp, byId });
     if (isBoss(b) && b.bossTelegraph <= 0) startBossShimmer(state, b);
     return;
   }

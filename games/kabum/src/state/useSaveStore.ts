@@ -1,13 +1,17 @@
 import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
+import { mergeStatBooks, sanitizeStatBook } from '@shared/stats';
 import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { ARENA_IDS } from '../engine/arenas';
 import { STAGE_COUNT } from '../engine/campaign';
 import { ALL_CHARACTER_IDS as CHARACTER_IDS } from '../engine/characters';
+import { type FriendStats, STAT_KEYS } from '../engine/stats';
 import type { ArenaLayoutKind, ArenaTheme, CpuDifficulty, FriendId, GameMode } from '../engine/types';
 
 export const STORAGE_KEY = 'kabum:v1';
+/** Persist version: 2 moved the per-friend bombs / K.O. record into the lifetime `friendStats`. */
+export const SAVE_VERSION = 2;
 
 /** The Match Setup choices, remembered between visits. `cpuPicks` null = random rival. */
 export interface MatchSetup {
@@ -28,14 +32,6 @@ export interface SaveStats {
   battleWins: number;
   coinRushWins: number;
   bestCoins: Record<ArenaTheme, number>;
-  /** Lifetime tallies per friend, from the player's own (non-demo) matches. */
-  characters: Partial<Record<FriendId, CharacterTally>>;
-}
-
-export interface CharacterTally {
-  bombs: number;
-  /** Rivals KO'd with your bombs (self-KOs don't count). */
-  kills: number;
 }
 
 /** Campaign progress; free-play unlocks are derived from it (see `engine/campaign.ts`). */
@@ -61,6 +57,8 @@ export interface SaveData {
   preferredCharacter: FriendId;
   setup: MatchSetup;
   stats: SaveStats;
+  /** Lifetime numbers per friend from the player's own (non-demo) matches: the Stats screen. */
+  friendStats: FriendStats;
   muted: boolean;
   musicVolume: number;
   effectsVolume: number;
@@ -78,7 +76,8 @@ interface SaveStore extends SaveData {
   setSetup: (setup: MatchSetup) => void;
   /** Records a finished match; returns true when a Coin Rush total is the arena's new best. */
   recordMatch: (result: { mode: GameMode; arena: ArenaTheme; won: boolean; coins: number }) => boolean;
-  addCharacterTally: (id: FriendId, bombs: number, kills: number) => void;
+  /** Adds one match's per-friend numbers to the lifetime totals. */
+  recordStats: (run: FriendStats) => void;
   toggleMute: () => void;
   setVolume: (channel: VolumeChannel, value: number) => void;
   /** Erases campaign progress, stats, picks and setup; keeps sound settings. */
@@ -116,7 +115,8 @@ export const initialSave: SaveData = {
   campaign: initialCampaign,
   preferredCharacter: 'kavis',
   setup: DEFAULT_SETUP,
-  stats: { matchesPlayed: 0, battleWins: 0, coinRushWins: 0, bestCoins: emptyBest(), characters: {} },
+  stats: { matchesPlayed: 0, battleWins: 0, coinRushWins: 0, bestCoins: emptyBest() },
+  friendStats: {},
   muted: false,
   musicVolume: 100,
   effectsVolume: 100,
@@ -174,22 +174,39 @@ export function sanitizeStats(raw: unknown): SaveStats {
   const saved = (raw && typeof raw === 'object' ? raw : {}) as Partial<SaveStats>;
   const best = emptyBest();
   for (const id of ARENA_IDS) best[id] = count(saved.bestCoins?.[id]);
-  const characters: Partial<Record<FriendId, CharacterTally>> = {};
-  const rawCharacters = (
-    saved.characters && typeof saved.characters === 'object' ? saved.characters : {}
-  ) as Record<string, Partial<CharacterTally> | undefined>;
-  for (const id of CHARACTER_IDS) {
-    const tally = rawCharacters[id];
-    if (tally && typeof tally === 'object')
-      characters[id] = { bombs: count(tally.bombs), kills: count(tally.kills) };
-  }
   return {
     matchesPlayed: count(saved.matchesPlayed),
     battleWins: count(saved.battleWins),
     coinRushWins: count(saved.coinRushWins),
     bestCoins: best,
-    characters,
   };
+}
+
+export function sanitizeFriendStats(raw: unknown): FriendStats {
+  return sanitizeStatBook(raw, CHARACTER_IDS, STAT_KEYS);
+}
+
+/**
+ * Brings an older save up to `SAVE_VERSION`, keeping everything else as is. Version 1 kept bombs and K.O.s per
+ * friend in `stats.characters`; they seed `bombsPlaced` and `rivalKOs`.
+ */
+export function migrateSave(persisted: unknown, version: number): unknown {
+  const saved = (persisted && typeof persisted === 'object' ? persisted : {}) as Record<string, unknown>;
+  if (version >= 2) return saved;
+  const stats = (saved.stats && typeof saved.stats === 'object' ? saved.stats : {}) as Record<
+    string,
+    unknown
+  >;
+  const { characters, ...rest } = stats;
+  const friendStats: Record<string, Record<string, unknown>> = {};
+  if (characters && typeof characters === 'object') {
+    for (const [id, tally] of Object.entries(characters as Record<string, unknown>)) {
+      if (!tally || typeof tally !== 'object') continue;
+      const { bombs, kills } = tally as Record<string, unknown>;
+      friendStats[id] = { bombsPlaced: bombs, rivalKOs: kills };
+    }
+  }
+  return { ...saved, stats: rest, friendStats: sanitizeFriendStats(friendStats) };
 }
 
 export const useSaveStore = create<SaveStore>()(
@@ -233,22 +250,11 @@ export const useSaveStore = create<SaveStore>()(
             battleWins: stats.battleWins + (mode === 'battle' && won ? 1 : 0),
             coinRushWins: stats.coinRushWins + (mode === 'coin_rush' && won ? 1 : 0),
             bestCoins: record ? { ...stats.bestCoins, [arena]: coins } : stats.bestCoins,
-            characters: stats.characters,
           },
         });
         return record;
       },
-      addCharacterTally: (id, bombs, kills) => {
-        if (bombs <= 0 && kills <= 0) return;
-        const { stats } = get();
-        const was = stats.characters[id] ?? { bombs: 0, kills: 0 };
-        set({
-          stats: {
-            ...stats,
-            characters: { ...stats.characters, [id]: { bombs: was.bombs + bombs, kills: was.kills + kills } },
-          },
-        });
-      },
+      recordStats: (run) => set((state) => ({ friendStats: mergeStatBooks(state.friendStats, run) })),
       toggleMute: () => set((state) => ({ muted: !state.muted })),
       setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),
       resetSave: () => {
@@ -265,7 +271,8 @@ export const useSaveStore = create<SaveStore>()(
     }),
     {
       name: STORAGE_KEY,
-      version: 1,
+      version: SAVE_VERSION,
+      migrate: (persisted, version) => migrateSave(persisted, version) as SaveStore,
       storage: createJSONStorage(() => localStorage),
       partialize: ({
         rosterMode,
@@ -273,6 +280,7 @@ export const useSaveStore = create<SaveStore>()(
         preferredCharacter,
         setup,
         stats,
+        friendStats,
         muted,
         musicVolume,
         effectsVolume,
@@ -282,6 +290,7 @@ export const useSaveStore = create<SaveStore>()(
         preferredCharacter,
         setup,
         stats,
+        friendStats,
         muted,
         musicVolume,
         effectsVolume,
@@ -295,6 +304,7 @@ export const useSaveStore = create<SaveStore>()(
           preferredCharacter: oneOf(saved.preferredCharacter, CHARACTER_IDS, initialSave.preferredCharacter),
           setup: sanitizeSetup(saved.setup),
           stats: sanitizeStats(saved.stats),
+          friendStats: sanitizeFriendStats(saved.friendStats),
           muted: saved.muted === true,
           musicVolume: volumePercent(saved.musicVolume),
           effectsVolume: volumePercent(saved.effectsVolume),

@@ -367,19 +367,20 @@ export type GameEvent =
       attacker: Slot | 'boss';
       color: string;
     }
-  | { type: 'block'; x: number; y: number }
+  | { type: 'block'; x: number; y: number; slot: Slot }
   | { type: 'clink'; x: number; y: number }
   | { type: 'kick_hint'; x: number; y: number }
   | { type: 'special'; slot: Slot; moveId: string; style?: ProjectileStyle }
-  | { type: 'projectile_clash'; x: number; y: number }
-  | { type: 'parry'; x: number; y: number }
-  | { type: 'armor'; x: number; y: number }
-  | { type: 'throw'; x: number; y: number }
+  | { type: 'projectile_clash'; x: number; y: number; slots: [Slot | 'boss', Slot | 'boss'] }
+  | { type: 'parry'; x: number; y: number; slot: Slot }
+  | { type: 'armor'; x: number; y: number; slot: Slot }
+  | { type: 'throw'; x: number; y: number; slot: Slot }
   | { type: 'glare'; x: number; y: number }
   | { type: 'teleport'; x: number; y: number }
-  | { type: 'heal'; x: number; y: number; amount: number }
-  | { type: 'reflect'; x: number; y: number }
-  | { type: 'knockdown'; x: number }
+  | { type: 'heal'; x: number; y: number; amount: number; slot: Slot }
+  | { type: 'reflect'; x: number; y: number; slot: Slot }
+  /** `attacker` is set when a hit knocks down; a landing thud has none. */
+  | { type: 'knockdown'; x: number; attacker?: Slot | 'boss' }
   | { type: 'combo'; slot: Slot; hits: number }
   | { type: 'combo_finish'; slot: Slot; name: string; damage: number }
   | { type: 'ko'; x: number; y: number; loser: Slot | 'boss' }

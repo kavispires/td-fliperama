@@ -251,6 +251,14 @@ Kick-button specials are kicks, so they hurt Yvolanda at full strength. **Balanc
 - **Local 2P Versus:** Two players on shared keyboard and/or two gamepads. Both players can pick from any unlocked fighter (mirror matches apply a subtle hue/tint shift to P2).
 - **Practice Mode:** Infinite timer, auto-regenerating HP, optional **Show Hitboxes** toggle, and a **Live Input History** strip to test tap-tap specials and combos.
 
+### As built: Stats
+
+- The title's **Stats** button opens lifetime numbers per fighter (shared `StatsScreen`): one row per fighter you can play, plus how many are still to recruit.
+- **Offense:** hits, damage, specials, best combo (record), signature combos, throws. **Defense:** blocks, parries, KOs taken, perfect rounds. **Style:** jumps, reflects, armored hits, heals. **Career:** matches, wins, rounds won, Arcade clears.
+- Only player 1 is credited, and only in Arcade and Quick Match: never Practice, the Demo or a CPU-controlled player 1. `GameController` tallies events as they drain (`engine/stats.ts`). The App commits each match once, at match end or on retry/quit.
+- `block`, `parry`, `armor`, `throw`, `heal` and `reflect` events carry the acting `slot`, `projectile_clash` carries both `slots`, and a hit knockdown carries its `attacker`.
+- Save version 2 adds `stats`. Older saves keep everything else. Reset progress clears stats; roster changes keep them.
+
 ---
 
 ## 8. Final Boss: The Giant Floating Head

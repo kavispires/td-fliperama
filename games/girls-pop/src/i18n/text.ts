@@ -1,5 +1,6 @@
 import type { Localized } from '@shared/i18n';
 import type { GirlId, GirlOutfit } from '../engine/girls';
+import type { StatGroupId, StatKey } from '../engine/stats';
 import type { GameSpeed, TourId } from '../engine/types';
 
 /**
@@ -42,7 +43,7 @@ const en = {
     best: 'Best',
     bestLevel: (level: number) => `Best level ${level}`,
     resetProgress: 'Reset progress',
-    eraseProgress: 'Erase scores and unlocked stages?',
+    eraseProgress: 'Erase scores, unlocked stages and stats?',
     confirmReset: 'Yes, reset',
     cancel: 'Cancel',
   },
@@ -123,6 +124,32 @@ const en = {
     ],
     label: (dog: string, name: string) => `${dog} cheers for ${name}`,
   },
+  stats: {
+    intro: 'Every balloon, prize and stage each girl has ever popped through. Demo runs don’t count.',
+    empty: 'Nothing popped yet. Go pop some balloons!',
+    player: 'Player',
+    groups: { popping: 'Popping', gear: 'Gear', survival: 'Survival', progress: 'Progress' } satisfies Record<
+      StatGroupId,
+      string
+    >,
+    labels: {
+      popped: 'Balloons popped',
+      hexagons: 'Hexagons',
+      stars: 'Stars',
+      armorBroken: 'Armor broken',
+      shots: 'Shots',
+      pickups: 'Prizes grabbed',
+      freezes: 'Freezes',
+      dynamiteWaves: 'Dynamite blasts',
+      hitsTaken: 'Hits taken',
+      shieldsBroken: 'Shields broken',
+      livesEarned: 'Lives earned',
+      stagesCleared: 'Stages cleared',
+      tourWins: 'Tour wins',
+      gamesOver: 'Games over',
+      bestPanicLevel: 'Best Panic level',
+    } satisfies Record<StatKey, string>,
+  },
 };
 
 export type BiaPopText = typeof en;
@@ -157,7 +184,7 @@ export const biaPopText: Localized<BiaPopText> = {
       best: 'Recorde',
       bestLevel: (level) => `Melhor nível ${level}`,
       resetProgress: 'Apagar progresso',
-      eraseProgress: 'Apagar recordes e fases liberadas?',
+      eraseProgress: 'Apagar recordes, fases liberadas e números?',
       confirmReset: 'Sim, apagar',
       cancel: 'Cancelar',
     },
@@ -244,6 +271,29 @@ export const biaPopText: Localized<BiaPopText> = {
         'Estrela do pop!',
       ],
       label: (dog, name) => `${dog} comemora com a ${name}`,
+    },
+    stats: {
+      intro: 'Todo balão, prêmio e fase que cada menina já estourou por aí. O Demo não conta.',
+      empty: 'Nenhum balão estourado ainda. Bora estourar!',
+      player: 'Jogadora',
+      groups: { popping: 'Estouros', gear: 'Arsenal', survival: 'Sobrevivência', progress: 'Progresso' },
+      labels: {
+        popped: 'Balões estourados',
+        hexagons: 'Hexágonos',
+        stars: 'Estrelas',
+        armorBroken: 'Armaduras quebradas',
+        shots: 'Tiros',
+        pickups: 'Prêmios pegos',
+        freezes: 'Congeladas',
+        dynamiteWaves: 'Explosões de dinamite',
+        hitsTaken: 'Pancadas levadas',
+        shieldsBroken: 'Escudos quebrados',
+        livesEarned: 'Vidas ganhas',
+        stagesCleared: 'Fases vencidas',
+        tourWins: 'Turnês vencidas',
+        gamesOver: 'Game overs',
+        bestPanicLevel: 'Melhor nível no Pânico',
+      },
     },
   },
 };

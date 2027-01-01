@@ -32,6 +32,31 @@ describe('CPU vs CPU demo', () => {
   });
 });
 
+describe('Stats', () => {
+  const human = { setup, difficulty: 0.9 };
+
+  it("tallies a Quick Match for player 1's fighter as events drain", () => {
+    const controller = new GameController(human);
+    for (let i = 0; i < 60 * 600 && controller.state.phase !== 'match_end'; i++) {
+      controller.advance(FIXED_DT);
+      controller.drainEvents();
+    }
+    expect(controller.runStats).toMatchObject({ marcelo: { matches: 1 } });
+    expect(Object.keys(controller.runStats ?? {})).toEqual(['marcelo']);
+  });
+
+  it('never counts the Demo, a CPU player 1 or Practice', () => {
+    const demo = new GameController({ ...human, cpuP1: true, demo: true });
+    const watch = new GameController({ ...human, cpuP1: true });
+    const practice = new GameController({ ...human, setup: { ...setup, mode: 'practice' } });
+    for (const controller of [demo, watch, practice]) {
+      play(controller, 20);
+      controller.drainEvents();
+      expect(controller.runStats).toBeNull();
+    }
+  });
+});
+
 describe('Practice special buttons', () => {
   it.each(ALL_FIGHTER_IDS)("perform every one of %s's specials", (id) => {
     for (const { moveId, motion, button } of FIGHTERS[id].specials) {

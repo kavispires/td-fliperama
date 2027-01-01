@@ -1,9 +1,11 @@
 import { useLanguage, useTranslation } from '@shared/i18n';
 import { ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
+import { kitText } from '@shared/ui/text';
 import clsx from 'clsx';
 import {
   ArrowRight,
+  BarChart3,
   ClipboardList,
   Crown,
   Home,
@@ -52,6 +54,7 @@ interface TitleProps {
   save: SaveData;
   onLeague: () => void;
   onEndless: () => void;
+  onStats: () => void;
   onDemo: () => void;
   onHowTo: () => void;
   onSettings: () => void;
@@ -69,6 +72,7 @@ export function TitleScreen(props: TitleProps) {
   const { roster } = save;
   const text = useTranslation(josistasText);
   const t = text.title;
+  const kit = useTranslation(kitText).title;
   const controls = useControlsText();
   const [confirmReset, setConfirmReset] = useState(false);
   const won = roster.clearedStages.includes(BOSS_STAGE);
@@ -97,6 +101,11 @@ export function TitleScreen(props: TitleProps) {
                 {t.endlessBest(save.endlessBestStreak, save.endlessBestBpm)}
               </span>
             )}
+          </span>
+        </MenuButton>
+        <MenuButton onClick={props.onStats}>
+          <span className="inline-flex items-center gap-2">
+            <BarChart3 className="size-5" aria-hidden="true" /> {kit.stats}
           </span>
         </MenuButton>
         <TitleExtras

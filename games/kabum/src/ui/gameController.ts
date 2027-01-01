@@ -1,9 +1,11 @@
 import { CheatCode } from '@shared/cheat';
 import { connectedGamepad, PAD_START, padDirections, padPressed } from '@shared/gamepad';
 import { cpuInput } from '../engine/ai';
+import { isFriend } from '../engine/characters';
 import { FIXED_DT, MAX_FRAME_DT } from '../engine/constants';
 import { stepMatch } from '../engine/runner';
 import { cheatWin, createMatch, drainEvents, nextRound, setPaused } from '../engine/simulation';
+import { type FriendStats, tallyEvents } from '../engine/stats';
 import type { GameEvent, GameState, InputState, MatchConfig } from '../engine/types';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
@@ -73,6 +75,8 @@ export type Session = { config: MatchConfig; id: number; demo?: boolean };
  */
 export class GameController {
   state: GameState;
+  /** This match's lifetime-stat tallies for P1's friend (stays empty in the demo). */
+  readonly runStats: FriendStats = {};
   /** Called when the player asks to pause or resume (key, Start); the app owns the pause UI. */
   onPauseToggle: (() => void) | null = null;
   private keys = new Set<Control>();
@@ -206,6 +210,9 @@ export class GameController {
   }
 
   drainEvents(): GameEvent[] {
-    return drainEvents(this.state);
+    const events = drainEvents(this.state);
+    const me = this.state.bombers.find((b) => b.id === 'p1')?.characterId;
+    if (!this.demo && me && isFriend(me)) tallyEvents(this.runStats, me, events);
+    return events;
   }
 }

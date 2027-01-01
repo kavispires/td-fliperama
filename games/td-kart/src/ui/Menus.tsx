@@ -12,8 +12,9 @@ import {
   TitleExtras,
   type VolumeChannel,
 } from '@shared/ui/kit';
+import { kitText } from '@shared/ui/text';
 import clsx from 'clsx';
-import { Flag, Lock, Timer, Trophy } from 'lucide-react';
+import { BarChart3, Flag, Lock, Timer, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { ITEM_TYPES } from '../engine/constants';
 import { isCupOpen, type Progress } from '../engine/progression';
@@ -205,6 +206,7 @@ export function Title({
   onMode,
   onSettings,
   onHowTo,
+  onStats,
   onDemo,
   onInspector,
   onUnlockAll,
@@ -216,6 +218,7 @@ export function Title({
   onMode: (mode: GameMode) => void;
   onSettings: () => void;
   onHowTo: () => void;
+  onStats: () => void;
   onDemo: () => void;
   onInspector: () => void;
   onUnlockAll: (on: boolean) => void;
@@ -223,6 +226,7 @@ export function Title({
 }) {
   const t = useTranslation(tdKartText).title;
   const controls = useTranslation(tdKartText).controls;
+  const kit = useTranslation(kitText).title;
   const [confirm, setConfirm] = useState(false);
   const showdownOpen = isCupOpen(progress, 'rainbow');
   const party = progress.unlockAllPartyMode;
@@ -270,6 +274,11 @@ export function Title({
             {t.showdownLocked}
           </p>
         )}
+        <MenuButton onClick={onStats} className="[@media(max-height:520px)]:col-span-2">
+          <span className="inline-flex items-center gap-2">
+            <BarChart3 className="size-5" aria-hidden="true" /> {kit.stats}
+          </span>
+        </MenuButton>
         <TitleExtras
           onHowTo={onHowTo}
           onDemo={onDemo}

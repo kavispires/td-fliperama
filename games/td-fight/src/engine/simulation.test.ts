@@ -59,7 +59,7 @@ describe('blocking', () => {
 
     const blocked = fightingMatch('kavis', 'mariana', { x1: 380, x2: 420 });
     const blockEvents = eventsOf(blocked, 20, press('lp'), press('block'));
-    expect(blockEvents.some((e) => e.type === 'block')).toBe(true);
+    expect(blockEvents.find((e) => e.type === 'block')).toMatchObject({ slot: 1 });
     expect(p2Of(blocked).hp).toBe(p2Of(blocked).maxHp);
   });
 
@@ -116,7 +116,9 @@ describe('hits', () => {
   it('throws are unblockable and toss the opponent behind', () => {
     const state = fightingMatch('kavis', 'mariana', { x1: 380, x2: 418 });
     run(state, 2, idle, press('block'));
-    run(state, 12, press('right', 'lp'), press('block'));
+    const events = eventsOf(state, 12, press('right', 'lp'), press('block'));
+    expect(events.find((e) => e.type === 'throw')).toMatchObject({ slot: 0 });
+    expect(events.find((e) => e.type === 'knockdown')).toMatchObject({ attacker: 0 });
     expect(p2Of(state).hp).toBe(100 - 14);
     expect(p2Of(state).x).toBeLessThan(state.p1.x);
   });

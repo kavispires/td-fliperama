@@ -1,8 +1,9 @@
 import { type Language, useLanguage, useTranslation } from '@shared/i18n';
 import { type Binding, ButtonPrompt, ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
+import { kitText } from '@shared/ui/text';
 import clsx from 'clsx';
-import { ArrowRight, Bomb, Coins, Crown, Lock, Map as MapIcon, Trophy } from 'lucide-react';
+import { ArrowRight, BarChart3, Bomb, Coins, Crown, Lock, Map as MapIcon, Trophy } from 'lucide-react';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { ARENA_IDS } from '../engine/arenas';
 import {
@@ -40,6 +41,8 @@ interface TitleProps {
   /** Debug builds only: the "unlock everything" switch. */
   onUnlockAll?: (on: boolean) => void;
   onHowTo: () => void;
+  /** Opens the lifetime per-friend Stats screen. */
+  onStats: () => void;
   onDemo: () => void;
   onSettings: () => void;
   onReset: () => void;
@@ -51,6 +54,7 @@ export function TitleScreen(props: TitleProps) {
   const { save, player, modes, campaignComplete, onStart, onHowTo, onSettings, onReset, onSprites } = props;
   const controls = useKabumControls();
   const t = useTranslation(kabumText).title;
+  const kit = useTranslation(kitText).title;
   const language = useLanguage();
   const [confirmReset, setConfirmReset] = useState(false);
   const bestCoins = Math.max(0, ...Object.values(save.stats.bestCoins));
@@ -117,6 +121,11 @@ export function TitleScreen(props: TitleProps) {
             );
           })}
         </div>
+        <MenuButton onClick={props.onStats}>
+          <span className="inline-flex items-center gap-1.5">
+            <BarChart3 className="size-4" aria-hidden="true" /> {kit.stats}
+          </span>
+        </MenuButton>
         <TitleExtras onHowTo={onHowTo} onDemo={props.onDemo} onSettings={onSettings} onSprites={onSprites} />
       </div>
       <dl className="flex flex-wrap justify-center gap-x-5 gap-y-1 rounded-2xl border border-white/10 bg-ink/70 px-4 py-2 text-sm backdrop-blur-sm">

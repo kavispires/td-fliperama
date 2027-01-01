@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { initialSave, isTourUnlocked, migrateTours, type SaveData, useSaveStore } from './useSaveStore';
+import {
+  initialSave,
+  isTourUnlocked,
+  migrateSave,
+  migrateTours,
+  type SaveData,
+  STORAGE_KEY,
+  useSaveStore,
+} from './useSaveStore';
 
 describe('per-Tour saves', () => {
   it('moves a single-Tour save into Classic and unlocks Encore for a past win', () => {
@@ -67,5 +75,46 @@ describe('per-Tour saves', () => {
     expect(save.toursCompleted).toBe(2);
     expect(save.highScoresByTour).toEqual({ classic: 400, encore: 900, superstar: 0 });
     expect(save.highScores.tour).toBe(900);
+  });
+});
+
+describe('stats', () => {
+  it('migrates a version 1 save to empty stats and keeps everything else', () => {
+    const old = { ...initialSave, highScores: { tour: 5_000, panic: 800 }, bestPanicLevel: 7, girl: 'liana' };
+    delete (old as Partial<SaveData>).stats;
+    expect(migrateSave(old, 1)).toEqual({ ...old, stats: {} });
+  });
+
+  it('loads a version 1 save with empty stats and sanitizes stored ones', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ state: { bestPanicLevel: 4, girl: 'alessia' }, version: 1 }),
+    );
+    await useSaveStore.persist.rehydrate();
+    expect(useSaveStore.getState()).toMatchObject({ bestPanicLevel: 4, girl: 'alessia', stats: {} });
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        state: { stats: { bia: { popped: 12, shots: -3, junk: 9, hexagons: 'x' }, nobody: { popped: 1 } } },
+        version: 2,
+      }),
+    );
+    await useSaveStore.persist.rehydrate();
+    expect(useSaveStore.getState().stats).toEqual({ bia: { popped: 12 } });
+    localStorage.removeItem(STORAGE_KEY);
+  });
+
+  it('adds runs up, keeps the best Panic level, and a reset clears them but not the girl', () => {
+    useSaveStore.setState({ ...initialSave, girl: 'liana' });
+    const store = useSaveStore.getState();
+    store.recordStats({ liana: { popped: 10, bestPanicLevel: 6 } });
+    store.recordStats({ liana: { popped: 5, bestPanicLevel: 3 }, bia: { shots: 2 } });
+    expect(useSaveStore.getState().stats).toEqual({
+      liana: { popped: 15, bestPanicLevel: 6 },
+      bia: { shots: 2 },
+    });
+    useSaveStore.getState().resetSave();
+    expect(useSaveStore.getState()).toMatchObject({ stats: {}, girl: 'liana' });
   });
 });

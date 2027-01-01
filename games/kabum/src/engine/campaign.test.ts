@@ -253,7 +253,9 @@ describe('boss', () => {
     expect(boss.alive).toBe(true);
     expect(boss.hp).toBe(BOSS_HP - 1);
     expect(boss.invulnTimer).toBeCloseTo(BOSS_HIT_INVULN_SEC - FIXED_DT, 1);
-    expect(eventsOf(state, 'boss_hit')).toEqual([{ type: 'boss_hit', bomberId: 'cpu1', hp: BOSS_HP - 1 }]);
+    expect(eventsOf(state, 'boss_hit')).toEqual([
+      { type: 'boss_hit', bomberId: 'cpu1', hp: BOSS_HP - 1, byId: 'p1' },
+    ]);
     expect(eventsOf(state, 'boss_shimmer')).toHaveLength(1);
     run(state, 5);
     expect(boss.hp).toBe(BOSS_HP - 1);

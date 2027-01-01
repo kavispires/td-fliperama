@@ -1,10 +1,14 @@
 import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
+import { mergeStatBooks, sanitizeStatBook } from '@shared/stats';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { isFighterId, rosterFighterIds } from '../engine/fighters';
+import { ALL_FIGHTER_IDS, isFighterId, rosterFighterIds } from '../engine/fighters';
+import { type RunStats, STAT_BESTS, STAT_KEYS } from '../engine/stats';
 import type { FighterId } from '../engine/types';
 
 export const STORAGE_KEY = 'td-fight:v1';
+/** Persist version: 2 added per-fighter lifetime stats. */
+export const SAVE_VERSION = 2;
 
 export interface SaveData {
   /** The hub roster this save was played with (missing = classic). */
@@ -20,6 +24,8 @@ export interface SaveData {
   exaggeratedBlood: boolean;
   /** Three quick taps of a button fire that button's special, no motion needed. */
   easySpecials: boolean;
+  /** Lifetime numbers per fighter played (the Stats screen). */
+  stats: RunStats;
 }
 
 export type VolumeChannel = 'musicVolume' | 'effectsVolume';
@@ -38,6 +44,9 @@ interface SaveStore extends SaveData {
   setVolume: (channel: VolumeChannel, value: number) => void;
   setExaggeratedBlood: (on: boolean) => void;
   setEasySpecials: (on: boolean) => void;
+  /** Adds one match's player-1 stats to the lifetime totals. */
+  recordStats: (run: RunStats) => void;
+  /** Erases recruits, the boss win, clears and stats; keeps settings. */
   resetSave: () => void;
   /** The hub's roster changed: a fresh ladder (who you are, recruits, Party Mode); keeps records and settings. */
   resetForRoster: (mode: RosterMode) => void;
@@ -55,6 +64,7 @@ export const initialSave: SaveData = {
   effectsVolume: 100,
   exaggeratedBlood: false,
   easySpecials: false,
+  stats: {},
 };
 
 /** Fighters selectable right now (everyone on the active roster in Unlock All mode). */
@@ -83,6 +93,7 @@ export const useSaveStore = create<SaveStore>()(
       setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),
       setExaggeratedBlood: (on) => set({ exaggeratedBlood: on }),
       setEasySpecials: (on) => set({ easySpecials: on }),
+      recordStats: (run) => set((state) => ({ stats: mergeStatBooks(state.stats, run, STAT_BESTS) })),
       resetSave: () => {
         const { muted, musicVolume, effectsVolume, exaggeratedBlood, easySpecials, rosterMode } = get();
         set({
@@ -107,7 +118,7 @@ export const useSaveStore = create<SaveStore>()(
     }),
     {
       name: STORAGE_KEY,
-      version: 1,
+      version: SAVE_VERSION,
       storage: createJSONStorage(() => localStorage),
       partialize: ({
         rosterMode,
@@ -121,6 +132,7 @@ export const useSaveStore = create<SaveStore>()(
         effectsVolume,
         exaggeratedBlood,
         easySpecials,
+        stats,
       }) => ({
         rosterMode,
         playerId,
@@ -133,7 +145,9 @@ export const useSaveStore = create<SaveStore>()(
         effectsVolume,
         exaggeratedBlood,
         easySpecials,
+        stats,
       }),
+      migrate: migrateSave,
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<SaveData>;
         return {
@@ -146,8 +160,15 @@ export const useSaveStore = create<SaveStore>()(
           effectsVolume: volumePercent(saved.effectsVolume),
           exaggeratedBlood: saved.exaggeratedBlood === true,
           easySpecials: saved.easySpecials === true,
+          stats: sanitizeStatBook(saved.stats, ALL_FIGHTER_IDS, STAT_KEYS),
         };
       },
     },
   ),
 );
+
+/** Version 1 (before stats): everything carries over and stats start at zero. */
+export function migrateSave(persisted: unknown, version: number): unknown {
+  const saved = persisted && typeof persisted === 'object' ? (persisted as Record<string, unknown>) : {};
+  return version < 2 ? { ...saved, stats: {} } : saved;
+}

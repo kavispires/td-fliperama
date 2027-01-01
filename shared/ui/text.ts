@@ -20,6 +20,16 @@ const en = {
   title: {
     howToPlay: 'How to play',
     sprites: 'Sprites',
+    stats: 'Stats',
+  },
+  stats: {
+    heading: 'Stats',
+    friend: 'Friend',
+    total: 'Totals',
+    sortBy: (label: string) => `Sort by ${label}`,
+    empty: 'Play to start counting!',
+    stillToFind: (n: number) => (n === 1 ? '1 friend still to find' : `${n} friends still to find`),
+    back: 'Back',
   },
 };
 
@@ -46,6 +56,16 @@ export const kitText: Localized<typeof en> = {
     title: {
       howToPlay: 'Como jogar',
       sprites: 'Sprites',
+      stats: 'Estatísticas',
+    },
+    stats: {
+      heading: 'Estatísticas',
+      friend: 'Amigo',
+      total: 'Total',
+      sortBy: (label) => `Ordenar por ${label}`,
+      empty: 'Jogue para começar a contar!',
+      stillToFind: (n) => (n === 1 ? 'Falta encontrar 1 amigo' : `Faltam encontrar ${n} amigos`),
+      back: 'Voltar',
     },
   },
 };

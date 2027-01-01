@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SoundEngine } from './audio/soundEngine';
 import { musicRate, stageTrack } from './audio/soundtrack';
 import { GAME_SPEED_SCALE } from './engine/constants';
-import { activeLook } from './engine/girls';
+import { activeLook, type GirlId } from './engine/girls';
 import {
   localIndex,
   nextTour,
@@ -20,6 +20,7 @@ import {
   TOURS,
   tourOf,
 } from './engine/stages';
+import { type GirlStats, tallyEvents, tallyRunEnd } from './engine/stats';
 import type { GameEvent, GameMode, HudSnapshot, TourId } from './engine/types';
 import { biaPopText } from './i18n/text';
 import { isTourUnlocked, useSaveStore } from './state/useSaveStore';
@@ -29,6 +30,7 @@ import { GameHud } from './ui/GameHud';
 import { GameController, type SessionOptions } from './ui/gameController';
 import { HowToPlay, PhaseOverlay, SpeedSettings, TitleScreen } from './ui/Menus';
 import { type Callout, calloutFor, PickupCallout } from './ui/PickupCallout';
+import { StatsScreen } from './ui/Stats';
 import { TouchControls } from './ui/TouchControls';
 
 function useMediaQuery(query: string): boolean {
@@ -45,6 +47,9 @@ function useMediaQuery(query: string): boolean {
 
 type Session = SessionOptions & { id: number };
 
+/** One session's stats: credited to the girl who started it, added to the save once (never for the Demo). */
+type RunTally = { girl: GirlId; demo: boolean; book: GirlStats; committed: boolean };
+
 export function App() {
   const save = useSaveStore();
   const rosterMode = useRosterMode();
@@ -52,6 +57,7 @@ export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showStats, setShowStats] = useState(false);
   const [praise, setPraise] = useState<Praise | null>(null);
   const [callout, setCallout] = useState<Callout | null>(null);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
@@ -63,6 +69,14 @@ export function App() {
   const [freshTour, setFreshTour] = useState<TourId | null>(null);
   const text = useTranslation(biaPopText);
   const sessionCount = useRef(0);
+  const run = useRef<RunTally | null>(null);
+  /** Adds the current run's stats to the save: once per session (game over, win, quit or restart). */
+  const commitStats = useCallback(() => {
+    const tally = run.current;
+    if (!tally || tally.demo || tally.committed) return;
+    tally.committed = true;
+    useSaveStore.getState().recordStats(tally.book);
+  }, []);
 
   const sound = useMemo(() => new SoundEngine(), []);
   useEffect(() => () => sound.dispose(), [sound]);
@@ -132,6 +146,7 @@ export function App() {
   const start = useCallback(
     (mode: GameMode, stageIndex: number, demo = false) => {
       sound.unlock();
+      commitStats();
       sessionCount.current += 1;
       setHud(null);
       setNewRecord(false);
@@ -140,6 +155,7 @@ export function App() {
       setPraise(null);
       setCallout(null);
       const save = useSaveStore.getState();
+      run.current = { girl: activeLook(save, getRosterMode()).girl, demo, book: {}, committed: false };
       setSession({
         mode,
         stageIndex,
@@ -149,7 +165,7 @@ export function App() {
         demo,
       });
     },
-    [sound],
+    [sound, commitStats],
   );
 
   const demoEnd = useRef(0);
@@ -174,6 +190,8 @@ export function App() {
       const store = useSaveStore.getState();
       const got = calloutFor(events, state.player.x, getLanguage());
       if (got) setCallout((last) => ({ ...got, key: (last?.key ?? 0) + 1 }));
+      const tally = run.current;
+      if (tally) tallyEvents(tally.book, tally.girl, events, tally.demo);
       for (const event of events) {
         if (session?.demo) {
           if (event.type === 'stage_clear') sound.bark(PRAISE_DOG.barkPitch, 0.35);
@@ -196,6 +214,8 @@ export function App() {
           );
         } else if (event.type === 'game_over' || event.type === 'victory') {
           const tour = tourOf(state.stageIndex);
+          if (tally) tallyRunEnd(tally.book, tally.girl, state.mode, state.panic.level);
+          commitStats();
           if (event.type === 'victory') {
             const next = nextTour(tour);
             setFreshTour(next && !store.completedTours.includes(tour) ? next : null);
@@ -213,7 +233,7 @@ export function App() {
         }
       }
     },
-    [controller, sound, session, leaveDemo],
+    [controller, sound, session, leaveDemo, commitStats],
   );
 
   const settings = showSettings && (
@@ -230,6 +250,14 @@ export function App() {
     </SettingsModal>
   );
 
+  if ((!session || !controller) && showStats)
+    return (
+      <>
+        <StatsScreen save={save} onBack={() => setShowStats(false)} />
+        <HubLink />
+      </>
+    );
+
   if (!session || !controller) {
     return (
       <>
@@ -238,6 +266,7 @@ export function App() {
           onStart={start}
           onHowTo={() => setShowHowTo(true)}
           onDemo={startDemo}
+          onStats={() => setShowStats(true)}
           onSettings={() => setShowSettings(true)}
           onReset={save.resetSave}
           onGirl={save.setGirl}
@@ -301,7 +330,10 @@ export function App() {
             onResume={() => controller.resume()}
             onRetry={retry}
             onSettings={() => setShowSettings(true)}
-            onMenu={() => setSession(null)}
+            onMenu={() => {
+              commitStats();
+              setSession(null);
+            }}
           />
         )}
         {callout && (

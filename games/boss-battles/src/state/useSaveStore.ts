@@ -1,7 +1,9 @@
 import type { RosterMode } from '@shared/rosterMode';
+import { mergeStatBooks, sanitizeStatBook } from '@shared/stats';
 import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { ALL_CHARACTER_IDS } from '../engine/characters';
 import {
   applyClear,
   type ClearOutcome,
@@ -13,9 +15,12 @@ import {
   sanitizeSave,
 } from '../engine/overworld';
 import { freshSeed } from '../engine/prng';
+import { type HeroStatBook, STAT_BESTS, STAT_KEYS } from '../engine/stats';
 import type { CharacterId, RegularId, SaveData } from '../engine/types';
 
 export const STORAGE_KEY = 'boss-battles:v1';
+/** Persist version: 2 added per-hero lifetime stats. */
+export const SAVE_VERSION = 2;
 
 export interface StoredState {
   save: SaveData;
@@ -26,6 +31,8 @@ export interface StoredState {
   effectsVolume: number;
   /** Story slides already shown on this save (`prologue`, `before:<id>`, `after:<id>`, `final`, `ending`). */
   storySeen: string[];
+  /** Lifetime numbers per hero (the Stats screen). Kept across roster switches, cleared by a reset. */
+  stats: HeroStatBook;
 }
 
 interface SaveStore extends StoredState {
@@ -40,9 +47,11 @@ interface SaveStore extends StoredState {
   toggleMute: () => void;
   setVolume: (channel: VolumeChannel, value: number) => void;
   markStorySeen: (keys: string[]) => void;
-  /** Erases progress (back to "Who are you?"); keeps sound settings and the roster mode. */
+  /** Adds one fight's hero stats to the lifetime totals. */
+  recordStats: (run: HeroStatBook) => void;
+  /** Erases progress and stats (back to "Who are you?"); keeps sound settings and the roster mode. */
   resetSave: () => void;
-  /** The hub's roster changed: an empty save tagged with `mode` (Party Mode off); keeps sound settings. */
+  /** The hub's roster changed: an empty save tagged with `mode` (Party Mode off); keeps sound settings and stats. */
   resetForRoster: (mode: RosterMode) => void;
 }
 
@@ -53,6 +62,7 @@ export const initialState: StoredState = {
   musicVolume: 100,
   effectsVolume: 100,
   storySeen: [],
+  stats: {},
 };
 
 function volumePercent(value: unknown): number {
@@ -84,7 +94,14 @@ export function mergeStored(persisted: unknown): StoredState {
           ),
         ]
       : [],
+    stats: sanitizeStatBook(saved.stats, ALL_CHARACTER_IDS, STAT_KEYS),
   };
+}
+
+/** Version 1 (before stats): everything carries over and stats start at zero. */
+export function migrateSave(persisted: unknown, version: number): unknown {
+  if (version >= SAVE_VERSION || !persisted || typeof persisted !== 'object') return persisted;
+  return { ...persisted, stats: {} };
 }
 
 export const useSaveStore = create<SaveStore>()(
@@ -114,14 +131,16 @@ export const useSaveStore = create<SaveStore>()(
       toggleMute: () => set((state) => ({ muted: !state.muted })),
       setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),
       markStorySeen: (keys) => set((state) => ({ storySeen: [...new Set([...state.storySeen, ...keys])] })),
+      recordStats: (run) => set((state) => ({ stats: mergeStatBooks(state.stats, run, STAT_BESTS) })),
       resetSave: () => {
         const { muted, musicVolume, effectsVolume, save } = get();
         set({ ...initialState, save: emptySave(save.rosterMode), muted, musicVolume, effectsVolume });
       },
       resetForRoster: (mode) => {
-        const { muted, musicVolume, effectsVolume, save } = get();
+        const { muted, musicVolume, effectsVolume, save, stats } = get();
         set({
           ...initialState,
+          stats,
           save: { ...emptySave(mode), muted: save.muted },
           muted,
           musicVolume,
@@ -131,15 +150,17 @@ export const useSaveStore = create<SaveStore>()(
     }),
     {
       name: STORAGE_KEY,
-      version: 1,
+      version: SAVE_VERSION,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ save, node, muted, musicVolume, effectsVolume, storySeen }) => ({
+      migrate: (persisted, version) => migrateSave(persisted, version) as SaveStore,
+      partialize: ({ save, node, muted, musicVolume, effectsVolume, storySeen, stats }) => ({
         save,
         node,
         muted,
         musicVolume,
         effectsVolume,
         storySeen,
+        stats,
       }),
       merge: (persisted, current) => ({ ...current, ...mergeStored(persisted) }),
     },

@@ -2,6 +2,7 @@
 
 import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
 import { rosterOrder as sharedRosterOrder } from '@shared/rosterOrder';
+import { mergeStatBooks, sanitizeStatBook } from '@shared/stats';
 import { BOSSES } from './bosses';
 import { ALL_CHARACTER_IDS, CHARACTERS, charactersFor, EXTENDED_CHARACTER_IDS, STARTER } from './characters';
 import { TONIC_CHECKPOINTS, TONIC_GIFT_KILLS, TONIC_MAX } from './constants';
@@ -9,6 +10,7 @@ import { QUARTERS } from './damage';
 import { ENEMIES, REGULAR_ENEMIES } from './enemies';
 import { shuffle } from './prng';
 import { FINAL_STAGE, STAGES, stageRoster } from './stages';
+import { type HeroBook, STAT_BESTS, STAT_KEYS } from './stats';
 import type {
   BossId,
   CharacterId,
@@ -90,7 +92,7 @@ export function emptySave(mode: RosterMode = 'classic'): SaveData {
     storySeen: [],
     tonicsTaken: [],
     kills: {},
-    heroStats: {},
+    stats: {},
     tonicProgress: {},
     debuts: {},
   };
@@ -131,6 +133,10 @@ export function sanitizeSave(raw: unknown): SaveData {
     }
   }
   const selected = isCharacter(data.selectedCharacter) ? data.selectedCharacter : starter;
+  // A save from before the Stats screen (no `stats` yet) starts from its old per-friend totals.
+  const stats = sanitizeStats(
+    data.stats === undefined ? heroStatsToBook((raw as { heroStats?: unknown }).heroStats) : data.stats,
+  );
   return {
     who,
     rosterMode,
@@ -148,9 +154,9 @@ export function sanitizeSave(raw: unknown): SaveData {
       : [],
     tonicsTaken: sanitizeTonics(data.tonicsTaken),
     kills: sanitizeKills(data.kills, cleared),
-    heroStats: sanitizeHeroStats(data.heroStats),
-    tonicProgress: sanitizeTonicProgress(data.tonicProgress, data.heroStats),
-    debuts: sanitizeDebuts(data.debuts, data.heroStats),
+    stats,
+    tonicProgress: sanitizeTonicProgress(data.tonicProgress, stats),
+    debuts: sanitizeDebuts(data.debuts, stats),
   };
 }
 
@@ -158,14 +164,14 @@ export function sanitizeSave(raw: unknown): SaveData {
  * Keeps valid debut stages. A save from before debuts were tracked marks everyone who already played as
  * debuted (−1), so nobody loses a bottle they could have had.
  */
-function sanitizeDebuts(raw: unknown, heroStats: unknown): SaveData['debuts'] {
+function sanitizeDebuts(raw: unknown, stats: HeroBook): SaveData['debuts'] {
   const debuts: SaveData['debuts'] = {};
   if (raw && typeof raw === 'object') {
     for (const [id, stage] of Object.entries(raw))
       if (isCharacter(id) && (stage === -1 || isStage(stage))) debuts[id] = stage;
     return debuts;
   }
-  for (const id of Object.keys(sanitizeHeroStats(heroStats))) debuts[id as CharacterId] = -1;
+  for (const id of Object.keys(stats)) debuts[id as CharacterId] = -1;
   return debuts;
 }
 
@@ -178,8 +184,8 @@ export function recordDebut(save: SaveData, id: CharacterId, stage: number): Sav
 const count = (value: unknown): number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 
-function sanitizeHeroStats(raw: unknown): SaveData['heroStats'] {
-  const stats: SaveData['heroStats'] = {};
+function sanitizeHeroStats(raw: unknown): Partial<Record<CharacterId, HeroStats>> {
+  const stats: Partial<Record<CharacterId, HeroStats>> = {};
   if (!raw || typeof raw !== 'object') return stats;
   for (const [id, value] of Object.entries(raw)) {
     if (!isCharacter(id) || !value || typeof value !== 'object') continue;
@@ -187,6 +193,31 @@ function sanitizeHeroStats(raw: unknown): SaveData['heroStats'] {
     stats[id] = { kills: count(kills), damageTaken: count(damageTaken) };
   }
   return stats;
+}
+
+/** Keeps known friends and stats with finite, positive values. */
+export function sanitizeStats(raw: unknown): HeroBook {
+  return sanitizeStatBook(raw, ALL_CHARACTER_IDS, STAT_KEYS);
+}
+
+/** Save v3's `heroStats` as the Stats screen's kills and damage taken (a friend who played keeps a row). */
+function heroStatsToBook(raw: unknown): HeroBook {
+  const book: HeroBook = {};
+  for (const [id, { kills, damageTaken }] of Object.entries(sanitizeHeroStats(raw)))
+    book[id as CharacterId] = { kills, damageTaken };
+  return book;
+}
+
+/**
+ * Save v4 adds the Stats screen: each friend's v3 `heroStats` (kills, quarter hearts lost) seed their `stats`,
+ * which take over as the only record of those numbers. Leaves the rest of a persisted blob alone.
+ */
+export function migrateHeroStats(persisted: unknown): unknown {
+  if (!persisted || typeof persisted !== 'object') return persisted;
+  const blob = persisted as { save?: Record<string, unknown> };
+  if (!blob.save || typeof blob.save !== 'object') return persisted;
+  const { heroStats, ...save } = blob.save;
+  return { ...blob, save: { ...save, stats: heroStatsToBook(heroStats) } };
 }
 
 /**
@@ -281,17 +312,10 @@ export function migrateTwelveStages(persisted: unknown): unknown {
   };
 }
 
-/** Adds a run's kills and quarter hearts lost to `id`'s lifetime totals. */
-export function addHeroStats(save: SaveData, id: CharacterId, run: HeroStats): SaveData {
-  if (run.kills <= 0 && run.damageTaken <= 0) return save;
-  const before = save.heroStats[id] ?? { kills: 0, damageTaken: 0 };
-  return {
-    ...save,
-    heroStats: {
-      ...save.heroStats,
-      [id]: { kills: before.kills + run.kills, damageTaken: before.damageTaken + run.damageTaken },
-    },
-  };
+/** Adds a run's per-friend numbers to the lifetime stats: counts sum, best scores keep the highest. */
+export function addStats(save: SaveData, run: HeroBook): SaveData {
+  if (!Object.keys(run).length) return save;
+  return { ...save, stats: mergeStatBooks(save.stats, run, STAT_BESTS) };
 }
 
 /** Party Mode plays with every friend and stage unlocked without touching the real progress. */
@@ -423,7 +447,7 @@ const bottlesKept = (tonicsTaken: string[], id: CharacterId) =>
  * Keeps valid progress. A save from before this was tracked counts each friend's lifetime kills as campaign
  * kills (older totals mixed in Trophy Room hordes, close enough), with no ambush toward the next bottle.
  */
-function sanitizeTonicProgress(raw: unknown, heroStats: unknown): SaveData['tonicProgress'] {
+function sanitizeTonicProgress(raw: unknown, stats: HeroBook): SaveData['tonicProgress'] {
   const progress: SaveData['tonicProgress'] = {};
   if (raw && typeof raw === 'object') {
     for (const [id, value] of Object.entries(raw)) {
@@ -438,8 +462,10 @@ function sanitizeTonicProgress(raw: unknown, heroStats: unknown): SaveData['toni
     }
     return progress;
   }
-  for (const [id, stats] of Object.entries(sanitizeHeroStats(heroStats)))
-    progress[id as CharacterId] = { campaignKills: stats.kills, kills: stats.kills, due: 0 };
+  for (const [id, values] of Object.entries(stats)) {
+    const kills = Math.floor(values?.kills ?? 0);
+    progress[id as CharacterId] = { campaignKills: kills, kills, due: 0 };
+  }
   return progress;
 }
 

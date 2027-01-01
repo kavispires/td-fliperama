@@ -1,10 +1,11 @@
 import { type RosterMode, savedRosterMode } from '@shared/rosterMode';
+import { mergeStatBooks, sanitizeStatBook } from '@shared/stats';
 import type { VolumeChannel } from '@shared/ui/kit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { CALIBRATION_LIMIT_MS } from '../engine/constants';
 import { betterTrophy, CUP_IDS, type CupId, type CupTrophies, type CupTrophy } from '../engine/cups';
-import { isJosistaId } from '../engine/josistas';
+import { ALL_JOSISTA_IDS, isJosistaId } from '../engine/josistas';
 import {
   chooseStarter,
   emptyRoster,
@@ -17,9 +18,12 @@ import {
   unlockEveryone,
 } from '../engine/roster';
 import { STAGE_COUNT } from '../engine/stages';
+import { type JosistaStats, STAT_BESTS, STAT_KEYS } from '../engine/stats';
 import type { JosistaId, MatchResult, StageGrade } from '../engine/types';
 
 export const STORAGE_KEY = 'josistas:v1';
+/** Persist version: 2 added per-Josista lifetime stats. */
+export const SAVE_VERSION = 2;
 
 /** The spec's SaveData (§10) with the roster grouped, plus the hub's volume settings. */
 export interface SaveData {
@@ -44,6 +48,8 @@ export interface SaveData {
   briefedStages: number[];
   /** The Tutorial was cleared once (its League card shows a check). */
   tutorialDone: boolean;
+  /** Lifetime numbers per Josista (the Stats screen), credited to the Captain. */
+  stats: JosistaStats;
 }
 
 interface SaveStore extends SaveData {
@@ -64,7 +70,9 @@ interface SaveStore extends SaveData {
   setVolume: (channel: VolumeChannel, value: number) => void;
   markBriefed: (stageId: number) => void;
   completeTutorial: () => void;
-  /** Erases the roster, grades and records; keeps sound and calibration settings. */
+  /** Adds one match's per-Josista stats to the lifetime totals. */
+  recordStats: (run: JosistaStats) => void;
+  /** Erases the roster, grades, records and stats; keeps sound and calibration settings. */
   resetSave: () => void;
   /** The hub's roster changed: a fresh League roster and Party Mode off; keeps trophies, records and settings. */
   resetForRoster: (mode: RosterMode) => void;
@@ -85,6 +93,7 @@ export const initialSave: SaveData = {
   effectsVolume: 100,
   briefedStages: [],
   tutorialDone: false,
+  stats: {},
 };
 
 function volumePercent(value: unknown): number {
@@ -161,6 +170,16 @@ export function sanitizeRoster(raw: unknown): Roster {
   };
 }
 
+export function sanitizeStats(raw: unknown): JosistaStats {
+  return sanitizeStatBook(raw, ALL_JOSISTA_IDS, STAT_KEYS);
+}
+
+/** Version 1 (before stats): everything kept, stats start at zero. */
+export function migrateSave(persisted: unknown, version: number): Partial<SaveData> {
+  const saved = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<SaveData>;
+  return version < 2 ? { ...saved, stats: {} } : saved;
+}
+
 export const useSaveStore = create<SaveStore>()(
   persist(
     (set, get) => ({
@@ -201,6 +220,7 @@ export const useSaveStore = create<SaveStore>()(
       toggleMute: () => set((state) => ({ muted: !state.muted })),
       setVolume: (channel, value) => set({ [channel]: volumePercent(value) }),
       completeTutorial: () => set({ tutorialDone: true }),
+      recordStats: (run) => set((state) => ({ stats: mergeStatBooks(state.stats, run, STAT_BESTS) })),
       markBriefed: (stageId) => set({ briefedStages: sanitizeStageIds([...get().briefedStages, stageId]) }),
       resetSave: () => {
         const { muted, musicVolume, effectsVolume, audioOffsetMs, touchDpad, rosterMode } = get();
@@ -219,7 +239,8 @@ export const useSaveStore = create<SaveStore>()(
     }),
     {
       name: STORAGE_KEY,
-      version: 1,
+      version: SAVE_VERSION,
+      migrate: (persisted, version) => migrateSave(persisted, version) as SaveStore,
       storage: createJSONStorage(() => localStorage),
       partialize: (state): SaveData => ({
         rosterMode: state.rosterMode,
@@ -236,6 +257,7 @@ export const useSaveStore = create<SaveStore>()(
         effectsVolume: state.effectsVolume,
         briefedStages: state.briefedStages,
         tutorialDone: state.tutorialDone,
+        stats: state.stats,
       }),
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<SaveData>;
@@ -255,6 +277,7 @@ export const useSaveStore = create<SaveStore>()(
           effectsVolume: volumePercent(saved.effectsVolume),
           briefedStages: sanitizeStageIds(saved.briefedStages),
           tutorialDone: saved.tutorialDone === true,
+          stats: sanitizeStats(saved.stats),
         };
       },
     },

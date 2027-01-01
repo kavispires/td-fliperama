@@ -555,7 +555,7 @@ function updateMove(state: MatchState, f: FighterState, input: InputFrame): void
   } else if (effect?.type === 'heal' && f.moveFrame === activeStart) {
     const healed = Math.min(effect.amount, f.maxHp - f.hp);
     f.hp += healed;
-    state.events.push({ type: 'heal', x: f.x, y: f.y - 100, amount: healed });
+    state.events.push({ type: 'heal', x: f.x, y: f.y - 100, amount: healed, slot: f.slot });
   } else if (effect?.type === 'vanish') {
     if (f.moveFrame === 4) {
       f.invisible = true;
@@ -679,7 +679,7 @@ function doGrab(
     x: (f.x + opp.x) / 2,
     y: f.y - 60,
   });
-  state.events.push({ type: 'throw', x: f.x, y: f.y - 60 });
+  state.events.push({ type: 'throw', x: f.x, y: f.y - 60, slot: f.slot });
 }
 
 function doThrow(state: MatchState, f: FighterState, opp: FighterState): void {
@@ -695,7 +695,7 @@ function doThrow(state: MatchState, f: FighterState, opp: FighterState): void {
     x: (f.x + opp.x) / 2,
     y: f.y - 60,
   });
-  state.events.push({ type: 'throw', x: f.x, y: f.y - 60 });
+  state.events.push({ type: 'throw', x: f.x, y: f.y - 60, slot: f.slot });
 }
 
 function markConnected(f: FighterState, def: MoveDefinition): void {
@@ -787,7 +787,12 @@ function updateProjectiles(state: MatchState): void {
       if (Math.hypot(a.x - b.x, a.y - b.y) <= a.radius + b.radius) {
         a.ttl = 0;
         b.ttl = 0;
-        state.events.push({ type: 'projectile_clash', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+        state.events.push({
+          type: 'projectile_clash',
+          x: (a.x + b.x) / 2,
+          y: (a.y + b.y) / 2,
+          slots: [a.ownerSlot, b.ownerSlot],
+        });
       }
     }
   }
@@ -831,7 +836,7 @@ function hitWithProjectile(state: MatchState, p: Projectile): boolean {
 
 /** Sends a fighter projectile back at its thrower; boss shots and stationary ones are just absorbed. */
 function reflectProjectile(state: MatchState, p: Projectile, reflector: FighterState): boolean {
-  state.events.push({ type: 'reflect', x: p.x, y: p.y });
+  state.events.push({ type: 'reflect', x: p.x, y: p.y, slot: reflector.slot });
   if (p.ownerSlot === 'boss' || p.vx === 0) return true;
   p.ownerSlot = reflector.slot;
   p.vx = reflector.facing * Math.abs(p.vx) * REFLECT_SPEEDUP;

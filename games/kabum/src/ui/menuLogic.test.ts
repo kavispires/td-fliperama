@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { campaignUnlocks, stageStatus } from '../engine/campaign';
 import { CHARACTER_IDS } from '../engine/characters';
+import { tallyEvents } from '../engine/stats';
+import { testConfig } from '../engine/testkit';
 import type { GameEvent } from '../engine/types';
 import {
   DEFAULT_SETUP,
   initialCampaign,
+  migrateSave,
+  SAVE_VERSION,
   sanitizeCampaign,
   sanitizeSetup,
-  sanitizeStats,
   useSaveStore,
 } from '../state/useSaveStore';
 import { CAMEO_COOLDOWN_MS, DogCameos } from './dogCameos';
+import { GameController } from './gameController';
 import { buildMatchConfig, fitSetup } from './matchConfig';
-import { playerTally } from './matchStats';
 
 const ALL = campaignUnlocks('kavis', 0, [], true);
 
@@ -133,30 +136,116 @@ describe('roster switch', () => {
   });
 });
 
-describe('lifetime bombs and K.O.s per friend', () => {
-  it("counts only the player's bombs and rivals they blew up", () => {
-    const bomb = (ownerId: 'p1' | 'cpu1') => ({ type: 'bomb_placed', ownerId }) as unknown as GameEvent;
-    expect(playerTally([bomb('p1'), bomb('cpu1'), bomb('p1'), ko('p1'), ko('p1', 'p1'), ko('cpu1')])).toEqual(
-      {
-        bombs: 2,
-        kills: 1,
+describe('lifetime stats per friend', () => {
+  const ev = (event: Record<string, unknown>) => event as unknown as GameEvent;
+  const events = [
+    ev({ type: 'bomb_placed', ownerId: 'p1' }),
+    ev({ type: 'bomb_placed', ownerId: 'cpu1' }),
+    ev({ type: 'bomb_exploded', creditId: 'p1', chained: true }),
+    ev({ type: 'bomb_exploded', creditId: 'p1', chained: false }),
+    ko('p1'),
+    ko('cpu1'),
+    ko('p1', 'p1'),
+    ko(null, 'p1'),
+    ev({ type: 'block_destroyed', byId: 'p1' }),
+    ev({ type: 'block_destroyed', byId: null }),
+    ev({ type: 'powerup_collected', bomberId: 'p1' }),
+    ev({ type: 'curse_applied', bomberId: 'p1' }),
+    ev({ type: 'curse_transferred', fromId: 'cpu1', toId: 'p1' }),
+    ev({ type: 'curse_transferred', fromId: 'p1', toId: 'cpu1' }),
+    ev({ type: 'bomb_kicked', bomberId: 'p1' }),
+    ev({ type: 'bomb_thrown', bomberId: 'p1' }),
+    ev({ type: 'bomb_punched', bomberId: 'cpu2' }),
+    ev({ type: 'line_bomb', bomberId: 'p1', count: 3 }),
+    ev({ type: 'remote_detonate', bomberId: 'p1' }),
+    coin('bag', 25),
+    ev({ type: 'coins_dropped', bomberId: 'p1', amount: 7 }),
+    ev({ type: 'respawn', bomberId: 'p1' }),
+    ev({ type: 'round_end', winnerId: 'p1' }),
+    ev({ type: 'round_end', winnerId: 'cpu1' }),
+    ev({ type: 'boss_hit', bomberId: 'cpu1', byId: 'p1' }),
+    ev({ type: 'boss_hit', bomberId: 'cpu1', byId: 'cpu1' }),
+    ev({ type: 'match_end', winnerId: 'p1' }),
+  ];
+
+  it("credits only P1's doings to P1's friend", () => {
+    expect(tallyEvents({}, 'drica', events)).toEqual({
+      drica: {
+        bombsPlaced: 1,
+        chains: 1,
+        rivalKOs: 1,
+        selfKOs: 1,
+        timesKOd: 2,
+        blocksDestroyed: 1,
+        powerUps: 1,
+        curses: 2,
+        kicks: 1,
+        throws: 1,
+        lineBombs: 1,
+        remotes: 1,
+        coinsCollected: 25,
+        coinsDropped: 7,
+        respawns: 1,
+        roundsWon: 1,
+        bossHits: 1,
+        matches: 1,
+        wins: 1,
       },
-    );
+    });
   });
 
-  it('adds up per friend and survives a reload, dropping junk', () => {
+  it('tallies real matches but never the Demo', () => {
+    const real = new GameController(testConfig());
+    const demo = new GameController(testConfig(), { demo: true });
+    for (const controller of [real, demo]) {
+      controller.state.events.push(...events);
+      controller.drainEvents();
+    }
+    expect(real.runStats.kavis).toMatchObject({ bombsPlaced: 1, matches: 1, wins: 1 });
+    expect(demo.runStats).toEqual({});
+  });
+
+  it('adds matches up, keeps them on a roster switch and clears them on reset', () => {
     const store = useSaveStore.getState();
-    store.addCharacterTally('drica', 3, 1);
-    store.addCharacterTally('drica', 2, 0);
-    store.addCharacterTally('kavis', 0, 0);
-    const { characters } = useSaveStore.getState().stats;
-    expect(characters.drica).toEqual({ bombs: 5, kills: 1 });
-    expect(characters.kavis).toBeUndefined();
-    expect(
-      sanitizeStats({ characters: { drica: { bombs: 7, kills: -2 }, nobody: { bombs: 9 } } }).characters,
-    ).toEqual({
-      drica: { bombs: 7, kills: 0 },
+    store.recordStats({ drica: { bombsPlaced: 3, rivalKOs: 1 } });
+    store.recordStats({ drica: { bombsPlaced: 2, wins: 1 } });
+    expect(useSaveStore.getState().friendStats.drica).toEqual({ bombsPlaced: 5, rivalKOs: 1, wins: 1 });
+    useSaveStore.getState().resetForRoster('extended');
+    expect(useSaveStore.getState().friendStats.drica?.bombsPlaced).toBe(5);
+    useSaveStore.getState().resetSave();
+    expect(useSaveStore.getState().friendStats).toEqual({});
+  });
+
+  it('migrates a version 1 save: bombs and K.O.s seed the new stats, everything else stays', () => {
+    const v1 = {
+      rosterMode: 'classic',
+      campaign: { ...initialCampaign, playerId: 'maris', cleared: 4 },
+      stats: {
+        matchesPlayed: 9,
+        battleWins: 2,
+        coinRushWins: 1,
+        bestCoins: { courtyard: 30 },
+        characters: { drica: { bombs: 7, kills: 3 }, kavis: { bombs: 0, kills: -2 }, nobody: { bombs: 9 } },
+      },
+      muted: true,
+      musicVolume: 40,
+    };
+    const migrated = migrateSave(v1, 1) as Record<string, unknown>;
+    expect(migrated.friendStats).toEqual({ drica: { bombsPlaced: 7, rivalKOs: 3 } });
+    expect(migrated.stats).toEqual({
+      matchesPlayed: 9,
+      battleWins: 2,
+      coinRushWins: 1,
+      bestCoins: { courtyard: 30 },
     });
-    expect(sanitizeStats({ matchesPlayed: 4 }).characters).toEqual({});
+    expect(migrated).toMatchObject({
+      rosterMode: 'classic',
+      campaign: v1.campaign,
+      muted: true,
+      musicVolume: 40,
+    });
+    expect(migrateSave({ friendStats: { drica: { wins: 1 } } }, SAVE_VERSION)).toEqual({
+      friendStats: { drica: { wins: 1 } },
+    });
   });
 });

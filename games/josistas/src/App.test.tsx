@@ -41,3 +41,22 @@ describe('first launch', () => {
     expect(screen.getByText('Municipal Cup · Stage 1/3')).toBeTruthy();
   });
 });
+
+describe('stats', () => {
+  it('lists recruited Josistas only, the boss once recruited, and counts the rest', () => {
+    useSaveStore.getState().chooseStarter('kavis');
+    useSaveStore.getState().recordStats({ kavis: { perfects: 7 } });
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Stats/ }));
+    expect(screen.getByRole('rowheader', { name: /Kavis/ })).toBeTruthy();
+    expect(screen.queryByRole('rowheader', { name: /Kafladidristemarmaris/ })).toBeNull();
+    expect(screen.getByText('8 Josistas still to recruit')).toBeTruthy();
+
+    cleanup();
+    useSaveStore.getState().setPartyMode(true);
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Stats/ }));
+    expect(screen.getByRole('rowheader', { name: /Kafladidristemarmaris/ })).toBeTruthy();
+    expect(screen.queryByText(/still to recruit/)).toBeNull();
+  });
+});

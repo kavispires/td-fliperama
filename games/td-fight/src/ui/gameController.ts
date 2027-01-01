@@ -5,7 +5,16 @@ import { FIXED_DT, MAX_FRAME_DT } from '../engine/constants';
 import { EMPTY_INPUT } from '../engine/inputBuffer';
 import { getMove } from '../engine/moves';
 import { cheatWin, createMatch, drainEvents, setPaused, stepMatch } from '../engine/simulation';
-import type { Button, GameEvent, InputFrame, MatchSetup, MatchState, Motion } from '../engine/types';
+import { countsForStats, type RunStats, tallyEvent } from '../engine/stats';
+import type {
+  Button,
+  FighterId,
+  GameEvent,
+  InputFrame,
+  MatchSetup,
+  MatchState,
+  Motion,
+} from '../engine/types';
 
 export type Control = keyof InputFrame;
 export type DummyMode = 'stand' | 'crouch' | 'block' | 'crouch_block' | 'cpu';
@@ -51,6 +60,8 @@ export interface SessionOptions {
   cpuP1?: boolean;
   /** Debug mode: SKIP (keyboard) or L R L R (bumpers) wins the match. */
   cheats?: boolean;
+  /** The title's Demo: never counts toward Stats. */
+  demo?: boolean;
 }
 
 export interface HistoryEntry {
@@ -79,6 +90,9 @@ export class GameController {
   state: MatchState;
   dummy: DummyMode;
   history: HistoryEntry[] = [];
+  /** Player 1's stats for this match, tallied as events drain; null when the match doesn't count. */
+  readonly runStats: RunStats | null;
+  private readonly player: FighterId;
   private ai: AiState;
   private p1Ai: AiState | null;
   private keys = new Set<Control>();
@@ -101,6 +115,10 @@ export class GameController {
     this.dummy = options.dummy ?? 'cpu';
     this.p1Ai = options.cpuP1 ? createAi(options.setup.seed ^ 0x9e3779b9, options.difficulty) : null;
     this.cheat = options.cheats ? new CheatCode(() => cheatWin(this.state)) : null;
+    this.player = options.setup.p1;
+    this.runStats = countsForStats({ mode: options.setup.mode, p1Cpu: options.cpuP1, demo: options.demo })
+      ? {}
+      : null;
   }
 
   /** Returns true when the key is a game control (so the caller can prevent scrolling). */
@@ -268,6 +286,9 @@ export class GameController {
   }
 
   drainEvents(): GameEvent[] {
-    return drainEvents(this.state);
+    const events = drainEvents(this.state);
+    const run = this.runStats;
+    if (run) for (const event of events) tallyEvent(run, this.player, event);
+    return events;
   }
 }

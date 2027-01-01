@@ -35,7 +35,7 @@ describe('blood effects', () => {
     expect(draw()).toBe(0);
     vfx.setBloodEnabled(true);
     vfx.handle([
-      { type: 'block', x: hit.x, y: hit.y },
+      { type: 'block', x: hit.x, y: hit.y, slot: 1 },
       { ...hit, damage: 0 },
     ]);
     expect(draw()).toBe(0);

@@ -3,8 +3,9 @@ import { useRosterMode } from '@shared/rosterMode';
 import { rosterOrder } from '@shared/rosterOrder';
 import { type Binding, ControlsLine, ControlsTable } from '@shared/ui/controls';
 import { MenuButton, Overlay, PauseMenu, Screen, TitleBackdrop, TitleExtras } from '@shared/ui/kit';
+import { kitText } from '@shared/ui/text';
 import clsx from 'clsx';
-import { Infinity as InfinityIcon, Lock, Play, Trophy } from 'lucide-react';
+import { BarChart3, Infinity as InfinityIcon, Lock, Play, Trophy } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   activeLook,
@@ -35,6 +36,7 @@ interface TitleProps {
   onStart: (mode: GameMode, stageIndex: number) => void;
   onHowTo: () => void;
   onDemo: () => void;
+  onStats: () => void;
   onSettings: () => void;
   onReset: () => void;
   onGirl: (girl: GirlId) => void;
@@ -42,7 +44,7 @@ interface TitleProps {
 }
 
 /** The girl's first idle frame cropped from her outfit's 4×3 sheet, or her placeholder while there is none. */
-function LookPortrait({ look }: { look: Look }) {
+export function LookPortrait({ look }: { look: Look }) {
   const url = girlSheetUrl(look);
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -149,6 +151,7 @@ export function TitleScreen({
   onStart,
   onHowTo,
   onDemo,
+  onStats,
   onSettings,
   onReset,
   onGirl,
@@ -156,6 +159,7 @@ export function TitleScreen({
 }: TitleProps) {
   const controls = useBiaControls();
   const t = useTranslation(biaPopText).title;
+  const kit = useTranslation(kitText).title;
   const language = useLanguage();
   const number = useNumber();
   const [confirmReset, setConfirmReset] = useState(false);
@@ -207,6 +211,11 @@ export function TitleScreen({
         <MenuButton onClick={() => onStart('panic', 0)}>
           <span className="inline-flex items-center gap-2">
             <InfinityIcon className="size-5" aria-hidden="true" /> {t.panic}
+          </span>
+        </MenuButton>
+        <MenuButton onClick={onStats}>
+          <span className="inline-flex items-center gap-2">
+            <BarChart3 className="size-5" aria-hidden="true" /> {kit.stats}
           </span>
         </MenuButton>
         <TitleExtras onHowTo={onHowTo} onDemo={onDemo} onSettings={onSettings} />

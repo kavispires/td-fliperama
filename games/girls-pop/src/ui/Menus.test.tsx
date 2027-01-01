@@ -114,6 +114,7 @@ describe('reset progress', () => {
         save={useSaveStore.getState()}
         onStart={vi.fn()}
         onDemo={vi.fn()}
+        onStats={vi.fn()}
         onHowTo={vi.fn()}
         onSettings={vi.fn()}
         onReset={onReset}
@@ -127,7 +128,7 @@ describe('reset progress', () => {
     expect(onReset).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset progress' }));
-    expect(screen.getByText('Erase scores and unlocked stages?')).toBeTruthy();
+    expect(screen.getByText('Erase scores, unlocked stages and stats?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Yes, reset' }));
 
     const save = useSaveStore.getState();
@@ -159,6 +160,7 @@ describe('outfit picker', () => {
         save={{ ...useSaveStore.getState(), skin: 'dress' }}
         onStart={vi.fn()}
         onDemo={vi.fn()}
+        onStats={vi.fn()}
         onHowTo={vi.fn()}
         onSettings={vi.fn()}
         onReset={vi.fn()}
@@ -185,6 +187,7 @@ describe('Extended Roster girls', () => {
         save={{ ...useSaveStore.getState(), girl: 'liana', outfits: { alessia: 'jersey', liana: 'dress' } }}
         onStart={vi.fn()}
         onDemo={vi.fn()}
+        onStats={vi.fn()}
         onHowTo={vi.fn()}
         onSettings={vi.fn()}
         onReset={vi.fn()}
@@ -214,6 +217,7 @@ describe('tours', () => {
         save={save}
         onStart={onStart}
         onDemo={vi.fn()}
+        onStats={vi.fn()}
         onHowTo={vi.fn()}
         onSettings={vi.fn()}
         onReset={vi.fn()}

@@ -3,8 +3,8 @@ import { ALL_CHARACTER_IDS, CHARACTER_IDS } from './characters';
 import { TONIC_GIFT_KILLS } from './constants';
 import { ENEMIES, hasTrait, REGULAR_ENEMIES } from './enemies';
 import {
-  addHeroStats,
   addKills,
+  addStats,
   addTonicKills,
   applyStageClear,
   drinkTonic,
@@ -13,6 +13,7 @@ import {
   hordeChoices,
   isStageUnlocked,
   migrateHeartsToQuarters,
+  migrateHeroStats,
   migrateTwelveStages,
   newSave,
   playableCharacters,
@@ -209,6 +210,7 @@ describe('Biotônico gifts and ambush count', () => {
     const old = sanitizeSave({
       ...newSave('kavis', 1),
       tonicProgress: undefined,
+      stats: undefined,
       heroStats: { kavis: { kills: first + 5, damageTaken: 1 } },
     });
     expect(old.tonicProgress).toEqual({ kavis: { campaignKills: first + 5, kills: first + 5, due: 0 } });
@@ -239,6 +241,7 @@ describe('debut stage', () => {
     const old = sanitizeSave({
       ...newSave('kavis', 1),
       debuts: undefined,
+      stats: undefined,
       heroStats: { kavis: { kills: 3, damageTaken: 1 } },
     });
     expect(old.debuts).toEqual({ kavis: -1 });
@@ -305,24 +308,28 @@ describe('trophies', () => {
   });
 });
 
-describe('hero stats', () => {
-  it('adds each run to the friend who played it', () => {
+describe('stats', () => {
+  it('adds each run to the friend who played it (best score keeps the highest)', () => {
     let save = emptySave();
-    save = addHeroStats(save, 'kavis', { kills: 12, damageTaken: 3 });
-    save = addHeroStats(save, 'kavis', { kills: 5, damageTaken: 0 });
-    save = addHeroStats(save, 'bia', { kills: 2, damageTaken: 1 });
-    expect(save.heroStats).toEqual({
-      kavis: { kills: 17, damageTaken: 3 },
+    save = addStats(save, { kavis: { kills: 12, damageTaken: 3, bestScore: 900 } });
+    save = addStats(save, { kavis: { kills: 5, bestScore: 400 }, bia: { kills: 2, damageTaken: 1 } });
+    expect(save.stats).toEqual({
+      kavis: { kills: 17, damageTaken: 3, bestScore: 900 },
       bia: { kills: 2, damageTaken: 1 },
     });
+    expect(addStats(save, {})).toBe(save);
   });
 
-  it('repairs older or hand-edited saves', () => {
-    expect(sanitizeSave({}).heroStats).toEqual({});
+  it('repairs hand-edited saves and seeds an older save from its heroStats', () => {
+    expect(sanitizeSave({}).stats).toEqual({});
+    expect(
+      sanitizeSave({ stats: { kavis: { kills: 4, dashes: -2, nope: 3 }, nobody: { kills: 9 }, bia: 'x' } })
+        .stats,
+    ).toEqual({ kavis: { kills: 4 } });
     expect(
       sanitizeSave({ heroStats: { kavis: { kills: 4.7, damageTaken: -2 }, nobody: { kills: 9 }, bia: 'x' } })
-        .heroStats,
-    ).toEqual({ kavis: { kills: 4, damageTaken: 0 } });
+        .stats,
+    ).toEqual({ kavis: { kills: 4 } });
   });
 });
 
@@ -354,6 +361,26 @@ describe('Extended Roster', () => {
     expect(sanitizeSave({ who: 'liana' }).who).toBeNull();
     const party = { ...emptySave('extended'), unlockAllPartyMode: true };
     expect(playableCharacters(party)).toHaveLength(12);
+  });
+});
+
+describe('save v4 migration', () => {
+  it('seeds stats from heroStats and drops them, leaving the rest alone', () => {
+    const v3 = {
+      save: {
+        heroStats: { kavis: { kills: 4, damageTaken: 12 }, bia: { kills: 0, damageTaken: 2 } },
+        kills: { piacava: 2 },
+      },
+      muted: true,
+    };
+    expect(migrateHeroStats(v3)).toEqual({
+      save: {
+        stats: { kavis: { kills: 4, damageTaken: 12 }, bia: { kills: 0, damageTaken: 2 } },
+        kills: { piacava: 2 },
+      },
+      muted: true,
+    });
+    expect(migrateHeroStats(null)).toBeNull();
   });
 });
 

@@ -61,10 +61,11 @@ import {
 import { CollectGlyph, MoveButtonGlyph } from './ui/MoveButton';
 import { SpriteInspector } from './ui/SpriteInspector';
 import { SquadSelect } from './ui/SquadSelect';
+import { StatsScreen } from './ui/Stats';
 import { TouchDpad, TouchFaceButtons } from './ui/TouchControls';
 import { CoachCard } from './ui/Tutorial';
 
-type Screen = 'title' | 'map' | 'squad' | 'sprites';
+type Screen = 'title' | 'map' | 'squad' | 'sprites' | 'stats';
 
 interface Ended {
   result: MatchResult;
@@ -217,6 +218,14 @@ function League() {
     [session, debug],
   );
 
+  /** The last session whose match stats went into the save (each session commits once: end, quit or restart). */
+  const statsCommitted = useRef(0);
+  const commitStats = useCallback(() => {
+    if (!session || !controller?.stats || statsCommitted.current === session.id) return;
+    statsCommitted.current = session.id;
+    useSaveStore.getState().recordStats(controller.stats.book);
+  }, [session, controller]);
+
   // Debug only: exposes the live match controller so browser checks can drive a stage.
   useEffect(() => {
     if (!debug) return;
@@ -328,6 +337,7 @@ function League() {
       setBriefing(stage && !stage.tutorial && !briefed.includes(stage.id) ? stageBriefing(stage.id) : null);
       setFusion(!!stage?.boss);
       setCoach(stage?.tutorial ? [...TUTORIAL_INTRO] : []);
+      commitStats();
       setSession({
         id: counter.current,
         stage,
@@ -336,7 +346,7 @@ function League() {
         forgiven: runRef.current?.forgiven ?? 0,
       });
     },
-    [sound, setReviewBriefing, setCoach],
+    [sound, setReviewBriefing, setCoach, commitStats],
   );
 
   const demoEnd = useRef(0);
@@ -371,6 +381,7 @@ function League() {
     setFusion(false);
     setCoach([]);
     setReviewBriefing(false);
+    commitStats();
     setSession({
       id: counter.current,
       stage: stageDef(stageId),
@@ -381,6 +392,7 @@ function League() {
   };
 
   const quit = (to: Screen) => {
+    commitStats();
     setBriefing(null);
     setFusion(false);
     setCoach([]);
@@ -393,6 +405,7 @@ function League() {
   };
 
   const openSquad = (stage: StageDef | null) => {
+    commitStats();
     setSquadStage(stage);
     setSession(null);
     setEnded(null);
@@ -482,6 +495,7 @@ function League() {
         const cup = cupResult(runRef.current, result);
         if (cup) setRun(cup.run);
         if (cup?.trophy && isCupId(cup.id)) cup.newBest = store.recordCup(cup.id, cup.trophy);
+        if (cup?.trophy) controller?.creditCup();
         setEnded({
           result,
           extras: { homeExhibition: outcome.homeExhibition, newBest: false },
@@ -494,10 +508,11 @@ function League() {
         setShowVictory(victory && recruits.length === 0);
         setShowTrophy(!!cup?.trophy && recruits.length === 0);
       }
+      commitStats();
       sound.whistle(true);
       if (result.cleared) sound.cheer();
     },
-    [referees, sound, setRun, controller, session, leaveDemo, setCoach],
+    [referees, sound, setRun, controller, session, leaveDemo, setCoach, commitStats],
   );
 
   const settingsModal = showSettings && !showCalibration && (
@@ -544,6 +559,7 @@ function League() {
 
   if (!session || !controller) {
     if (screen === 'sprites' && debug) return <SpriteInspector onClose={() => setScreen('title')} />;
+    if (screen === 'stats') return <StatsScreen save={save} onBack={() => setScreen('title')} />;
     if (screen === 'map')
       return (
         <>
@@ -577,6 +593,7 @@ function League() {
           save={save}
           onLeague={() => setScreen('map')}
           onEndless={() => openSquad(null)}
+          onStats={() => setScreen('stats')}
           onDemo={startDemo}
           onHowTo={() => setShowHowTo(true)}
           onSettings={() => setShowSettings(true)}
